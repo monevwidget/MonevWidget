@@ -1,0 +1,88 @@
+package id.monev.widget.domain.model
+
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ModelsTest {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    @Test
+    fun `dayStatus palette matches official Monev colors`() {
+        assertEquals("#18A05E", DayStatus.APPROVED.colorHex)
+        assertEquals(0xFF18A05EL, DayStatus.APPROVED.colorArgb)
+
+        assertEquals("#D72638", DayStatus.ABSENT_OR_REJECTED.colorHex)
+        assertEquals(0xFFD72638L, DayStatus.ABSENT_OR_REJECTED.colorArgb)
+
+        assertEquals("#B85C00", DayStatus.NEEDS_REVISION.colorHex)
+        assertEquals(0xFFB85C00L, DayStatus.NEEDS_REVISION.colorArgb)
+
+        assertEquals("#253858", DayStatus.HOLIDAY.colorHex)
+        assertEquals(0xFF253858L, DayStatus.HOLIDAY.colorArgb)
+
+        assertEquals("#7C889B", DayStatus.NOT_FILLED.colorHex)
+        assertEquals(0xFF7C889BL, DayStatus.NOT_FILLED.colorArgb)
+
+        assertEquals(DayStatus.NEEDS_REVISION, DayStatus.fromColorHex("#b85c00"))
+        assertTrue(DayStatus.APPROVED.isCompleted)
+        assertFalse(DayStatus.HOLIDAY.requiresAction)
+        assertTrue(DayStatus.NOT_FILLED.requiresAction)
+    }
+
+    @Test
+    fun `dashboardSnapshot and licensePayload serialize cleanly`() {
+        val profile = ParticipantProfile(
+            id = "p-123",
+            fullName = "Budi Santoso",
+            startDate = "2026-09-01",
+            endDate = "2026-12-31",
+            participantStatus = "ACTIVE",
+            provinceCode = "31",
+            regencyCode = "3171",
+            offDays = listOf("SATURDAY", "SUNDAY"),
+        )
+        val today = AttendanceDay(
+            date = "2026-12-08",
+            status = DayStatus.APPROVED,
+            attendanceStatusRaw = "PRESENT",
+            approvalStatusRaw = "APPROVED",
+            isSubmitted = true,
+            checkInTime = "08:05",
+        )
+        val snapshot = DashboardSnapshot(
+            profile = profile,
+            today = today,
+            hasCheckedInToday = true,
+            progressPercent = 72.5f,
+            completedDays = 70,
+            totalInternshipDays = 96,
+            remainingDays = 26,
+            currentStreak = 12,
+            recentDays = listOf(today),
+            lastSyncedEpochMillis = 1_765_200_000_000L,
+        )
+
+        val encodedSnapshot = json.encodeToString(snapshot)
+        val decodedSnapshot = json.decodeFromString<DashboardSnapshot>(encodedSnapshot)
+        assertEquals(snapshot, decodedSnapshot)
+
+        val rawLicense = """
+            {
+              "user_hash": "abc123",
+              "tier": "kopi_10k",
+              "unlocked_themes": ["default", "cat_intern"],
+              "issued_at": "2026-12-08T13:00:00Z"
+            }
+        """.trimIndent()
+        val decodedLicense = json.decodeFromString<LicensePayload>(rawLicense)
+        assertEquals("abc123", decodedLicense.userHash)
+        assertEquals("kopi_10k", decodedLicense.tier)
+        assertEquals(listOf("default", "cat_intern"), decodedLicense.unlockedThemes)
+    }
+}

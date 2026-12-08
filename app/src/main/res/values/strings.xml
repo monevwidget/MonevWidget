@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">MonevWidget</string>
+    <string name="widget_name">Monev MagangHub</string>
+    <string name="widget_description">Pantau status absen harian dan progres magang MagangHub Kemnaker.</string>
+    <string name="widget_loading">Memuat status magang...</string>
+</resources>
