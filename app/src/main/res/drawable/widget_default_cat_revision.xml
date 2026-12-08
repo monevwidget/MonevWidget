@@ -1,0 +1,61 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Soft amber aura -->
+    <path
+        android:fillColor="#FFF3E5"
+        android:pathData="M32,6A26,26 0,1 1,32 58A26,26 0,1 1,32 6Z" />
+    <!-- Cat ears + head -->
+    <path
+        android:fillColor="#FFF8F0"
+        android:strokeColor="#263238"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M15,29L13,12L25,20Q32,18 39,20L51,12L49,29Q53,37 49,45Q43,54 32,54Q21,54 15,45Q11,37 15,29Z" />
+    <path
+        android:fillColor="#FFAB91"
+        android:pathData="M16.5,24L15.5,16L22.5,21Z" />
+    <path
+        android:fillColor="#FFAB91"
+        android:pathData="M47.5,24L48.5,16L41.5,21Z" />
+    <!-- Focused asymmetrical eyes (thinking/revising) -->
+    <path
+        android:strokeColor="#263238"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M20,28L26,30M37,28L44,27" />
+    <path
+        android:fillColor="#263238"
+        android:pathData="M24,33A2.4,2.4 0,1 1,24 37.8A2.4,2.4 0,1 1,24 33Z" />
+    <path
+        android:strokeColor="#263238"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M37,35Q40.5,32 44,35" />
+    <!-- Sweat drop -->
+    <path
+        android:fillColor="#4FC3F7"
+        android:pathData="M47,26Q49.5,30 47,32Q44.5,30 47,26Z" />
+    <!-- Squiggly mouth -->
+    <path
+        android:fillColor="#FF7043"
+        android:pathData="M30.5,39L33.5,39L32,41Z" />
+    <path
+        android:strokeColor="#263238"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M27,45Q29.5,43 32,45Q34.5,47 37,45" />
+    <!-- Amber edit/revision badge -->
+    <path
+        android:fillColor="#B85C00"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.8"
+        android:pathData="M50,6A8,8 0,1 1,50 22A8,8 0,1 1,50 6Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M46.5,16.5L47.2,13.8L52.3,8.7L54.3,10.7L49.2,15.8Z" />
+</vector>

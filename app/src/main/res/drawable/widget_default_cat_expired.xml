@@ -1,0 +1,47 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Soft muted gray aura -->
+    <path
+        android:fillColor="#ECEFF1"
+        android:pathData="M32,6A26,26 0,1 1,32 58A26,26 0,1 1,32 6Z" />
+    <!-- Cat ears + head (desaturated) -->
+    <path
+        android:fillColor="#E2E7EC"
+        android:strokeColor="#546E7A"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M15,29L13,12L25,20Q32,18 39,20L51,12L49,29Q53,37 49,45Q43,54 32,54Q21,54 15,45Q11,37 15,29Z" />
+    <path
+        android:fillColor="#B0BEC5"
+        android:pathData="M16.5,24L15.5,16L22.5,21Z" />
+    <path
+        android:fillColor="#B0BEC5"
+        android:pathData="M47.5,24L48.5,16L41.5,21Z" />
+    <!-- Dizzy X eyes -->
+    <path
+        android:strokeColor="#546E7A"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M21,32L26,37M26,32L21,37M38,32L43,37M43,32L38,37" />
+    <!-- Flat tired mouth -->
+    <path
+        android:fillColor="#90A4AE"
+        android:pathData="M30.5,39L33.5,39L32,41Z" />
+    <path
+        android:strokeColor="#546E7A"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M27,45H37" />
+    <!-- Gray lock/key badge -->
+    <path
+        android:fillColor="#7C889B"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.8"
+        android:pathData="M50,6A8,8 0,1 1,50 22A8,8 0,1 1,50 6Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M46.5,13.5H53.5V18.5H46.5ZM48,13.5V11.8A2,2 0,0 1,52 11.8V13.5H50.8V11.8A0.8,0.8 0,0 0,49.2 11.8V13.5Z" />
+</vector>

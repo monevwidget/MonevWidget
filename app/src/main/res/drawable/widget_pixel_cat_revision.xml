@@ -1,0 +1,36 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <path
+        android:fillColor="#FFF3E5"
+        android:pathData="M2,2h28v28h-28z" />
+    <path
+        android:fillColor="#212121"
+        android:pathData="M4,4h4v2h2v2h12v-2h2v-2h4v20h-2v2h-20v-2h-2z" />
+    <path
+        android:fillColor="#FFB74D"
+        android:pathData="M6,6h2v2h2v2h12v-2h2v-2h2v16h-2v2h-16v-2h-2z" />
+    <path
+        android:fillColor="#FFF8E1"
+        android:pathData="M8,16h16v6h-16z" />
+    <!-- Focused thinking pixel eyes -->
+    <path
+        android:fillColor="#212121"
+        android:pathData="M9,12h4v4h-4zM19,14h4v2h-4z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10,13h1v1h-1z" />
+    <!-- Wavy pixel mouth -->
+    <path
+        android:fillColor="#B85C00"
+        android:pathData="M12,18h2v2h-2zM14,20h4v2h-4zM18,18h2v2h-2z" />
+    <!-- Amber pixel ? badge -->
+    <path
+        android:fillColor="#B85C00"
+        android:pathData="M24,2h6v10h-6z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M25,4h4v2h-4zM27,6h2v2h-2zM26,9h2v2h-2z" />
+</vector>

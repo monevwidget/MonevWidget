@@ -1,0 +1,33 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <path
+        android:fillColor="#ECEFF1"
+        android:pathData="M2,2h28v28h-28z" />
+    <path
+        android:fillColor="#546E7A"
+        android:pathData="M4,4h4v2h2v2h12v-2h2v-2h4v20h-2v2h-20v-2h-2z" />
+    <path
+        android:fillColor="#CFD8DC"
+        android:pathData="M6,6h2v2h2v2h12v-2h2v-2h2v16h-2v2h-16v-2h-2z" />
+    <path
+        android:fillColor="#ECEFF1"
+        android:pathData="M8,16h16v6h-16z" />
+    <!-- Pixel X eyes -->
+    <path
+        android:fillColor="#546E7A"
+        android:pathData="M8,12h2v2h-2zM12,12h2v2h-2zM10,14h2v2h-2zM8,16h2v2h-2zM12,16h2v2h-2zM18,12h2v2h-2zM22,12h2v2h-2zM20,14h2v2h-2zM18,16h2v2h-2zM22,16h2v2h-2z" />
+    <!-- Flat mouth -->
+    <path
+        android:fillColor="#7C889B"
+        android:pathData="M12,19h8v2h-8z" />
+    <!-- Gray lock pixel badge -->
+    <path
+        android:fillColor="#7C889B"
+        android:pathData="M24,2h6v8h-6z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M26,4h2v2h-2zM25,6h4v3h-4z" />
+</vector>

@@ -1,0 +1,50 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Cyber ring aura -->
+    <path
+        android:fillColor="#FDE8EA"
+        android:pathData="M32,5A27,27 0,1 1,32 59A27,27 0,1 1,32 5Z" />
+    <!-- Pointed Shiba ears & head -->
+    <path
+        android:fillColor="#E69A3C"
+        android:strokeColor="#232931"
+        android:strokeWidth="2.4"
+        android:strokeLineJoin="round"
+        android:pathData="M15,27L12,10L26,18Q32,16.5 38,18L52,10L49,27Q54,36 49,45Q43,53 32,53Q21,53 15,45Q10,36 15,27Z" />
+    <!-- Cream Shiba cheek & snout mask -->
+    <path
+        android:fillColor="#FFF8EE"
+        android:pathData="M16,36Q22,31 28,35Q32,33 36,35Q42,31 48,36Q50,43 45,48Q39,52 32,52Q25,52 19,48Q14,43 16,36Z" />
+    <!-- Cream Shiba eyebrows -->
+    <path
+        android:fillColor="#FFF8EE"
+        android:pathData="M21,24A3,1.8 0,1 1,21 27.6A3,1.8 0,1 1,21 24ZM43,24A3,1.8 0,1 1,43 27.6A3,1.8 0,1 1,43 24Z" />
+    <!-- Red neon cyber scanner bar across eyes -->
+    <path
+        android:fillColor="#232931"
+        android:strokeColor="#D72638"
+        android:strokeWidth="1.8"
+        android:pathData="M16,28H48L46,35H18Z" />
+    <path
+        android:fillColor="#FF5252"
+        android:pathData="M21,30.5H27V32.5H21ZM37,30.5H43V32.5H37Z" />
+    <!-- Nose & alarmed bark mouth -->
+    <path
+        android:fillColor="#232931"
+        android:pathData="M29.5,38H34.5L32,41Z" />
+    <path
+        android:fillColor="#D72638"
+        android:pathData="M32,43A2.8,3.2 0,1 1,32 49.4A2.8,3.2 0,1 1,32 43Z" />
+    <!-- Cyber alert ! HUD -->
+    <path
+        android:fillColor="#D72638"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5"
+        android:pathData="M50,6A7.5,7.5 0,1 1,50 21A7.5,7.5 0,1 1,50 6Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M49,9H51V14.5H49ZM49,16H51V18H49Z" />
+</vector>

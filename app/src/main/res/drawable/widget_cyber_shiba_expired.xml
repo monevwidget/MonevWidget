@@ -1,0 +1,46 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:fillColor="#ECEFF1"
+        android:pathData="M32,5A27,27 0,1 1,32 59A27,27 0,1 1,32 5Z" />
+    <path
+        android:fillColor="#B0BEC5"
+        android:strokeColor="#546E7A"
+        android:strokeWidth="2.4"
+        android:strokeLineJoin="round"
+        android:pathData="M15,27L12,10L26,18Q32,16.5 38,18L52,10L49,27Q54,36 49,45Q43,53 32,53Q21,53 15,45Q10,36 15,27Z" />
+    <path
+        android:fillColor="#ECEFF1"
+        android:pathData="M16,36Q22,31 28,35Q32,33 36,35Q42,31 48,36Q50,43 45,48Q39,52 32,52Q25,52 19,48Q14,43 16,36Z" />
+    <!-- Powered-down gray visor -->
+    <path
+        android:fillColor="#37474F"
+        android:strokeColor="#7C889B"
+        android:strokeWidth="1.8"
+        android:pathData="M16,28H48L46,35H18Z" />
+    <path
+        android:strokeColor="#B0BEC5"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M21,30L25,33M25,30L21,33M39,30L43,33M43,30L39,33" />
+    <path
+        android:fillColor="#546E7A"
+        android:pathData="M29.5,38H34.5L32,41Z" />
+    <path
+        android:strokeColor="#546E7A"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M27,45H37" />
+    <!-- Gray lock badge -->
+    <path
+        android:fillColor="#7C889B"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5"
+        android:pathData="M50,6A7.5,7.5 0,1 1,50 21A7.5,7.5 0,1 1,50 6Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M46.5,13.5H53.5V18H46.5ZM48,13.5V12A2,2 0,0 1,52 12V13.5H50.8V12A0.8,0.8 0,0 0,49.2 12V13.5Z" />
+</vector>

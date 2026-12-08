@@ -1,0 +1,53 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Soft navy-blue aura -->
+    <path
+        android:fillColor="#E8EEF6"
+        android:pathData="M32,6A26,26 0,1 1,32 58A26,26 0,1 1,32 6Z" />
+    <!-- Cat ears + head -->
+    <path
+        android:fillColor="#FFF8F0"
+        android:strokeColor="#253858"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M15,29L13,12L25,20Q32,18 39,20L51,12L49,29Q53,37 49,45Q43,54 32,54Q21,54 15,45Q11,37 15,29Z" />
+    <!-- Inner ears -->
+    <path
+        android:fillColor="#B0C4DE"
+        android:pathData="M16.5,24L15.5,16L22.5,21Z" />
+    <path
+        android:fillColor="#B0C4DE"
+        android:pathData="M47.5,24L48.5,16L41.5,21Z" />
+    <!-- Cool chill sunglasses -->
+    <path
+        android:fillColor="#253858"
+        android:pathData="M17,31H29V37Q29,39 23,39Q17,39 17,37ZM35,31H47V37Q47,39 41,39Q35,39 35,37ZM29,32.5H35V34.5H29Z" />
+    <!-- Sunglasses shine -->
+    <path
+        android:strokeColor="#90CAF9"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M20,33L23,36M38,33L41,36" />
+    <!-- Relaxed smirk -->
+    <path
+        android:fillColor="#FFAB91"
+        android:pathData="M30.5,41L33.5,41L32,43Z" />
+    <path
+        android:strokeColor="#253858"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M28,45.5Q32,48.5 36.5,45" />
+    <!-- Crescent moon badge -->
+    <path
+        android:fillColor="#253858"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.8"
+        android:pathData="M50,6A8,8 0,1 1,50 22A8,8 0,1 1,50 6Z" />
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M51.5,9.5A4.5,4.5 0,1 0,54.5 17.2A3.6,3.6 0,1 1,51.5 9.5Z" />
+</vector>

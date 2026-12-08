@@ -1,6 +1,120 @@
 package id.monev.widget
 
 import android.app.Application
+import id.monev.widget.data.crypto.Ed25519LicenseVerifier
+import id.monev.widget.data.local.EncryptedSessionStore
+import id.monev.widget.data.local.OfflineSnapshotStore
+import id.monev.widget.data.local.SessionStore
+import id.monev.widget.data.remote.DonationApiClient
+import id.monev.widget.data.remote.MonevApiClient
+import id.monev.widget.data.repository.DonationRepositoryImpl
+import id.monev.widget.data.repository.MonevRepositoryImpl
+import id.monev.widget.data.repository.ThemePreferenceRepositoryImpl
+import id.monev.widget.domain.repository.DonationRepository
+import id.monev.widget.domain.repository.MonevRepository
+import id.monev.widget.domain.repository.ThemePreferenceRepository
+import id.monev.widget.domain.scheduler.ReminderScheduler
+import id.monev.widget.domain.scheduler.WidgetUpdater
+import id.monev.widget.domain.usecase.MonevStatsCalculator
+import id.monev.widget.ui.MonevUiDependencies
+import id.monev.widget.widget.GlanceWidgetUpdater
+import id.monev.widget.widget.WidgetDependenciesBridge
+import id.monev.widget.worker.DailyReminderSchedulerImpl
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 
-/** Application entrypoint for MonevWidget. */
-class MonevApplication : Application()
+/** Application entrypoint wiring lazy dependencies and process-wide widget/worker bridges. */
+class MonevApplication : Application() {
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val okHttpClient: OkHttpClient by lazy {
+        MonevApiClient.defaultOkHttpClient()
+    }
+
+    private val sessionStore: SessionStore by lazy {
+        EncryptedSessionStore(this)
+    }
+
+    private val snapshotStore: OfflineSnapshotStore by lazy {
+        OfflineSnapshotStore(this)
+    }
+
+    private val monevApiClient: MonevApiClient by lazy {
+        MonevApiClient(
+            sessionStore = sessionStore,
+            okHttpClient = okHttpClient,
+        )
+    }
+
+    private val statsCalculator: MonevStatsCalculator by lazy {
+        MonevStatsCalculator()
+    }
+
+    val monevRepository: MonevRepository by lazy {
+        MonevRepositoryImpl(
+            apiClient = monevApiClient,
+            sessionStore = sessionStore,
+            snapshotStore = snapshotStore,
+            statsCalculator = statsCalculator,
+        )
+    }
+
+    val licenseVerifier: Ed25519LicenseVerifier by lazy {
+        Ed25519LicenseVerifier()
+    }
+
+    val themePreferenceRepository: ThemePreferenceRepository by lazy {
+        ThemePreferenceRepositoryImpl(
+            snapshotStore = snapshotStore,
+            licenseVerifier = licenseVerifier,
+        )
+    }
+
+    private val donationApiClient: DonationApiClient by lazy {
+        DonationApiClient(okHttpClient = okHttpClient)
+    }
+
+    val donationRepository: DonationRepository by lazy {
+        DonationRepositoryImpl(apiClient = donationApiClient)
+    }
+
+    val reminderScheduler: ReminderScheduler by lazy {
+        DailyReminderSchedulerImpl(this)
+    }
+
+    val widgetUpdater: WidgetUpdater by lazy {
+        GlanceWidgetUpdater(this)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+
+        WidgetDependenciesBridge.configureProviders(
+            monevRepository = { monevRepository },
+            themePreferenceRepository = { themePreferenceRepository },
+            reminderScheduler = { reminderScheduler },
+            widgetUpdater = { widgetUpdater },
+        )
+
+        applicationScope.launch {
+            runCatching {
+                if (monevRepository.hasValidSession()) {
+                    reminderScheduler.scheduleDailyReminder()
+                }
+            }
+        }
+    }
+
+    fun createUiDependencies(): MonevUiDependencies =
+        MonevUiDependencies(
+            monevRepository = monevRepository,
+            themeRepository = themePreferenceRepository,
+            donationRepository = donationRepository,
+            reminderScheduler = reminderScheduler,
+            widgetUpdater = widgetUpdater,
+            ed25519PublicKeyConfigured = licenseVerifier.isKeyConfigured(),
+        )
+}

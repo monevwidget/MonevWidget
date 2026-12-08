@@ -1,0 +1,18 @@
+package id.monev.widget.ui
+
+import id.monev.widget.BuildConfig
+import id.monev.widget.domain.repository.DonationRepository
+import id.monev.widget.domain.repository.MonevRepository
+import id.monev.widget.domain.repository.ThemePreferenceRepository
+import id.monev.widget.domain.scheduler.ReminderScheduler
+import id.monev.widget.domain.scheduler.WidgetUpdater
+
+/** Dependency container consumed by [MonevAppRoot] and constructed by the application/activity. */
+data class MonevUiDependencies(
+    val monevRepository: MonevRepository,
+    val themeRepository: ThemePreferenceRepository,
+    val donationRepository: DonationRepository,
+    val reminderScheduler: ReminderScheduler,
+    val widgetUpdater: WidgetUpdater,
+    val ed25519PublicKeyConfigured: Boolean = BuildConfig.ED25519_PUBLIC_KEY_B64.isNotBlank(),
+)

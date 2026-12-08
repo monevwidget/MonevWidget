@@ -1,0 +1,45 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Antenna -->
+    <path
+        android:strokeColor="#455A64"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M32,12V19" />
+    <path
+        android:fillColor="#B85C00"
+        android:pathData="M32,5A4.5,4.5 0,1 1,32 14A4.5,4.5 0,1 1,32 5Z" />
+    <!-- Ear bolts -->
+    <path
+        android:fillColor="#78909C"
+        android:pathData="M7,30H13V42H7ZM51,30H57V42H51Z" />
+    <!-- Robot head chassis -->
+    <path
+        android:fillColor="#CFD8DC"
+        android:strokeColor="#37474F"
+        android:strokeWidth="2.5"
+        android:pathData="M15,19H49Q53,19 53,23V49Q53,53 49,53H15Q11,53 11,49V23Q11,19 15,19Z" />
+    <!-- Amber diagnostic CRT Screen -->
+    <path
+        android:fillColor="#241608"
+        android:strokeColor="#37474F"
+        android:strokeWidth="2"
+        android:pathData="M18,24H46Q48,24 48,26V44Q48,46 46,46H18Q16,46 16,44V26Q16,24 18,24Z" />
+    <!-- Diagnostic eyes o - + gear/edit line -->
+    <path
+        android:strokeColor="#FFB74D"
+        android:strokeWidth="2.4"
+        android:fillColor="#00000000"
+        android:pathData="M24.5,30A3,3 0,1 1,24.5 36A3,3 0,1 1,24.5 30Z" />
+    <path
+        android:strokeColor="#FFB74D"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M36,33H43M25,41H39" />
+    <path
+        android:fillColor="#B85C00"
+        android:pathData="M24,49H40V51H24Z" />
+</vector>

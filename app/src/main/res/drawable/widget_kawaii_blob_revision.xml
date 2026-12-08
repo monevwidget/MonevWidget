@@ -1,0 +1,42 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Sprout -->
+    <path
+        android:strokeColor="#B85C00"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M32,16Q32,10 29,8" />
+    <!-- Warm amber blob body -->
+    <path
+        android:fillColor="#FFE0B2"
+        android:strokeColor="#B85C00"
+        android:strokeWidth="2.4"
+        android:pathData="M11,42Q10,19 32,16Q54,19 53,42Q54,53 32,53Q10,53 11,42Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.65"
+        android:pathData="M18,24Q21,20 26,21Q23,25 18,24Z" />
+    <!-- Focused o_O eyes -->
+    <path
+        android:fillColor="#5D4037"
+        android:pathData="M23,32A2.5,2.5 0,1 1,23 37A2.5,2.5 0,1 1,23 32Z" />
+    <path
+        android:strokeColor="#5D4037"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M37,35Q40.5,31.5 44,35M28,43Q32,40.5 36,43" />
+    <!-- Amber pencil badge -->
+    <path
+        android:fillColor="#B85C00"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.6"
+        android:pathData="M50,6A7.5,7.5 0,1 1,50 21A7.5,7.5 0,1 1,50 6Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M46.5,16L47.2,13.5L52,8.8L53.8,10.6L49,15.3Z" />
+</vector>

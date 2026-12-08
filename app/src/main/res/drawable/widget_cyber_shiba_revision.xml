@@ -1,0 +1,48 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:fillColor="#FFF3E5"
+        android:pathData="M32,5A27,27 0,1 1,32 59A27,27 0,1 1,32 5Z" />
+    <path
+        android:fillColor="#E69A3C"
+        android:strokeColor="#232931"
+        android:strokeWidth="2.4"
+        android:strokeLineJoin="round"
+        android:pathData="M15,27L12,10L26,18Q32,16.5 38,18L52,10L49,27Q54,36 49,45Q43,53 32,53Q21,53 15,45Q10,36 15,27Z" />
+    <path
+        android:fillColor="#FFF8EE"
+        android:pathData="M16,36Q22,31 28,35Q32,33 36,35Q42,31 48,36Q50,43 45,48Q39,52 32,52Q25,52 19,48Q14,43 16,36Z" />
+    <!-- Amber cyber scanner monocle on right eye -->
+    <path
+        android:fillColor="#232931"
+        android:pathData="M21,31A2.4,2.4 0,1 1,21 35.8A2.4,2.4 0,1 1,21 31Z" />
+    <path
+        android:fillColor="#3A2208"
+        android:strokeColor="#B85C00"
+        android:strokeWidth="2"
+        android:pathData="M34,27H48V36H34Z" />
+    <path
+        android:fillColor="#FFB74D"
+        android:pathData="M37,30.5H45V32.5H37Z" />
+    <path
+        android:fillColor="#232931"
+        android:pathData="M29.5,38H34.5L32,41Z" />
+    <path
+        android:strokeColor="#232931"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M27,45Q29.5,43 32,45Q34.5,47 37,45" />
+    <!-- Amber revision badge -->
+    <path
+        android:fillColor="#B85C00"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5"
+        android:pathData="M50,6A7.5,7.5 0,1 1,50 21A7.5,7.5 0,1 1,50 6Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M46.5,16L47.2,13.5L52,8.8L53.8,10.6L49,15.3Z" />
+</vector>
