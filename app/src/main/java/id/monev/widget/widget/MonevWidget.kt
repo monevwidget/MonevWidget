@@ -50,6 +50,7 @@ import androidx.glance.unit.ColorProvider
 import id.monev.widget.MainActivity
 import id.monev.widget.R
 import id.monev.widget.domain.model.DashboardSnapshot
+import id.monev.widget.domain.model.DayStatus
 import id.monev.widget.domain.repository.ThemePreferences
 import id.monev.widget.domain.scheduler.WidgetUpdater
 import java.time.LocalDate
@@ -505,7 +506,11 @@ class RefreshWidgetActionCallback : ActionCallback {
                 } catch (_: Throwable) {
                     null
                 }
-                if (snapshot != null && !snapshot.isFromCache && (snapshot.hasCheckedInToday || snapshot.isTodayHoliday)) {
+                if (snapshot != null &&
+                    !snapshot.isFromCache &&
+                    (snapshot.isTodayHoliday ||
+                        (snapshot.hasCheckedInToday && snapshot.today?.status != DayStatus.NEEDS_REVISION))
+                ) {
                     WidgetDependenciesBridge.getReminderScheduler(context).cancelTodayRetries()
                 }
             }

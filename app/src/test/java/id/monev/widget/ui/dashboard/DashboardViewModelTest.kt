@@ -208,4 +208,24 @@ class DashboardViewModelTest {
             ),
         )
     }
+
+    @Test
+    fun `refresh does not cancelTodayRetries when hasCheckedInToday is true and today needs revision`() = runTest {
+        val revisionSnapshot = sampleSnapshot(
+            hasCheckedInToday = true,
+            isTodayHoliday = false,
+            todayStatus = DayStatus.NEEDS_REVISION,
+        )
+        val monevRepo = FakeMonevRepository(initialSnapshot = revisionSnapshot)
+        val themeRepo = FakeThemePreferenceRepository()
+        val scheduler = FakeReminderScheduler()
+        val widgetUpdater = FakeWidgetUpdater()
+
+        val viewModel = DashboardViewModel(monevRepo, themeRepo, scheduler, widgetUpdater)
+        viewModel.refresh(forceRefresh = true)
+
+        assertEquals(DashboardBannerKind.NEEDS_REVISION, viewModel.uiState.value.bannerKind)
+        assertEquals(0, scheduler.cancelTodayRetriesCount)
+        assertEquals(2, widgetUpdater.updateCount)
+    }
 }

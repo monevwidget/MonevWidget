@@ -123,6 +123,14 @@ class ReminderDecisionEngineTest {
         assertTrue(revDecision is ReminderDecisionEngine.AttendanceCheckDecision.RemindAndScheduleRetry)
         assertTrue((revDecision as ReminderDecisionEngine.AttendanceCheckDecision.RemindAndScheduleRetry).isRevisionReminder)
 
+        // Regression: MonevStatsCalculator sets hasCheckedInToday=true even when logbook NEEDS_REVISION
+        val checkedInNeedsRevision = sampleSnapshot(hasCheckedInToday = true, todayStatus = DayStatus.NEEDS_REVISION)
+        val checkedInRevDecision = ReminderDecisionEngine.evaluate(Result.success(checkedInNeedsRevision), at1700, false)
+        assertTrue(checkedInRevDecision is ReminderDecisionEngine.AttendanceCheckDecision.RemindAndScheduleRetry)
+        checkedInRevDecision as ReminderDecisionEngine.AttendanceCheckDecision.RemindAndScheduleRetry
+        assertTrue(checkedInRevDecision.isRevisionReminder)
+        assertEquals(18, checkedInRevDecision.nextRetryHour)
+
         val inactive = sampleSnapshot(participantStatus = "INACTIVE")
         assertEquals(
             ReminderDecisionEngine.AttendanceCheckDecision.InactiveOrNotStarted,

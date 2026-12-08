@@ -143,7 +143,11 @@ class DashboardViewModel(
                         errorMessage = null,
                     )
                 }
-                if (!snapshot.sessionExpired && (snapshot.hasCheckedInToday || snapshot.isTodayHoliday)) {
+                val needsRevisionToday = snapshot.today?.status == DayStatus.NEEDS_REVISION
+                if (!snapshot.sessionExpired &&
+                    !needsRevisionToday &&
+                    (snapshot.hasCheckedInToday || snapshot.isTodayHoliday)
+                ) {
                     reminderScheduler.cancelTodayRetries()
                 }
                 widgetUpdater.updateAllWidgets()

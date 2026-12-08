@@ -142,7 +142,8 @@ object ReminderDecisionEngine {
         val isStaleOfflineCache = snapshot.isFromCache && snapshotDate != null && snapshotDate != todayStr
 
         val isHoliday = snapshot.isTodayHoliday || snapshot.today?.status == DayStatus.HOLIDAY
-        if (!isStaleOfflineCache && (snapshot.hasCheckedInToday || isHoliday)) {
+        val isRevision = snapshot.today?.status == DayStatus.NEEDS_REVISION
+        if (!isStaleOfflineCache && (isHoliday || (!isRevision && snapshot.hasCheckedInToday))) {
             return AttendanceCheckDecision.CheckedInOrHoliday
         }
 
@@ -166,7 +167,6 @@ object ReminderDecisionEngine {
             )
         }
 
-        val isRevision = snapshot.today?.status == DayStatus.NEEDS_REVISION
         val (title, message) = when {
             isRevision -> "Logbook Perlu Perbaikan" to
                 "Mentor meminta perbaikan pada laporan hari ini. Segera perbarui di Monev MagangHub!"
