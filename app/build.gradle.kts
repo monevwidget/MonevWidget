@@ -18,6 +18,17 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        val donationApiBase = (project.findProperty("MONEV_DONATION_API_BASE") as String?)
+            ?.trim()
+            .orEmpty()
+            .ifEmpty { "https://monevwidget-donation.workers.dev" }
+        val ed25519PublicKeyB64 = (project.findProperty("MONEV_ED25519_PUBLIC_KEY_B64") as String?)
+            ?.trim()
+            .orEmpty()
+
+        buildConfigField("String", "DONATION_API_BASE", "\"${donationApiBase.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "ED25519_PUBLIC_KEY_B64", "\"${ed25519PublicKeyB64.replace("\"", "\\\"")}\"")
     }
 
     buildTypes {
@@ -44,6 +55,12 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+
+    testOptions {
+        unitTests {
+            isReturnDefaultValues = true
         }
     }
 }
@@ -79,9 +96,13 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.tink.android)
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.androidx.work.testing)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

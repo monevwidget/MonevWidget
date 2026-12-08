@@ -1,5 +1,9 @@
 package id.monev.widget.domain.model
 
+import id.monev.widget.domain.repository.DonationOrder
+import id.monev.widget.domain.repository.DonationPaymentStatus
+import id.monev.widget.domain.repository.DonationStatusResult
+import id.monev.widget.domain.repository.ThemeCatalog
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -84,5 +88,48 @@ class ModelsTest {
         assertEquals("abc123", decodedLicense.userHash)
         assertEquals("kopi_10k", decodedLicense.tier)
         assertEquals(listOf("default", "cat_intern"), decodedLicense.unlockedThemes)
+    }
+
+    @Test
+    fun `themeCatalog and donation DTOs align with backend contract`() {
+        val ids = ThemeCatalog.allThemes.map { it.id }
+        assertEquals(
+            listOf("default_cat", "pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob"),
+            ids,
+        )
+        val resolved = ThemeCatalog.resolveWithUnlocked(setOf("pixel_cat"))
+        assertTrue(resolved.first { it.id == "default_cat" }.isUnlocked)
+        assertTrue(resolved.first { it.id == "pixel_cat" }.isUnlocked)
+        assertFalse(resolved.first { it.id == "retro_bot" }.isUnlocked)
+
+        val rawOrder = """
+            {
+              "transaction_id": "tx-12345678",
+              "tier": "esteh_5k",
+              "amount": 5000,
+              "currency": "IDR",
+              "status": "PENDING",
+              "qris_payload": "000201...",
+              "expires_at": "2026-12-08T14:00:00Z"
+            }
+        """.trimIndent()
+        val order = json.decodeFromString<DonationOrder>(rawOrder)
+        assertEquals("tx-12345678", order.transactionId)
+        assertEquals(5000, order.amount)
+
+        val rawStatus = """
+            {
+              "transaction_id": "tx-12345678",
+              "tier": "esteh_5k",
+              "amount": 5000,
+              "status": "PAID",
+              "unlocked_themes": ["pixel_cat"],
+              "license_token": "abc.def"
+            }
+        """.trimIndent()
+        val statusResult = json.decodeFromString<DonationStatusResult>(rawStatus)
+        assertEquals(DonationPaymentStatus.PAID, statusResult.status)
+        assertEquals(listOf("pixel_cat"), statusResult.unlockedThemes)
+        assertEquals("abc.def", statusResult.licenseToken)
     }
 }

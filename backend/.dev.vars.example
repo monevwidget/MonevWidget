@@ -1,0 +1,7 @@
+# Copy to `.dev.vars` for local `wrangler dev` testing (never commit `.dev.vars`).
+MAYAR_API_KEY=mayar_sandbox_replace_me
+MAYAR_WEBHOOK_TOKEN=replace_with_random_webhook_token
+# Optional HMAC-SHA256 secret if using a signing proxy or Mayar signature header:
+# MAYAR_WEBHOOK_SECRET=replace_with_hmac_secret
+# Output from `npm run keygen` (PKCS#8 base64):
+ED25519_PRIVATE_KEY=replace_with_pkcs8_base64_from_npm_run_keygen
