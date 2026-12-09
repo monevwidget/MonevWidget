@@ -41,7 +41,18 @@ data class ThemeStoreUiState(
     val isSelectingTheme: Boolean = false,
     val userMessage: String? = null,
     val donationSheet: DonationSheetState? = null,
-)
+) {
+    /**
+     * Before the supporter unlock only the free theme is listed on its own; the paid ones are shown together as one
+     * bundle so the single Rp10.000 price is not read as one price per theme. After it, every theme is listed.
+     */
+    val visibleThemes: List<ThemePack>
+        get() = if (isSupporter) themes else themes.filter { it.isUnlocked }
+
+    /** The themes that make up the bundle, shown as previews while locked. */
+    val bundleThemes: List<ThemePack>
+        get() = themes.filter { it.tier != ThemeTier.FREE }
+}
 
 /** Manages theme selection, Mayar.id QRIS order creation, status polling, and Ed25519 license unlock. */
 class ThemeStoreViewModel(
