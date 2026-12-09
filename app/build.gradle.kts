@@ -27,6 +27,10 @@ android {
             ?.trim()
             .orEmpty()
 
+        // Tracking Teman needs the backend routes to be deployed. Off by default so a release can ship without them.
+        val buddyEnabled = (project.findProperty("MONEV_BUDDY_ENABLED") as String?)?.trim().equals("true", ignoreCase = true)
+
+        buildConfigField("boolean", "BUDDY_ENABLED", buddyEnabled.toString())
         buildConfigField("String", "DONATION_API_BASE", "\"${donationApiBase.replace("\"", "\\\"")}\"")
         buildConfigField("String", "ED25519_PUBLIC_KEY_B64", "\"${ed25519PublicKeyB64.replace("\"", "\\\"")}\"")
     }

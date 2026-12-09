@@ -51,7 +51,7 @@ Untuk memastikan APK yang Anda pasang benar-benar berasal dari repository ini da
 # Build APK Release (R8 minify + shrinkResources)
 ./gradlew :app:assembleRelease --console=plain \
   -PMONEV_DONATION_API_BASE="https://<your-worker>.workers.dev" \
-  -PMONEV_ED25519_PUBLIC_KEY_B64="<RAW_32B_OR_SPKI_BASE64>"
+  -PMONEV_ED25519_PUBLIC_KEY_B64="<RAW_32B_OR_SPKI_BASE64>" \n  -PMONEV_BUDDY_ENABLED=false   # true shows Tracking Teman; needs the /api/buddy routes deployed
 ```
 
 > Catatan: Jangan pernah menaruh file keystore (`*.jks`, `*.keystore`), `local.properties`, `.env*`, atau cookie sesi ke dalam git.
