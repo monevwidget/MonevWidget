@@ -43,4 +43,23 @@ class WebViewSessionParserTest {
 
         assertEquals("cf_clearance=cf123; acw_tc=acw456; refresh_token=rt789", merged)
     }
+
+    @Test
+    fun `upgradeKemnakerCleartextUrl upgrades http kemnaker redirects while preserving query encoding`() {
+        val raw = "http://account.kemnaker.go.id/auth?client_id=79230891-cc02-43c8-964c-b525bce27857&redirect_uri=https%3A%2F%2Fmonev.maganghub.kemnaker.go.id%2Fsso%2Fcallback&state=abc"
+        val upgraded = WebViewSessionParser.upgradeKemnakerCleartextUrl(raw)
+
+        assertEquals(
+            "https://account.kemnaker.go.id/auth?client_id=79230891-cc02-43c8-964c-b525bce27857&redirect_uri=https%3A%2F%2Fmonev.maganghub.kemnaker.go.id%2Fsso%2Fcallback&state=abc",
+            upgraded,
+        )
+        assertEquals(
+            "https://kemnaker.go.id/login",
+            WebViewSessionParser.upgradeKemnakerCleartextUrl("HTTP://kemnaker.go.id:80/login"),
+        )
+        assertNull(WebViewSessionParser.upgradeKemnakerCleartextUrl("https://account.kemnaker.go.id/auth"))
+        assertNull(WebViewSessionParser.upgradeKemnakerCleartextUrl("http://evil-kemnaker.go.id/auth"))
+        assertNull(WebViewSessionParser.upgradeKemnakerCleartextUrl("http://account.kemnaker.go.id@evil.example/auth"))
+        assertNull(WebViewSessionParser.upgradeKemnakerCleartextUrl(null))
+    }
 }

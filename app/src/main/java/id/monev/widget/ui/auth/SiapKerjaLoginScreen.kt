@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -77,6 +78,38 @@ internal object WebViewSessionParser {
             host == MONEV_HOST && (path == "/dashboard" || path.startsWith("/dashboard/"))
         } catch (_: Exception) {
             false
+        }
+    }
+
+    fun isKemnakerHost(host: String?): Boolean {
+        val normalized = host?.trim()?.lowercase()?.trimEnd('.') ?: return false
+        return normalized == "kemnaker.go.id" || normalized.endsWith(".kemnaker.go.id")
+    }
+
+    /**
+     * Kemnaker's SSO backend occasionally emits `http://` redirect targets (which Cloudflare
+     * immediately upgrades to `https://`). Upgrading cleartext `kemnaker.go.id` URLs up front
+     * prevents Android WebView `ERR_CLEARTEXT_NOT_PERMITTED` without enabling cleartext HTTP.
+     */
+    fun upgradeKemnakerCleartextUrl(url: String?): String? {
+        val raw = url?.trim() ?: return null
+        if (!raw.startsWith("http://", ignoreCase = true)) return null
+        return try {
+            val uri = URI(raw)
+            if (!uri.scheme.equals("http", ignoreCase = true)) return null
+            if (!uri.userInfo.isNullOrEmpty()) return null
+            if (!isKemnakerHost(uri.host)) return null
+            val authority = uri.rawAuthority ?: return null
+            val withoutDefaultPort = if (uri.port == 80 && authority.endsWith(":80")) {
+                authority.removeSuffix(":80")
+            } else {
+                authority
+            }
+            val restStart = "http://".length + authority.length
+            val rest = if (restStart <= raw.length) raw.substring(restStart) else ""
+            "https://$withoutDefaultPort$rest"
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -415,6 +448,13 @@ private fun createConfiguredWebView(
                 request: WebResourceRequest?,
             ): Boolean {
                 val targetUri = request?.url ?: return false
+                if (request.isForMainFrame && request.method.equals("GET", ignoreCase = true)) {
+                    val upgradedUrl = WebViewSessionParser.upgradeKemnakerCleartextUrl(targetUri.toString())
+                    if (view != null && upgradedUrl != null) {
+                        view.post { view.loadUrl(upgradedUrl) }
+                        return true
+                    }
+                }
                 val scheme = targetUri.scheme?.lowercase()
                 if (scheme == "http" || scheme == "https") {
                     return false
@@ -424,6 +464,24 @@ private fun createConfiguredWebView(
                     true
                 } catch (_: Exception) {
                     true
+                }
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?,
+            ) {
+                if (view != null &&
+                    request != null &&
+                    request.isForMainFrame &&
+                    request.method.equals("GET", ignoreCase = true) &&
+                    error?.description?.toString()?.contains("ERR_CLEARTEXT_NOT_PERMITTED", ignoreCase = true) == true
+                ) {
+                    val upgradedUrl = WebViewSessionParser.upgradeKemnakerCleartextUrl(request.url?.toString())
+                    if (upgradedUrl != null) {
+                        view.post { view.loadUrl(upgradedUrl) }
+                    }
                 }
             }
 
