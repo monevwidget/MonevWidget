@@ -295,4 +295,44 @@ class ThemeStoreViewModelTest {
         assertNotNull(sheet?.errorMessage)
         assertEquals(0, widgetUpdater.updateCount)
     }
+
+    @Test
+    fun `before the unlock the paid themes are one bundle and only the free theme is listed on its own`() = runTest(testDispatcher) {
+        val viewModel = ThemeStoreViewModel(
+            monevRepository = FakeMonevRepository(),
+            themeRepository = FakeThemePreferenceRepository(),
+            donationRepository = FakeDonationRepository(),
+            widgetUpdater = FakeWidgetUpdater(),
+            ed25519PublicKeyConfigured = true,
+            pollIntervalMillis = 1_000L,
+        )
+        runCurrent()
+        val state = viewModel.uiState.value
+
+        assertEquals(listOf("default_cat"), state.visibleThemes.map { it.id })
+        assertEquals(
+            listOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob"),
+            state.bundleThemes.map { it.id },
+        )
+        assertTrue(state.bundleThemes.none { it.isUnlocked })
+    }
+
+    @Test
+    fun `after the unlock every theme is listed so the supporter can pick any`() = runTest(testDispatcher) {
+        val themeRepo = FakeThemePreferenceRepository(
+            ThemePreferences(licenseToken = "payload.sig", licensedUserHash = "d".repeat(64)),
+        )
+        val viewModel = ThemeStoreViewModel(
+            monevRepository = FakeMonevRepository(),
+            themeRepository = themeRepo,
+            donationRepository = FakeDonationRepository(),
+            widgetUpdater = FakeWidgetUpdater(),
+            ed25519PublicKeyConfigured = true,
+            pollIntervalMillis = 1_000L,
+        )
+        runCurrent()
+
+        assertEquals(5, viewModel.uiState.value.visibleThemes.size)
+        assertTrue(viewModel.uiState.value.visibleThemes.all { it.isUnlocked })
+    }
 }
