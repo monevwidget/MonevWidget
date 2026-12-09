@@ -8,7 +8,12 @@ sealed class MonevException(message: String, cause: Throwable? = null) : Excepti
     class UnauthenticatedException(message: String = "Belum login SiapKerja.") : MonevException(message)
     class SessionExpiredException(message: String = "Sesi kedaluwarsa, silakan login ulang.") : MonevException(message)
     class NetworkUnavailableException(message: String = "Tidak ada koneksi internet.", cause: Throwable? = null) : MonevException(message, cause)
-    class ApiException(val statusCode: Int, message: String) : MonevException(message)
+    class ApiException(
+        val statusCode: Int,
+        message: String,
+        /** `x-request-id` of the failed response, useful when reporting a problem to Monev. */
+        val requestId: String? = null,
+    ) : MonevException(message)
 }
 
 /** Single source of truth for Monev authentication, remote sync, and offline snapshot cache. */
