@@ -180,4 +180,101 @@ class AutoSubmitViewModelTest {
         assertFalse(vm.uiState.value.isRunningDryRun)
         assertFalse(store.getSettings().enabled)
     }
+
+    @Test
+    fun `a real send needs the feature on, a valid draft and a saved draft`() = runTest(dispatcher) {
+        val store = InMemoryAutoSubmitStore(AutoSubmitSettings(enabled = false))
+        val runner = FakeRunner()
+        val vm = viewModel(store = store, runner = runner)
+        runCurrent()
+
+        vm.requestSend()
+        assertFalse(vm.uiState.value.showSendConfirm)
+        assertNotNull(vm.uiState.value.message)
+
+        store.updateSettings { it.copy(enabled = true) }
+        vm.refreshPlatform()
+        vm.onFieldChange(DraftField.ACTIVITY, "pendek")
+        vm.requestSend()
+        assertFalse(vm.uiState.value.showSendConfirm)
+
+        vm.onFieldChange(DraftField.ACTIVITY, long)
+        vm.onFieldChange(DraftField.LESSON, long)
+        vm.onFieldChange(DraftField.OBSTACLES, long)
+        vm.requestSend()
+        assertFalse("unsaved edits must not be sent", vm.uiState.value.showSendConfirm)
+
+        vm.saveDraft()
+        assertTrue(vm.uiState.value.canSendNow)
+        vm.requestSend()
+        assertTrue(vm.uiState.value.showSendConfirm)
+        assertTrue("nothing is sent before the confirmation", runner.triggers.isEmpty())
+    }
+
+    @Test
+    fun `cancelling the confirmation sends nothing`() = runTest(dispatcher) {
+        val store = InMemoryAutoSubmitStore(AutoSubmitSettings(enabled = true))
+        val runner = FakeRunner()
+        val vm = viewModel(store = store, runner = runner)
+        runCurrent()
+        vm.onFieldChange(DraftField.ACTIVITY, long)
+        vm.onFieldChange(DraftField.LESSON, long)
+        vm.onFieldChange(DraftField.OBSTACLES, long)
+        vm.saveDraft()
+        vm.requestSend()
+
+        vm.dismissSendConfirm()
+        runCurrent()
+
+        assertFalse(vm.uiState.value.showSendConfirm)
+        assertTrue(runner.triggers.isEmpty())
+    }
+
+    @Test
+    fun `confirming sends once through the MANUAL path, refreshes the dashboard and shows the result`() = runTest(dispatcher) {
+        val store = InMemoryAutoSubmitStore(AutoSubmitSettings(enabled = true))
+        val runner = FakeRunner(AutoSubmitReport.Submitted("2026-12-09", verified = false))
+        val monev = FakeMonevRepository()
+        val vm = AutoSubmitViewModel(store, runner, FakeScheduler(), monev, clockMillis = { 1_000L })
+        runCurrent()
+        vm.onFieldChange(DraftField.ACTIVITY, long)
+        vm.onFieldChange(DraftField.LESSON, long)
+        vm.onFieldChange(DraftField.OBSTACLES, long)
+        vm.saveDraft()
+        vm.requestSend()
+
+        vm.confirmSend()
+        vm.confirmSend() // a double tap must not start a second run
+        runCurrent()
+
+        assertEquals(listOf(AutoSubmitTrigger.MANUAL), runner.triggers)
+        assertEquals(true, monev.lastForceRefreshArg)
+        assertEquals(AutoSubmitReport.Submitted("2026-12-09", verified = false), vm.uiState.value.sendResult)
+        assertFalse(vm.uiState.value.isSending)
+        assertFalse(vm.uiState.value.showSendConfirm)
+    }
+
+    @Test
+    fun `a failed send is shown with its details and does not refresh`() = runTest(dispatcher) {
+        val store = InMemoryAutoSubmitStore(AutoSubmitSettings(enabled = true))
+        val failed = AutoSubmitReport.Failed(
+            id.monev.widget.domain.repository.FailureKind.REJECTED,
+            "HTTP 422: [VALIDATION] too short (request-id abc)",
+            secondsLeft = 600L,
+        )
+        val monev = FakeMonevRepository()
+        val vm = AutoSubmitViewModel(store, FakeRunner(failed), FakeScheduler(), monev, clockMillis = { 1_000L })
+        runCurrent()
+        vm.onFieldChange(DraftField.ACTIVITY, long)
+        vm.onFieldChange(DraftField.LESSON, long)
+        vm.onFieldChange(DraftField.OBSTACLES, long)
+        vm.saveDraft()
+        vm.requestSend()
+
+        vm.confirmSend()
+        runCurrent()
+
+        assertEquals(failed, vm.uiState.value.sendResult)
+        assertNull(monev.lastForceRefreshArg)
+    }
 }

@@ -14,11 +14,13 @@ import id.monev.widget.domain.usecase.AutoSubmitTrigger
 import id.monev.widget.domain.usecase.MonevStatsCalculator
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class DraftField { ACTIVITY, LESSON, OBSTACLES }
 
@@ -33,10 +35,17 @@ data class AutoSubmitUiState(
     val showDisclaimer: Boolean = false,
     val isRunningDryRun: Boolean = false,
     val dryRun: AutoSubmitReport? = null,
+    val showSendConfirm: Boolean = false,
+    val isSending: Boolean = false,
+    val sendResult: AutoSubmitReport? = null,
     val message: String? = null,
 ) {
     val draftIsValid: Boolean
         get() = listOf(activityLog, lessonLearned, obstacles).all { it.trim().length >= AutoSubmitGuard.MIN_FIELD_LENGTH }
+
+    /** A real send needs the feature on and a valid draft that is saved exactly as shown. */
+    val canSendNow: Boolean
+        get() = settings.enabled && draftIsValid && draftSaved && !isSending
 }
 
 /** Settings, opt-in and draft editor for the 23:50 safety net. Nothing is armed until the user accepts the notice. */
@@ -168,6 +177,45 @@ class AutoSubmitViewModel(
             _uiState.update { it.copy(isRunningDryRun = true, dryRun = null) }
             val report = runner.run(AutoSubmitTrigger.DRY_RUN)
             _uiState.update { it.copy(isRunningDryRun = false, dryRun = report) }
+        }
+    }
+
+    /** Step one of a supervised real send: show exactly what would go out and ask for confirmation. */
+    fun requestSend() {
+        val state = _uiState.value
+        if (!state.canSendNow) {
+            _uiState.update {
+                it.copy(
+                    message = when {
+                        !it.settings.enabled -> "Aktifkan auto-input dulu."
+                        !it.draftIsValid -> "Draft belum memenuhi minimal ${AutoSubmitGuard.MIN_FIELD_LENGTH} karakter di tiap kolom."
+                        !it.draftSaved -> "Simpan draft dulu supaya yang dikirim sama dengan yang tampil."
+                        else -> null
+                    },
+                )
+            }
+            return
+        }
+        _uiState.update { it.copy(showSendConfirm = true, sendResult = null) }
+    }
+
+    fun dismissSendConfirm() {
+        _uiState.update { it.copy(showSendConfirm = false) }
+    }
+
+    /**
+     * Sends NOW through the same MANUAL path as the notification button, so there is only one real-send code path.
+     * The run is shielded from cancellation: leaving the screen must never abandon a POST halfway.
+     */
+    fun confirmSend() {
+        if (_uiState.value.isSending) return
+        _uiState.update { it.copy(showSendConfirm = false, isSending = true, sendResult = null) }
+        viewModelScope.launch {
+            val report = withContext(NonCancellable) { runner.run(AutoSubmitTrigger.MANUAL) }
+            if (report is AutoSubmitReport.Submitted) {
+                withContext(NonCancellable) { runCatching { monevRepository.refreshSnapshot(forceRefresh = true) } }
+            }
+            _uiState.update { it.copy(isSending = false, sendResult = report, settings = store.getSettings()) }
         }
     }
 
