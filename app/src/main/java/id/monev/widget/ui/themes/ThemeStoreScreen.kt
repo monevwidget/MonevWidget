@@ -42,7 +42,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +57,7 @@ import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
 import id.monev.widget.domain.model.ThemePack
+import id.monev.widget.domain.model.ThemeTier
 import id.monev.widget.ui.theme.LocalMonevStatusPalette
 
 /** Screen displaying all built-in and donation-unlocked widget/app themes with Lottie previews. */
@@ -67,6 +70,7 @@ fun ThemeStoreScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var previewTheme by remember { mutableStateOf<ThemePack?>(null) }
 
     LaunchedEffect(uiState.userMessage) {
         val message = uiState.userMessage
@@ -135,14 +139,24 @@ fun ThemeStoreScreen(
                 }
             }
 
-            item(key = "donation_cta") {
-                SupportBannerCard(
-                    isSupporter = uiState.isSupporter,
-                    onOpenDonation = viewModel::openDonationSheet,
-                )
+            if (uiState.isSupporter) {
+                item(key = "donation_cta") {
+                    SupportBannerCard(
+                        isSupporter = true,
+                        onOpenDonation = viewModel::openDonationSheet,
+                    )
+                }
+            } else {
+                item(key = "bundle") {
+                    BundleCard(
+                        themes = uiState.bundleThemes,
+                        onPreview = { previewTheme = it },
+                        onOpenDonation = viewModel::openDonationSheet,
+                    )
+                }
             }
 
-            items(uiState.themes, key = { it.id }) { pack ->
+            items(uiState.visibleThemes, key = { it.id }) { pack ->
                 ThemePackCard(
                     pack = pack,
                     isActive = pack.id == uiState.activeThemeId,
@@ -154,6 +168,17 @@ fun ThemeStoreScreen(
         }
     }
 
+    previewTheme?.let { pack ->
+        ThemePreviewDialog(
+            pack = pack,
+            onDismiss = { previewTheme = null },
+            onOpenDonation = {
+                previewTheme = null
+                viewModel.openDonationSheet()
+            },
+        )
+    }
+
     uiState.donationSheet?.let { sheetState ->
         DonationQrSheet(
             sheetState = sheetState,
@@ -163,6 +188,147 @@ fun ThemeStoreScreen(
             onDismiss = viewModel::dismissDonationSheet,
         )
     }
+}
+
+/** One card for the whole paid set: previews of every theme, one price, one button. */
+@Composable
+private fun BundleCard(
+    themes: List<ThemePack>,
+    onPreview: (ThemePack) -> Unit,
+    onOpenDonation: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Favorite,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = "Paket Semua Tema",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            Text(
+                text = "Rp10.000, sekali bayar untuk ${themes.size} tema animasi. Ketuk tema untuk melihat pratinjaunya.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                themes.forEach { pack ->
+                    BundlePreviewTile(
+                        pack = pack,
+                        onClick = { onPreview(pack) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Button(onClick = onOpenDonation, modifier = Modifier.fillMaxWidth()) {
+                Text("Traktir Kopi Rp10.000, buka semua tema")
+            }
+            Text(
+                text = "Setelah dibuka, kamu bebas memilih tema mana pun. Lisensi diverifikasi secara kriptografis (Ed25519) dan tersimpan permanen.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BundlePreviewTile(
+    pack: ThemePack,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val composition by rememberLottieComposition(
+        LottieCompositionSpec.Asset(pack.lottieAssetName ?: "themes/default_cat.json"),
+    )
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            LottieAnimation(
+                composition = composition,
+                iterations = LottieConstants.IterateForever,
+                modifier = Modifier.size(56.dp),
+            )
+            Text(
+                text = pack.name,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** Try-before-you-buy: a large animated preview. It never opens the payment sheet by itself. */
+@Composable
+private fun ThemePreviewDialog(
+    pack: ThemePack,
+    onDismiss: () -> Unit,
+    onOpenDonation: () -> Unit,
+) {
+    val composition by rememberLottieComposition(
+        LottieCompositionSpec.Asset(pack.lottieAssetName ?: "themes/default_cat.json"),
+    )
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pack.name) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LottieAnimation(
+                    composition = composition,
+                    iterations = LottieConstants.IterateForever,
+                    modifier = Modifier.size(180.dp),
+                )
+                Text(pack.description, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "Termasuk dalam Paket Semua Tema (Rp10.000).",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = onOpenDonation) { Text("Buka semua tema") }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Tutup") }
+        },
+    )
 }
 
 @Composable
@@ -326,8 +492,9 @@ private fun ThemePackCard(
                         shape = RoundedCornerShape(999.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                     ) {
+                        // No price on a theme card: the one price lives on the bundle card.
                         Text(
-                            text = pack.tier.displayName,
+                            text = if (pack.tier == ThemeTier.FREE) "Gratis" else "Supporter",
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         )
