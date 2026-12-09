@@ -166,11 +166,11 @@ class AutoSubmitRunner(
                         // Most likely "already exists": confirm by reading it back, never by posting again.
                         return when (attendancePresent(gathered, request.date)) {
                             true -> markSubmitted(draft, request.date, verified = true)
-                            else -> rejected(request.date, FailureKind.REJECTED, e.message.orEmpty(), gathered)
+                            else -> rejected(request.date, FailureKind.REJECTED, describe(e), gathered)
                         }
                     }
                     e.statusCode in 400..499 && e.statusCode != 408 && e.statusCode != 429 ->
-                        return rejected(request.date, FailureKind.REJECTED, e.message.orEmpty(), gathered)
+                        return rejected(request.date, FailureKind.REJECTED, describe(e), gathered)
                     else -> uncertain = e
                 }
             } catch (e: MonevException.NetworkUnavailableException) {
@@ -184,7 +184,7 @@ class AutoSubmitRunner(
                 true -> return markSubmitted(draft, request.date, verified = true)
                 null -> return AutoSubmitReport.Failed(
                     kind = FailureKind.UNKNOWN_OUTCOME,
-                    message = "Tidak bisa memastikan apakah absen terkirim (${uncertain.message}). Cek di portal sekarang.",
+                    message = "Tidak bisa memastikan apakah absen terkirim (${describe(uncertain)}). Cek di portal sekarang.",
                     secondsLeft = secondsLeft(gathered),
                 )
                 false -> {
@@ -192,7 +192,7 @@ class AutoSubmitRunner(
                     if (attempts >= MAX_POST_ATTEMPTS || left < AutoSubmitGuard.MIN_SECONDS_LEFT_FOR_RETRY) {
                         return AutoSubmitReport.Failed(
                             kind = FailureKind.UNKNOWN_OUTCOME,
-                            message = "Absen belum tercatat dan pengiriman gagal. Isi manual di portal sekarang.",
+                            message = "Absen belum tercatat dan pengiriman gagal (${describe(uncertain)}). Isi manual di portal sekarang.",
                             secondsLeft = left,
                         )
                     }
@@ -285,6 +285,13 @@ class AutoSubmitRunner(
     private fun nowIn(zone: ZoneId): ZonedDateTime = ZonedDateTime.ofInstant(Instant.ofEpochMilli(clockMillis()), zone)
 
     private fun secondsLeft(gathered: Gathered): Long = AutoSubmitGuard.secondsLeft(nowIn(gathered.zone))
+
+    /** Status, server error and request id: the only trace of our own POST, since TLS cannot be sniffed. */
+    private fun describe(error: Throwable): String = when (error) {
+        is MonevException.ApiException ->
+            "HTTP ${error.statusCode}: ${error.message}" + (error.requestId?.let { " (request-id $it)" } ?: "")
+        else -> error.message ?: error::class.java.simpleName
+    }
 
     private fun failed(kind: FailureKind, message: String): AutoSubmitReport.Failed =
         AutoSubmitReport.Failed(kind = kind, message = message, secondsLeft = 0L)

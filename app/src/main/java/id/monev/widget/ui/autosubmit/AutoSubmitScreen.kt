@@ -8,6 +8,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,6 +23,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -174,14 +181,57 @@ fun AutoSubmitScreen(
                                 Text(if (state.isRunningDryRun) "Memeriksa..." else "Uji coba (tidak mengirim)")
                             }
                         }
+                        FilledTonalButton(onClick = viewModel::requestSend, enabled = !state.isSending) {
+                            if (state.isSending) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Mengirim...")
+                            } else {
+                                Text("Kirim sekarang (nyata)")
+                            }
+                        }
+                        Text(
+                            "Mengirim absen dan laporan ke Monev saat ini juga, lewat jalur yang sama dengan pengiriman otomatis.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
+            }
+
+            state.sendResult?.let { report ->
+                item(key = "send_result") { SendResultCard(report) }
             }
 
             state.dryRun?.let { report ->
                 item(key = "dry_run") { DryRunCard(report) }
             }
         }
+    }
+
+    if (state.showSendConfirm) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissSendConfirm,
+            title = { Text("Kirim ke Monev sekarang?") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Ini mengirim absen \"Hadir\" dan laporan untuk ${state.today} SEKARANG. Setelah terkirim, perubahan dilakukan lewat portal.")
+                    Text("Uraian aktivitas:", fontWeight = FontWeight.Bold)
+                    Text(state.activityLog.trim())
+                    Text("Pembelajaran yang diperoleh:", fontWeight = FontWeight.Bold)
+                    Text(state.lessonLearned.trim())
+                    Text("Kendala yang dialami:", fontWeight = FontWeight.Bold)
+                    Text(state.obstacles.trim())
+                    Text("Lokasi tidak dikirim.", style = MaterialTheme.typography.labelMedium)
+                    Text("\"$DECLARATION\" — dengan menekan Kirim, kamu menyatakan hal yang sama.", style = MaterialTheme.typography.labelMedium)
+                }
+            },
+            confirmButton = { TextButton(onClick = viewModel::confirmSend) { Text("Kirim sekarang") } },
+            dismissButton = { TextButton(onClick = viewModel::dismissSendConfirm) { Text("Batal") } },
+        )
     }
 
     if (state.showDisclaimer) {
@@ -219,6 +269,46 @@ private fun DraftTextField(label: String, value: String, onChange: (String) -> U
         minLines = 3,
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** Outcome of a real send. A failure shows everything needed to report it: HTTP status, server message, request id. */
+@Composable
+private fun SendResultCard(report: AutoSubmitReport) {
+    val container = when (report) {
+        is AutoSubmitReport.Submitted -> MaterialTheme.colorScheme.primaryContainer
+        is AutoSubmitReport.Failed -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = container),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            when (report) {
+                is AutoSubmitReport.Submitted -> {
+                    Text("Berhasil dikirim", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Absen dan laporan ${report.date} tercatat di Monev" + if (report.verified) " (dipastikan dengan membaca ulang)." else ".",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                is AutoSubmitReport.Failed -> {
+                    Text("GAGAL", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(report.message, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Jenis: ${report.kind.name}. Sisa waktu hari ini: ${report.secondsLeft / 60} menit.",
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+                is AutoSubmitReport.Skipped -> {
+                    Text("Tidak dikirim", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(report.reason.message, style = MaterialTheme.typography.bodySmall)
+                }
+                is AutoSubmitReport.DryRun -> Text("Uji coba selesai, tidak ada yang dikirim.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
 }
 
 @Composable
