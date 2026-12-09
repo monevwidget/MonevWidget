@@ -19,8 +19,8 @@ PAYMENT_TTL_SECONDS = "3600"
 # Then replace the placeholder IDs below before running `wrangler deploy`.
 [[kv_namespaces]]
 binding = "DONATIONS_KV"
-id = "REPLACE_WITH_PRODUCTION_KV_NAMESPACE_ID"
-preview_id = "REPLACE_WITH_PREVIEW_KV_NAMESPACE_ID"
+id = "8262fa10e99b46819014692da23729a8"
+preview_id = "d357f70c8f7048cd8f98299cad6245c5"
 
 # Required secrets (configure via `npx wrangler secret put <NAME>` — never commit values):
 # - MAYAR_API_KEY
