@@ -256,6 +256,64 @@ class MonevApiClientTest {
         assertFalse(filtered.containsKey("2026-12-26"))
     }
 
+    @Test
+    fun `decodes numeric ids region codes and object locations from live server responses`() = runTest {
+        val validJwt = createJwt(expEpochSeconds = nowEpochSeconds + 600)
+        sessionStore.saveSession(validJwt, "cookie=1", "Agent/1")
+
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                return when {
+                    path.startsWith("/api/v1/users/me") ->
+                        MockResponse().setResponseCode(200).setBody(
+                            """{"data":{"id":42,"name":"Budi","internship_batch_id":7,"program_participant_id":99,"internship_location_province_code":31,"internship_location_regency_code":3171}}""",
+                        )
+
+                    path.startsWith("/api/v1/attendances") ->
+                        MockResponse().setResponseCode(200).setBody(
+                            """{"data":[{"id":1,"created_at":"2026-08-13T13:00:00Z","participant_id":42,"date":"2026-12-09","status":"PRESENT","approval_status":"APPROVED","location":{"lat":-6.2,"lng":106.8}}],"page":1,"page_size":500,"total":1}""",
+                        )
+
+                    path.startsWith("/api/v1/daily-logs") ->
+                        MockResponse().setResponseCode(200).setBody(
+                            """{"data":[{"id":10,"created_at":"2026-08-13T13:05:00Z","date":"2026-12-09","state":"APPROVED"}],"page":1,"page_size":100,"total":1}""",
+                        )
+
+                    path.startsWith("/api/v1/holidays") ->
+                        MockResponse().setResponseCode(200).setBody(
+                            """{"data":[{"id":1,"created_at":"2026-08-13T13:10:00Z","declaration_id":5,"date":"2026-08-17","name":"HUT RI","type":"NATIONAL","scope":"NATIONAL","province_code":null,"regency_code":null,"attachment_file_id":88}],"page":1,"page_size":100,"total":1}""",
+                        )
+
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+
+        val client = createClient()
+        val me = client.getMe()
+        assertEquals("42", me.id)
+        assertEquals("7", me.internshipBatchId)
+        assertEquals("99", me.programParticipantId)
+        assertEquals("31", me.internshipLocationProvinceCode)
+        assertEquals("3171", me.internshipLocationRegencyCode)
+
+        val attendances = client.getAttendances("42", "2026-12-01", "2026-12-09")
+        assertEquals(1, attendances.size)
+        assertEquals("1", attendances[0].id)
+        assertEquals("42", attendances[0].participantId)
+
+        val logs = client.getDailyLogsForMonth("42", "2026-12-01")
+        assertEquals(1, logs.size)
+        assertEquals("10", logs[0].id)
+
+        val holidays = client.fetchAllHolidays()
+        assertEquals(1, holidays.size)
+        assertEquals("1", holidays[0].id)
+        assertEquals("5", holidays[0].declarationId)
+        assertEquals("88", holidays[0].attachmentFileId)
+    }
+
     private fun createClient(): MonevApiClient = MonevApiClient(
         sessionStore = sessionStore,
         okHttpClient = OkHttpClient(),

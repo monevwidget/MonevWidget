@@ -1,7 +1,57 @@
 package id.monev.widget.data.remote
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+
+/** Accepts JSON strings and unquoted JSON primitives (such as numeric database IDs) as [String]. */
+object FlexibleStringSerializer : KSerializer<String> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("FlexibleString", PrimitiveKind.STRING)
+
+    override fun deserialize(decoder: Decoder): String =
+        decodePrimitiveString(decoder)
+            ?: throw SerializationException("Expected non-null primitive value for string field")
+
+    override fun serialize(encoder: Encoder, value: String) {
+        encoder.encodeString(value)
+    }
+}
+
+/** Nullable counterpart to [FlexibleStringSerializer] for optional numeric-or-string JSON fields. */
+object FlexibleNullableStringSerializer : KSerializer<String?> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("FlexibleNullableString", PrimitiveKind.STRING)
+
+    override fun deserialize(decoder: Decoder): String? = decodePrimitiveString(decoder)
+
+    override fun serialize(encoder: Encoder, value: String?) {
+        if (value == null) {
+            encoder.encodeNull()
+        } else {
+            encoder.encodeString(value)
+        }
+    }
+}
+
+private fun decodePrimitiveString(decoder: Decoder): String? {
+    val jsonDecoder = decoder as? JsonDecoder ?: return decoder.decodeString()
+    val element = jsonDecoder.decodeJsonElement()
+    if (element is JsonNull) return null
+    val primitive = element as? JsonPrimitive
+        ?: throw SerializationException("Expected JSON primitive for string field, got ${element::class.simpleName}")
+    return primitive.content
+}
 
 @Serializable
 data class ApiResponse<T>(
@@ -43,8 +93,8 @@ data class JwtClaimsDto(
 
 @Serializable
 data class UserProfileDto(
-    val id: String,
-    val name: String,
+    @Serializable(with = FlexibleStringSerializer::class) val id: String,
+    val name: String = "",
     val email: String? = null,
     @SerialName("phone_number") val phoneNumber: String? = null,
     val phone: String? = null,
@@ -55,11 +105,15 @@ data class UserProfileDto(
     @SerialName("internship_company") val internshipCompany: String? = null,
     @SerialName("institution_name") val institutionName: String? = null,
     @SerialName("job_role") val jobRole: String? = null,
+    @Serializable(with = FlexibleNullableStringSerializer::class)
     @SerialName("internship_batch_id") val internshipBatchId: String? = null,
     @SerialName("internship_batch_name") val internshipBatchName: String? = null,
+    @Serializable(with = FlexibleNullableStringSerializer::class)
     @SerialName("program_participant_id") val programParticipantId: String? = null,
     @SerialName("internship_agreement_complete") val internshipAgreementComplete: Boolean? = null,
+    @Serializable(with = FlexibleNullableStringSerializer::class)
     @SerialName("internship_location_province_code") val internshipLocationProvinceCode: String? = null,
+    @Serializable(with = FlexibleNullableStringSerializer::class)
     @SerialName("internship_location_regency_code") val internshipLocationRegencyCode: String? = null,
     @SerialName("internship_location_regency_name") val internshipLocationRegencyName: String? = null,
     @SerialName("off_days") val offDays: List<String>? = null,
@@ -97,14 +151,15 @@ data class HomeHolidayDto(
 
 @Serializable
 data class AttendanceDto(
-    val id: String,
+    @Serializable(with = FlexibleStringSerializer::class) val id: String,
+    @Serializable(with = FlexibleNullableStringSerializer::class)
     @SerialName("participant_id") val participantId: String? = null,
     val date: String,
-    val status: String,
+    val status: String = "",
     @SerialName("approval_status") val approvalStatus: String? = null,
     @SerialName("leave_reason") val leaveReason: String? = null,
     @SerialName("reviewer_notes") val reviewerNotes: String? = null,
-    val location: String? = null,
+    val location: JsonElement? = null,
     @SerialName("location_address") val locationAddress: String? = null,
     @SerialName("requires_unpaid_acknowledgement") val requiresUnpaidAcknowledgement: Boolean? = null,
     @SerialName("created_at") val createdAt: String? = null,
@@ -112,9 +167,9 @@ data class AttendanceDto(
 
 @Serializable
 data class DailyLogDto(
-    val id: String,
+    @Serializable(with = FlexibleStringSerializer::class) val id: String,
     val date: String,
-    val state: String,
+    val state: String = "",
     @SerialName("activity_log") val activityLog: String? = null,
     @SerialName("lesson_learned") val lessonLearned: String? = null,
     val obstacles: String? = null,
@@ -125,14 +180,18 @@ data class DailyLogDto(
 
 @Serializable
 data class HolidayDto(
-    val id: String,
+    @Serializable(with = FlexibleStringSerializer::class) val id: String,
+    @Serializable(with = FlexibleNullableStringSerializer::class)
     @SerialName("declaration_id") val declarationId: String? = null,
     val date: String,
-    val name: String,
-    val type: String,
-    val scope: String,
+    val name: String = "",
+    val type: String = "NATIONAL",
+    val scope: String = "NATIONAL",
+    @Serializable(with = FlexibleNullableStringSerializer::class)
     @SerialName("province_code") val provinceCode: String? = null,
+    @Serializable(with = FlexibleNullableStringSerializer::class)
     @SerialName("regency_code") val regencyCode: String? = null,
     val justification: String? = null,
+    @Serializable(with = FlexibleNullableStringSerializer::class)
     @SerialName("attachment_file_id") val attachmentFileId: String? = null,
 )
