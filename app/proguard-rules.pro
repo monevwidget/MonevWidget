@@ -34,7 +34,18 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
+# Reflective instantiation for RoomDatabase generated *_Impl subclasses (e.g., WorkManager WorkDatabase_Impl)
+-keep class * extends androidx.room.RoomDatabase {
+    public <init>();
+}
+-keepclassmembers class * extends androidx.room.RoomDatabase {
+    <init>();
+}
+
 # Reflective instantiation for Glance ActionCallback and WorkManager Workers
+-keep class * extends androidx.glance.appwidget.action.ActionCallback {
+    public <init>();
+}
 -keep class id.monev.widget.widget.RefreshWidgetActionCallback {
     public <init>();
 }

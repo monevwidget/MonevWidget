@@ -6,6 +6,8 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.KeyStore
+import java.security.ProviderException
 
 /** Encrypted session credentials needed for authenticated Monev API and WAF requests. */
 data class AuthSession(
@@ -110,14 +112,21 @@ class EncryptedSessionStore(
 
     @Suppress("DEPRECATION")
     private fun createEncryptedPrefs(): SharedPreferences {
-        return try {
-            openEncryptedPrefs()
-        } catch (_: GeneralSecurityException) {
-            appContext.deleteSharedPreferences(prefsFileName)
-            openEncryptedPrefs()
-        } catch (_: IOException) {
-            appContext.deleteSharedPreferences(prefsFileName)
-            openEncryptedPrefs()
+        return createEncryptedPrefsWithRecovery(
+            openPrefs = ::openEncryptedPrefs,
+            deletePrefsFile = { appContext.deleteSharedPreferences(prefsFileName) },
+            deleteMasterKeyAlias = ::deleteMasterKeyAlias,
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun deleteMasterKeyAlias() {
+        runCatching {
+            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE_PROVIDER)
+            keyStore.load(null)
+            if (keyStore.containsAlias(MasterKey.DEFAULT_MASTER_KEY_ALIAS)) {
+                keyStore.deleteEntry(MasterKey.DEFAULT_MASTER_KEY_ALIAS)
+            }
         }
     }
 
@@ -137,9 +146,47 @@ class EncryptedSessionStore(
 
     companion object {
         const val DEFAULT_PREFS_NAME = "monev_encrypted_session"
+        private const val ANDROID_KEYSTORE_PROVIDER = "AndroidKeyStore"
         private const val KEY_ACCESS_TOKEN = "access_token"
         private const val KEY_COOKIE_HEADER = "cookie_header"
         private const val KEY_USER_AGENT = "user_agent"
         private const val KEY_USER_HASH = "user_hash"
+
+        internal fun createEncryptedPrefsWithRecovery(
+            openPrefs: () -> SharedPreferences,
+            deletePrefsFile: () -> Unit,
+            deleteMasterKeyAlias: () -> Unit,
+        ): SharedPreferences {
+            return try {
+                openPrefs()
+            } catch (firstError: Throwable) {
+                if (!isRecoverableKeystoreOrPrefsError(firstError)) throw firstError
+                deletePrefsFile()
+                try {
+                    openPrefs()
+                } catch (secondError: Throwable) {
+                    if (!isRecoverableKeystoreOrPrefsError(secondError)) throw secondError
+                    deleteMasterKeyAlias()
+                    deletePrefsFile()
+                    openPrefs()
+                }
+            }
+        }
+
+        private fun isRecoverableKeystoreOrPrefsError(error: Throwable): Boolean {
+            var current: Throwable? = error
+            var depth = 0
+            while (current != null && depth < 8) {
+                if (current is GeneralSecurityException ||
+                    current is IOException ||
+                    current is ProviderException
+                ) {
+                    return true
+                }
+                current = current.cause
+                depth++
+            }
+            return false
+        }
     }
 }
