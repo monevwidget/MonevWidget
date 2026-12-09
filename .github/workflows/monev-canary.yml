@@ -1,0 +1,39 @@
+name: Monev API canary
+
+# MonevWidget depends on an undocumented API it does not control. This job reads the PUBLIC Monev web app once a day
+# and fails when an endpoint or field name MonevWidget relies on has disappeared, so a breaking change is noticed
+# before users report it. It is a separate workflow on purpose: it never blocks a release.
+
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    name: Contract still present in the web app
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check the public web app
+        run: |
+          set +e
+          node tools/monev-canary.mjs
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            # Exit 2 means the site could not be read from this runner (network, bot protection). That says nothing
+            # about the contract, so do not turn it into a false alarm; run the script locally instead.
+            echo "::warning::Monev could not be read from this runner. Run 'node tools/monev-canary.mjs' on your own machine."
+            exit 0
+          fi
+          exit $code

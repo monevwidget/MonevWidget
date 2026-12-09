@@ -89,6 +89,26 @@ the daily quota. If the quota is exhausted the Worker answers `503 temporarily_u
 and the app keeps polling, nothing is lost (covered by `test/resilience.test.ts`). Before deploying pick one mitigation:
 a Cloudflare rate-limiting rule on `/api/buddy/*`, the Workers Paid plan, or move `src/buddy/store.ts` to D1 (the API does not use `list()`).
 
+### Staging first, then production
+
+Test on a separate Worker so experiments never touch donations or licenses (config: `[env.staging]` in `wrangler.toml`).
+
+```bash
+cd backend
+npx wrangler login                                        # once, if not logged in
+npx wrangler kv namespace create DONATIONS_KV --env staging   # prints an id: paste it into wrangler.toml
+npx wrangler deploy --env staging                         # prints the staging URL
+curl -s https://<staging-url>/health                      # should list kopi_10k with all four themes
+```
+
+Point a test build at it: `./gradlew :app:assembleRelease -PMONEV_DONATION_API_BASE=<staging url> -PMONEV_BUDDY_ENABLED=true`.
+Tracking Teman is hidden in the app unless `MONEV_BUDDY_ENABLED` is `true` (CI reads the repository variable of the same name,
+default `false`), so an app release can ship before the backend does.
+
+Production checklist, in this order: (1) pick a quota mitigation (rate-limit rule on `/api/buddy/*`, Workers Paid, or D1),
+(2) set `ED25519_PUBLIC_KEY` in `wrangler.toml`, (3) `npm run deploy`, (4) set the GitHub variable `MONEV_BUDDY_ENABLED=true`
+and release.
+
 ---
 
 ## API Endpoints

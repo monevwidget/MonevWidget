@@ -72,10 +72,13 @@ jobs:
         env:
           MONEV_DONATION_API_BASE: ${{ vars.MONEV_DONATION_API_BASE || 'https://monevwidget-donation.workers.dev' }}
           MONEV_ED25519_PUBLIC_KEY_B64: ${{ secrets.MONEV_ED25519_PUBLIC_KEY_B64 }}
+          # Tracking Teman stays hidden until the repository variable MONEV_BUDDY_ENABLED is set to "true".
+          MONEV_BUDDY_ENABLED: ${{ vars.MONEV_BUDDY_ENABLED || 'false' }}
         run: |
           ./gradlew :app:assembleRelease --no-daemon --console=plain \
             "-PMONEV_DONATION_API_BASE=${MONEV_DONATION_API_BASE}" \
-            "-PMONEV_ED25519_PUBLIC_KEY_B64=${MONEV_ED25519_PUBLIC_KEY_B64}"
+            "-PMONEV_ED25519_PUBLIC_KEY_B64=${MONEV_ED25519_PUBLIC_KEY_B64}" \
+            "-PMONEV_BUDDY_ENABLED=${MONEV_BUDDY_ENABLED}"
 
       - name: Sign Release APK (when signing secrets configured)
         id: sign_apk
