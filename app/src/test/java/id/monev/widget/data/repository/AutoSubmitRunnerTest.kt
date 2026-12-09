@@ -324,6 +324,7 @@ class AutoSubmitRunnerTest {
 
         assertEquals(FailureKind.UNKNOWN_OUTCOME, report.kind)
         assertEquals(2, posts().size)
+        assertTrue("keeps the last status for the support trace", report.message.contains("HTTP 503"))
         assertEquals(AttemptOutcome.STARTED, store.storedSettings.attempt?.outcome)
         assertTrue(store.storedSettings.lastResultSummary.orEmpty().startsWith(store.storedSettings.lastResultSummary.orEmpty().take(1)))
         assertTrue(store.storedSettings.lastResultSummary.orEmpty().contains("GAGAL"))
@@ -371,12 +372,17 @@ class AutoSubmitRunnerTest {
 
     @Test
     fun `a validation rejection is final - no read-back, no retry, and the marker blocks later runs`() = runTest {
-        postResponses.add(MockResponse().setResponseCode(422).setBody("""{"error_code":"VALIDATION","message":"activity_log too short"}"""))
+        postResponses.add(
+            MockResponse().setResponseCode(422).setHeader("x-request-id", "req-abc-123")
+                .setBody("""{"error_code":"VALIDATION","message":"activity_log too short"}"""),
+        )
 
         val report = runner().run(AutoSubmitTrigger.SCHEDULED) as AutoSubmitReport.Failed
 
         assertEquals(FailureKind.REJECTED, report.kind)
         assertTrue(report.message.contains("activity_log too short"))
+        assertTrue("shows the HTTP status", report.message.contains("HTTP 422"))
+        assertTrue("shows the request id for support", report.message.contains("req-abc-123"))
         assertEquals(1, posts().size)
         assertTrue(seen.none { it.method == "GET" && it.path.orEmpty().startsWith("/api/v1/attendances") })
         assertEquals(AttemptOutcome.REJECTED, store.storedSettings.attempt?.outcome)

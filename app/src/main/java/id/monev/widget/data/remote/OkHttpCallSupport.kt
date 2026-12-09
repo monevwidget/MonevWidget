@@ -15,6 +15,7 @@ internal data class RawHttpResponse(
     val code: Int,
     val isSuccessful: Boolean,
     val body: String,
+    val requestId: String? = null,
 )
 
 internal suspend fun OkHttpClient.executeSuspended(
@@ -44,6 +45,7 @@ internal suspend fun OkHttpClient.executeSuspended(
                                 code = res.code,
                                 isSuccessful = res.isSuccessful,
                                 body = res.body?.string().orEmpty(),
+                                requestId = res.header("x-request-id"),
                             )
                         }
                         if (continuation.isActive) {

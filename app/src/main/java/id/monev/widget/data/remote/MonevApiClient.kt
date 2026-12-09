@@ -276,13 +276,13 @@ class MonevApiClient(
                 throw MonevException.SessionExpiredException()
             }
             if (!retryResponse.isSuccessful) {
-                throw parseApiException(retryResponse.code, retryResponse.body)
+                throw parseApiException(retryResponse.code, retryResponse.body, retryResponse.requestId)
             }
             return retryResponse.body
         }
 
         if (!firstResponse.isSuccessful) {
-            throw parseApiException(firstResponse.code, firstResponse.body)
+            throw parseApiException(firstResponse.code, firstResponse.body, firstResponse.requestId)
         }
         return firstResponse.body
     }
@@ -327,7 +327,7 @@ class MonevApiClient(
                 throw MonevException.SessionExpiredException()
             }
 
-            else -> throw parseApiException(response.code, response.body)
+            else -> throw parseApiException(response.code, response.body, response.requestId)
         }
     }
 
@@ -376,7 +376,7 @@ class MonevApiClient(
         }
     }
 
-    private fun parseApiException(statusCode: Int, body: String): MonevException.ApiException {
+    private fun parseApiException(statusCode: Int, body: String, requestId: String? = null): MonevException.ApiException {
         val parsed = runCatching {
             json.decodeFromString(ApiErrorResponse.serializer(), body)
         }.getOrNull()
@@ -388,7 +388,7 @@ class MonevApiClient(
             }
             append(errMsg ?: "HTTP $statusCode")
         }
-        return MonevException.ApiException(statusCode = statusCode, message = msg)
+        return MonevException.ApiException(statusCode = statusCode, message = msg, requestId = requestId)
     }
 
     companion object {
