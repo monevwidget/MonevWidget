@@ -88,6 +88,9 @@ import id.monev.widget.domain.model.AttendanceDay
 import id.monev.widget.domain.model.DashboardSnapshot
 import id.monev.widget.domain.model.DayStatus
 import id.monev.widget.domain.model.ThemePack
+import id.monev.widget.domain.usecase.ReadinessReport
+import id.monev.widget.ui.setup.AlarmMissedCard
+import id.monev.widget.ui.setup.ReadinessViewModel
 import id.monev.widget.ui.theme.LocalMonevStatusPalette
 import id.monev.widget.widget.MonevWidgetReceiver
 import kotlinx.coroutines.launch
@@ -144,6 +147,8 @@ fun DashboardScreen(
     onNavigateToFriends: () -> Unit,
     onNavigateToAutoSubmit: () -> Unit,
     onNavigateToAbout: () -> Unit,
+    onNavigateToSetup: () -> Unit,
+    readinessViewModel: ReadinessViewModel,
     onReloginRequired: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -152,29 +157,11 @@ fun DashboardScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-    var hasNotificationPermission by remember {
-        mutableStateOf(checkNotificationPermission(context))
-    }
-    var isIgnoringBatteryOpt by remember {
-        mutableStateOf(checkIgnoringBatteryOptimizations(context))
-    }
-    var batteryBannerDismissed by rememberSaveable { mutableStateOf(false) }
-
-    val notificationLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        hasNotificationPermission = granted
-        if (!granted) {
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar("Izin notifikasi ditolak. Aktifkan di Setelan agar pengingat absen muncul.")
-            }
-        }
-    }
+    val readiness by readinessViewModel.report.collectAsStateWithLifecycle()
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.recheckPlatformPermissions()
-        hasNotificationPermission = checkNotificationPermission(context)
-        isIgnoringBatteryOpt = checkIgnoringBatteryOptimizations(context)
+        readinessViewModel.refresh()
     }
 
     Scaffold(
@@ -295,31 +282,15 @@ fun DashboardScreen(
                 }
             }
 
-            if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                item(key = "notif_prompt") {
-                    NotificationPermissionCard(
-                        onRequestPermission = {
-                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        },
-                    )
+            readiness.alarmMissedForMillis?.let { missedAt ->
+                item(key = "alarm_missed") {
+                    AlarmMissedCard(missedAt = missedAt, onOpen = onNavigateToSetup)
                 }
             }
 
-            if (!uiState.canScheduleExactAlarms && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                item(key = "exact_alarm_prompt") {
-                    ExactAlarmHelperCard(
-                        onOpenAlarmSettings = { openExactAlarmSettings(context) },
-                    )
-                }
-            }
-
-            if (!isIgnoringBatteryOpt && !batteryBannerDismissed) {
-                item(key = "battery_helper") {
-                    BatteryOptimizationHelperCard(
-                        manufacturer = Build.MANUFACTURER.orEmpty(),
-                        onOpenBatterySettings = { openBatteryOptimizationSettings(context) },
-                        onDismiss = { batteryBannerDismissed = true },
-                    )
+            if (!readiness.isComplete) {
+                item(key = "readiness") {
+                    ReadinessCard(report = readiness, onOpen = onNavigateToSetup)
                 }
             }
 
@@ -893,47 +864,9 @@ private fun ErrorStatusBanner(
     }
 }
 
+/** One compact card instead of three scattered prompts: how many setup steps are still open. */
 @Composable
-private fun NotificationPermissionCard(onRequestPermission: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Notifications,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Aktifkan Izin Notifikasi",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-                Text(
-                    text = "Diperlukan untuk pengingat absen jam 17:00 WIB dan pantauan per jam 18:00–23:00.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
-            Button(onClick = onRequestPermission) {
-                Text("Izinkan")
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExactAlarmHelperCard(onOpenAlarmSettings: () -> Unit) {
+private fun ReadinessCard(report: ReadinessReport, onOpen: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -953,94 +886,19 @@ private fun ExactAlarmHelperCard(onOpenAlarmSettings: () -> Unit) {
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Izin Alarm Tepat Waktu Belum Aktif",
+                    text = "Kesiapan pengingat ${report.doneCount}/${report.totalCount}",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
                 Text(
-                    text = "Aktifkan 'Alarms & reminders' agar pengingat absen berbunyi tepat jam 17:00 WIB.",
+                    text = "Masih ada pengaturan HP yang menentukan apakah pengingat absen benar-benar berbunyi.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
             }
-            Button(onClick = onOpenAlarmSettings) {
-                Text("Setelan")
-            }
-        }
-    }
-}
-
-@Composable
-private fun BatteryOptimizationHelperCard(
-    manufacturer: String,
-    onOpenBatterySettings: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val oemLower = manufacturer.lowercase(Locale.ROOT)
-    val oemHint = when {
-        "xiaomi" in oemLower || "redmi" in oemLower || "poco" in oemLower ->
-            "Khusus Xiaomi/MIUI/HyperOS: aktifkan 'Autostart' & pilih 'No restrictions (Tidak dibatasi)' di Battery Saver."
-
-        "oppo" in oemLower || "realme" in oemLower || "oneplus" in oemLower ->
-            "Khusus Oppo/ColorOS/Realme: aktifkan 'Allow background activity' & 'Auto-launch' di Pengaturan Aplikasi."
-
-        "vivo" in oemLower || "iqoo" in oemLower ->
-            "Khusus Vivo/FuntouchOS: atur baterai ke 'High background power consumption' & aktifkan Autostart."
-
-        else ->
-            "Pada HP Xiaomi/Oppo/Vivo, nonaktifkan pembatasan baterai (Unrestricted) dan aktifkan Autostart agar alarm 17:00–23:00 tidak tertunda Doze."
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "Optimasi Baterai & Alarm Latar Belakang",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Sembunyikan tips baterai",
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = oemHint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            OutlinedButton(onClick = onOpenBatterySettings) {
-                Text("Buka Setelan Baterai")
+            Button(onClick = onOpen) {
+                Text("Atur")
             }
         }
     }
@@ -1101,22 +959,6 @@ private fun QuickActionsCard(
     }
 }
 
-private fun checkNotificationPermission(context: Context): Boolean {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-    } else {
-        true
-    }
-}
-
-private fun checkIgnoringBatteryOptimizations(context: Context): Boolean {
-    val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
-    return powerManager.isIgnoringBatteryOptimizations(context.packageName)
-}
-
 private fun requestPinMonevWidget(
     context: Context,
     onFallbackMessage: (String) -> Unit,
@@ -1130,40 +972,6 @@ private fun requestPinMonevWidget(
         }
     } else {
         onFallbackMessage("Launcher tidak mendukung pin otomatis. Tambahkan lewat menu Widget homescreen.")
-    }
-}
-
-private fun openExactAlarmSettings(context: Context) {
-    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-            data = Uri.parse("package:${context.packageName}")
-        }
-    } else {
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-            data = Uri.parse("package:${context.packageName}")
-        }
-    }
-    launchSettingsSafe(context, intent)
-}
-
-private fun openBatteryOptimizationSettings(context: Context) {
-    val primary = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-    launchSettingsSafe(context, primary)
-}
-
-private fun launchSettingsSafe(context: Context, intent: Intent) {
-    try {
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: Exception) {
-        try {
-            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.parse("package:${context.packageName}")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(fallback)
-        } catch (_: Exception) {
-            // No settings handler available on this device.
-        }
     }
 }
 

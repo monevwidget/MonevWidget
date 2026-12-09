@@ -34,6 +34,8 @@ import id.monev.widget.ui.dashboard.DashboardViewModel
 import id.monev.widget.ui.friends.FriendsScreen
 import id.monev.widget.ui.friends.FriendsViewModel
 import id.monev.widget.ui.theme.MonevTheme
+import id.monev.widget.ui.setup.ReadinessViewModel
+import id.monev.widget.ui.setup.SetupScreen
 import id.monev.widget.ui.themes.ThemeStoreScreen
 import id.monev.widget.ui.themes.ThemeStoreViewModel
 
@@ -44,6 +46,7 @@ enum class MonevScreen {
     Themes,
     Friends,
     AutoSubmit,
+    Setup,
     About,
 }
 
@@ -93,7 +96,8 @@ fun MonevAppRoot(
                         onLoginSuccess = {
                             sessionGeneration++
                             allowBackFromLogin = false
-                            currentScreen = MonevScreen.Dashboard
+                            // First login: walk through the reminder setup once. Later logins go straight in.
+                            currentScreen = if (deps.readinessStore.isSetupSeen()) MonevScreen.Dashboard else MonevScreen.Setup
                         },
                     )
                 }
@@ -102,6 +106,7 @@ fun MonevAppRoot(
                 MonevScreen.Themes,
                 MonevScreen.Friends,
                 MonevScreen.AutoSubmit,
+                MonevScreen.Setup,
                 MonevScreen.About,
                 -> {
                     val dashboardViewModel: DashboardViewModel = viewModel(
@@ -171,6 +176,22 @@ fun MonevAppRoot(
                         },
                     )
 
+                    val readinessViewModel: ReadinessViewModel = viewModel(
+                        key = "readiness_$sessionGeneration",
+                        factory = remember(deps, sessionGeneration) {
+                            object : ViewModelProvider.Factory {
+                                @Suppress("UNCHECKED_CAST")
+                                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                    return ReadinessViewModel(
+                                        probe = deps.platformProbe,
+                                        store = deps.readinessStore,
+                                        heartbeat = deps.alarmHeartbeatStore,
+                                    ) as T
+                                }
+                            }
+                        },
+                    )
+
                     when (currentScreen) {
                         MonevScreen.Dashboard -> {
                             DashboardScreen(
@@ -178,6 +199,8 @@ fun MonevAppRoot(
                                 onNavigateToThemes = { currentScreen = MonevScreen.Themes },
                                 onNavigateToFriends = { currentScreen = MonevScreen.Friends },
                                 onNavigateToAutoSubmit = { currentScreen = MonevScreen.AutoSubmit },
+                                onNavigateToSetup = { currentScreen = MonevScreen.Setup },
+                                readinessViewModel = readinessViewModel,
                                 onNavigateToAbout = { currentScreen = MonevScreen.About },
                                 onReloginRequired = {
                                     allowBackFromLogin = true
@@ -193,6 +216,17 @@ fun MonevAppRoot(
                             ThemeStoreScreen(
                                 viewModel = themeStoreViewModel,
                                 onNavigateBack = { currentScreen = MonevScreen.Dashboard },
+                            )
+                        }
+
+                        MonevScreen.Setup -> {
+                            BackHandler {
+                                readinessViewModel.markSetupSeen()
+                                currentScreen = MonevScreen.Dashboard
+                            }
+                            SetupScreen(
+                                viewModel = readinessViewModel,
+                                onDone = { currentScreen = MonevScreen.Dashboard },
                             )
                         }
 

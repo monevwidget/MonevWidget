@@ -7,6 +7,8 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import id.monev.widget.data.local.SharedPrefsAlarmHeartbeatStore
+import id.monev.widget.domain.usecase.AlarmHealth
 import id.monev.widget.widget.WidgetDependenciesBridge
 import id.monev.widget.widget.WidgetThemeAssets
 import java.time.ZonedDateTime
@@ -22,6 +24,9 @@ class AttendanceCheckWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
+        runCatching {
+            SharedPrefsAlarmHeartbeatStore(applicationContext).update { AlarmHealth.onCheckRan(it, System.currentTimeMillis()) }
+        }
         val repo = WidgetDependenciesBridge.getMonevRepositoryOrNull(applicationContext)
             ?: return Result.failure()
         val scheduler = WidgetDependenciesBridge.getReminderScheduler(applicationContext)

@@ -2,11 +2,14 @@ package id.monev.widget
 
 import android.app.Application
 import id.monev.widget.data.crypto.Ed25519LicenseVerifier
+import id.monev.widget.data.local.AndroidPlatformProbe
 import id.monev.widget.data.local.AutoSubmitPrefsStore
 import id.monev.widget.data.local.BuddyLocalStore
 import id.monev.widget.data.local.EncryptedBuddyStore
 import id.monev.widget.data.local.EncryptedSessionStore
 import id.monev.widget.data.local.OfflineSnapshotStore
+import id.monev.widget.data.local.SharedPrefsAlarmHeartbeatStore
+import id.monev.widget.data.local.SharedPrefsReadinessStore
 import id.monev.widget.data.local.SessionStore
 import id.monev.widget.data.remote.BuddyApiClient
 import id.monev.widget.data.remote.DonationApiClient
@@ -34,6 +37,7 @@ import id.monev.widget.widget.WidgetDependenciesBridge
 import id.monev.widget.worker.AutoSubmitNotifierImpl
 import id.monev.widget.worker.AutoSubmitSchedulerImpl
 import id.monev.widget.worker.DailyReminderSchedulerImpl
+import id.monev.widget.worker.ReminderWatchdogWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -155,6 +159,7 @@ class MonevApplication : Application() {
                     reminderScheduler.scheduleDailyReminder()
                 }
             }
+            runCatching { ReminderWatchdogWorker.ensureScheduled(this@MonevApplication) }
             // Separate from the block above so a failure there can never skip re-arming (and vice versa).
             // No-op unless the user opted in; re-arms the one-shot alarms after a process restart.
             runCatching { autoSubmitScheduler.scheduleAll() }
@@ -167,6 +172,9 @@ class MonevApplication : Application() {
             themeRepository = themePreferenceRepository,
             donationRepository = donationRepository,
             buddyRepository = buddyRepository,
+            platformProbe = AndroidPlatformProbe(this),
+            readinessStore = SharedPrefsReadinessStore(this),
+            alarmHeartbeatStore = SharedPrefsAlarmHeartbeatStore(this),
             autoSubmitStore = autoSubmitStore,
             autoSubmitRunner = autoSubmitRunner,
             autoSubmitScheduler = autoSubmitScheduler,
