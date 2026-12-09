@@ -5,7 +5,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import id.monev.widget.data.local.SharedPrefsAlarmHeartbeatStore
+import id.monev.widget.domain.repository.AlarmHeartbeatStore
 import id.monev.widget.domain.scheduler.ReminderScheduler
+import id.monev.widget.domain.usecase.AlarmHealth
 import java.time.ZonedDateTime
 
 /**
@@ -15,12 +18,18 @@ import java.time.ZonedDateTime
 class DailyReminderSchedulerImpl(
     context: Context,
     private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
+    private val heartbeatStore: AlarmHeartbeatStore = SharedPrefsAlarmHeartbeatStore(context),
 ) : ReminderScheduler {
     private val appContext = context.applicationContext
     private val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
     override fun scheduleDailyReminder() {
-        val triggerAtMillis = ReminderDecisionEngine.computeNextDailyReminderTriggerMillis(clock())
+        val now = clock()
+        val triggerAtMillis = ReminderDecisionEngine.computeNextDailyReminderTriggerMillis(now)
+        // Must happen before the new alarm replaces the old one: this is when a dead alarm is still provable.
+        runCatching {
+            heartbeatStore.update { AlarmHealth.onArm(it, now.toInstant().toEpochMilli(), triggerAtMillis) }
+        }
         val pendingIntent = buildAlarmPendingIntent(
             action = ACTION_DAILY_REMINDER,
             requestCode = REQUEST_CODE_DAILY_REMINDER,
