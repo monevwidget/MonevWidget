@@ -62,7 +62,7 @@ class ThemeStoreViewModelTest {
     }
 
     @Test
-    fun `selectTheme on locked theme opens donation sheet for its tier`() = runTest(testDispatcher) {
+    fun `selectTheme on locked theme opens the single supporter donation sheet`() = runTest(testDispatcher) {
         val monevRepo = FakeMonevRepository()
         val themeRepo = FakeThemePreferenceRepository()
         val donationRepo = FakeDonationRepository()
@@ -114,7 +114,7 @@ class ThemeStoreViewModelTest {
         )
         runCurrent()
 
-        viewModel.openDonationSheet(ThemeTier.ESTEH_5K)
+        viewModel.openDonationSheet()
         runCurrent()
 
         assertFalse(viewModel.uiState.value.isPublicKeyConfigured)
@@ -134,8 +134,8 @@ class ThemeStoreViewModelTest {
         donationRepo.createResult = Result.success(
             DonationOrder(
                 transactionId = "tx-100",
-                tier = "esteh_5k",
-                amount = 5_000,
+                tier = "kopi_10k",
+                amount = 10_000,
                 qrisPayload = "00020101021226",
                 expiresAt = "2026-12-08T15:00:00Z",
             ),
@@ -144,8 +144,8 @@ class ThemeStoreViewModelTest {
             Result.success(
                 DonationStatusResult(
                     transactionId = "tx-100",
-                    tier = "esteh_5k",
-                    amount = 5_000,
+                    tier = "kopi_10k",
+                    amount = 10_000,
                     status = DonationPaymentStatus.PENDING,
                 ),
             ),
@@ -154,10 +154,10 @@ class ThemeStoreViewModelTest {
             Result.success(
                 DonationStatusResult(
                     transactionId = "tx-100",
-                    tier = "esteh_5k",
-                    amount = 5_000,
+                    tier = "kopi_10k",
+                    amount = 10_000,
                     status = DonationPaymentStatus.PAID,
-                    unlockedThemes = listOf("pixel_cat"),
+                    unlockedThemes = listOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob"),
                     licenseToken = "payload_b64.sig_b64",
                 ),
             ),
@@ -175,7 +175,7 @@ class ThemeStoreViewModelTest {
         )
         runCurrent()
 
-        viewModel.openDonationSheet(ThemeTier.ESTEH_5K)
+        viewModel.openDonationSheet()
         runCurrent()
         assertEquals("tx-100", viewModel.uiState.value.donationSheet?.order?.transactionId)
 
@@ -193,8 +193,59 @@ class ThemeStoreViewModelTest {
         assertNull(sheet?.errorMessage)
         assertEquals(1, widgetUpdater.updateCount)
 
-        val pixelCat = viewModel.uiState.value.themes.first { it.id == "pixel_cat" }
-        assertTrue(pixelCat.isUnlocked)
+        assertEquals(listOf(ThemeTier.KOPI_10K), donationRepo.createCalls.map { it.second })
+        assertTrue(viewModel.uiState.value.isSupporter)
+        viewModel.uiState.value.themes.forEach { assertTrue("${it.id} should be unlocked", it.isUnlocked) }
+    }
+
+    @Test
+    fun `grandfathered Rp5k donor sees every theme unlocked and no donation sheet when selecting one`() = runTest(testDispatcher) {
+        val themeRepo = FakeThemePreferenceRepository(
+            ThemePreferences(
+                activeThemeId = "pixel_cat",
+                unlockedThemeIds = setOf("default_cat", "pixel_cat"),
+                licenseToken = "payload.sig",
+                licensedUserHash = "c".repeat(64),
+            ),
+        )
+        val viewModel = ThemeStoreViewModel(
+            monevRepository = FakeMonevRepository(),
+            themeRepository = themeRepo,
+            donationRepository = FakeDonationRepository(),
+            widgetUpdater = FakeWidgetUpdater(),
+            ed25519PublicKeyConfigured = true,
+            pollIntervalMillis = 1_000L,
+        )
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.isSupporter)
+        assertTrue(viewModel.uiState.value.themes.all { it.isUnlocked })
+
+        viewModel.selectTheme("kawaii_blob")
+        runCurrent()
+
+        assertNull(viewModel.uiState.value.donationSheet)
+        assertEquals(listOf("kawaii_blob"), themeRepo.selectedThemeCalls)
+        assertEquals("kawaii_blob", viewModel.uiState.value.activeThemeId)
+    }
+
+    @Test
+    fun `without a license the store is not in supporter state and paid themes stay locked`() = runTest(testDispatcher) {
+        val viewModel = ThemeStoreViewModel(
+            monevRepository = FakeMonevRepository(),
+            themeRepository = FakeThemePreferenceRepository(),
+            donationRepository = FakeDonationRepository(),
+            widgetUpdater = FakeWidgetUpdater(),
+            ed25519PublicKeyConfigured = true,
+            pollIntervalMillis = 1_000L,
+        )
+        runCurrent()
+
+        assertFalse(viewModel.uiState.value.isSupporter)
+        assertEquals(
+            setOf("default_cat"),
+            viewModel.uiState.value.themes.filter { it.isUnlocked }.map { it.id }.toSet(),
+        )
     }
 
     @Test
@@ -205,8 +256,8 @@ class ThemeStoreViewModelTest {
         donationRepo.createResult = Result.success(
             DonationOrder(
                 transactionId = "tx-exp",
-                tier = "esteh_5k",
-                amount = 5_000,
+                tier = "kopi_10k",
+                amount = 10_000,
                 qrisPayload = "000201",
                 expiresAt = "2026-12-08T15:00:00Z",
             ),
@@ -215,8 +266,8 @@ class ThemeStoreViewModelTest {
             Result.success(
                 DonationStatusResult(
                     transactionId = "tx-exp",
-                    tier = "esteh_5k",
-                    amount = 5_000,
+                    tier = "kopi_10k",
+                    amount = 10_000,
                     status = DonationPaymentStatus.EXPIRED,
                 ),
             ),
@@ -234,7 +285,7 @@ class ThemeStoreViewModelTest {
         )
         runCurrent()
 
-        viewModel.openDonationSheet(ThemeTier.ESTEH_5K)
+        viewModel.openDonationSheet()
         runCurrent()
         advanceTimeBy(1_000L)
         runCurrent()

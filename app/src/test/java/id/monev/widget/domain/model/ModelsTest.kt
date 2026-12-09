@@ -102,6 +102,19 @@ class ModelsTest {
         assertTrue(resolved.first { it.id == "pixel_cat" }.isUnlocked)
         assertFalse(resolved.first { it.id == "retro_bot" }.isUnlocked)
 
+        // Single supporter bundle: every paid theme uses the one Rp10.000 tier and a supporter unlocks all.
+        assertEquals(ThemeTier.KOPI_10K, ThemeCatalog.SUPPORTER_TIER)
+        assertEquals(
+            setOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob"),
+            ThemeCatalog.paidThemeIds,
+        )
+        assertTrue(ThemeCatalog.allThemes.filter { it.id != "default_cat" }.all { it.tier == ThemeTier.KOPI_10K })
+        assertTrue(ThemeCatalog.resolveWithUnlocked(emptySet(), isSupporter = true).all { it.isUnlocked })
+
+        // Legacy tiers still parse so tokens issued before the bundle remain readable.
+        assertEquals(5_000, ThemeTier.ESTEH_5K.priceIdr)
+        assertEquals(25_000, ThemeTier.PAKET_25K.priceIdr)
+
         val rawOrder = """
             {
               "transaction_id": "tx-12345678",

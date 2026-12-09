@@ -178,6 +178,44 @@ data class DailyLogDto(
     @SerialName("created_at") val createdAt: String? = null,
 )
 
+/** An end-of-program or periodic survey; one with [blocksAttendance] stops the check-in form. */
+@Serializable
+data class SurveyDto(
+    @Serializable(with = FlexibleNullableStringSerializer::class) val id: String? = null,
+    val type: String = "",
+    val state: String = "",
+    @SerialName("can_submit") val canSubmit: Boolean = false,
+    @SerialName("blocks_attendance") val blocksAttendance: Boolean = false,
+)
+
+/** `GET <frontend>/version.json`; the official web app sends [buildId] as `X-Frontend-Build-Id`. */
+@Serializable
+data class FrontendVersionDto(
+    @SerialName("build_id") val buildId: String? = null,
+)
+
+/** Body of `POST /attendances/with-daily-log` for a present day. [status] has no default so it is always encoded. */
+@Serializable
+data class AttendanceWithLogRequest(
+    val date: String,
+    val status: String,
+    @SerialName("activity_log") val activityLog: String,
+    @SerialName("lesson_learned") val lessonLearned: String,
+    val obstacles: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+)
+
+/** Response `data` of `POST /attendances/with-daily-log` (HTTP 201). */
+@Serializable
+data class AttendanceCreatedDto(
+    @Serializable(with = FlexibleStringSerializer::class) val id: String,
+    val date: String,
+    val status: String = "",
+    @SerialName("approval_status") val approvalStatus: String? = null,
+    @SerialName("daily_log") val dailyLog: DailyLogDto? = null,
+)
+
 @Serializable
 data class HolidayDto(
     @Serializable(with = FlexibleStringSerializer::class) val id: String,

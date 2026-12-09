@@ -1,3 +1,4 @@
+import { handleBuddy } from "./handlers/buddy.js";
 import { handleDonateCreate } from "./handlers/donateCreate.js";
 import { handleDonateStatus } from "./handlers/donateStatus.js";
 import { handleMayarWebhook } from "./handlers/mayarWebhook.js";
@@ -21,6 +22,21 @@ export async function handleRequest(
 
   let response: Response;
 
+  try {
+    response = await route(request, env, deps, path);
+  } catch (err) {
+    // A storage or provider failure (for example the KV write quota) must surface as a retryable 5xx
+    // so Mayar redelivers the webhook and the app keeps polling, never as a half-written success.
+    console.error("unhandled error", err instanceof Error ? err.message : String(err));
+    response = jsonError(503, "temporarily_unavailable", "Service temporarily unavailable, please retry");
+  }
+
+  return withCorsHeaders(response, allowedOrigin);
+}
+
+async function route(request: Request, env: Env, deps: RuntimeDeps, path: string): Promise<Response> {
+  let response: Response;
+
   if (request.method === "GET" && (path === "/" || path === "/health")) {
     response = jsonResponse({
       service: "monevwidget-donations",
@@ -30,6 +46,7 @@ export async function handleRequest(
         amount: tier.amountIdr,
         label: tier.label,
         unlocked_themes: tier.unlockedThemes,
+        legacy: tier.legacy === true,
       })),
     });
   } else if (path === "/api/donate/create") {
@@ -47,9 +64,11 @@ export async function handleRequest(
       request.method === "GET"
         ? await handleDonateStatus(request, env, deps)
         : jsonError(405, "method_not_allowed", "Use GET for /api/donate/status");
+  } else if (path.startsWith("/api/buddy/")) {
+    response = await handleBuddy(request, env, deps, path);
   } else {
     response = jsonError(404, "not_found", `Route not found: ${request.method} ${path}`);
   }
 
-  return withCorsHeaders(response, allowedOrigin);
+  return response;
 }

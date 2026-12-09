@@ -8,6 +8,8 @@ export interface TierDefinition {
   label: string;
   description: string;
   unlockedThemes: readonly string[];
+  /** Retired from the app (single Rp10.000 bundle) but still accepted for older clients and old licenses. */
+  legacy?: boolean;
 }
 
 export interface TransactionRecord {
@@ -44,6 +46,8 @@ export interface Env {
   MAYAR_WEBHOOK_TOKEN?: string;
   MAYAR_WEBHOOK_SECRET?: string;
   ED25519_PRIVATE_KEY?: string;
+  /** Public half of the license key (not secret). Lets the Worker recognise supporters for the friend cap. */
+  ED25519_PUBLIC_KEY?: string;
   MAYAR_REDIRECT_URL?: string;
   MAYAR_CUSTOMER_EMAIL?: string;
   MAYAR_CUSTOMER_MOBILE?: string;
@@ -66,4 +70,5 @@ export interface RuntimeDeps {
   fetchImpl?: typeof fetch;
   now?: () => number;
   uuid?: () => string;
+  randomBytes?: (length: number) => Uint8Array;
 }

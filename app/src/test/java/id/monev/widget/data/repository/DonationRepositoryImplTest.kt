@@ -122,14 +122,18 @@ class DonationRepositoryImplTest {
         assertTrue(wrongUserResult.isFailure)
         assertEquals(setOf(ThemeCatalog.DEFAULT_THEME_ID), themeRepository.getPreferences().unlockedThemeIds)
 
-        // Correct user hash verifies signature, unlocks pixel_cat, and allows selecting it.
+        // Correct user hash verifies the signature. This is a legacy Rp5.000 token whose payload only lists
+        // pixel_cat, yet every paid theme unlocks (single supporter bundle).
         val verifyResult = themeRepository.verifyAndSaveLicense(token, userHash)
         assertTrue(verifyResult.isSuccess)
+        assertTrue(themeRepository.selectTheme("pixel_cat").isSuccess)
+        assertTrue(themeRepository.selectTheme("kawaii_blob").isSuccess)
         assertTrue(themeRepository.selectTheme("pixel_cat").isSuccess)
 
         val prefs = themeRepository.getPreferences()
         assertEquals("pixel_cat", prefs.activeThemeId)
-        assertEquals(setOf("default_cat", "pixel_cat"), prefs.unlockedThemeIds)
+        assertEquals(setOf(ThemeCatalog.DEFAULT_THEME_ID) + ThemeCatalog.paidThemeIds, prefs.unlockedThemeIds)
+        assertTrue(prefs.isSupporter)
         assertEquals(token, prefs.licenseToken)
 
         // Clear resets back to default_cat.
