@@ -88,6 +88,7 @@ import id.monev.widget.domain.model.AttendanceDay
 import id.monev.widget.domain.model.DashboardSnapshot
 import id.monev.widget.domain.model.DayStatus
 import id.monev.widget.domain.model.ThemePack
+import id.monev.widget.BuildConfig
 import id.monev.widget.domain.usecase.ReadinessReport
 import id.monev.widget.ui.setup.AlarmMissedCard
 import id.monev.widget.ui.setup.ReadinessViewModel
@@ -294,8 +295,10 @@ fun DashboardScreen(
                 }
             }
 
-            item(key = "friends_entry") {
-                FriendsEntryCard(onOpen = onNavigateToFriends)
+            if (BuildConfig.BUDDY_ENABLED) {
+                item(key = "friends_entry") {
+                    FriendsEntryCard(onOpen = onNavigateToFriends)
+                }
             }
 
             item(key = "auto_submit_entry") {

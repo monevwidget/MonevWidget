@@ -32,3 +32,32 @@ preview_id = "d357f70c8f7048cd8f98299cad6245c5"
 # - MAYAR_API_KEY
 # - ED25519_PRIVATE_KEY
 # - MAYAR_WEBHOOK_TOKEN (and/or MAYAR_WEBHOOK_SECRET for HMAC-SHA256 verification)
+
+# ---------------------------------------------------------------------------------------------------------------
+# Staging: a separate Worker with its own KV namespace, so tests never touch production donations or licenses.
+# Wrangler does not inherit vars or KV bindings into an environment, so they are repeated here.
+#
+#   1. npx wrangler kv namespace create DONATIONS_KV --env staging     (prints an id: paste it below)
+#   2. npx wrangler deploy --env staging                                (prints the staging URL)
+#   3. Build the app against it: -PMONEV_DONATION_API_BASE=<staging url> -PMONEV_BUDDY_ENABLED=true
+#
+# Note: the free-tier KV write quota (1,000/day) is most likely account-wide, so staging traffic still draws on the
+# same daily budget as production; it isolates data, not quota. No secrets are needed for /api/buddy.
+# ---------------------------------------------------------------------------------------------------------------
+[env.staging]
+name = "monevwidget-donations-staging"
+workers_dev = true
+
+[env.staging.vars]
+MAYAR_API_BASE = "https://api.mayar.io/hl/v2"
+MAYAR_CREATE_PATH = "/payments/create"
+MAYAR_REDIRECT_URL = "https://monev.maganghub.kemnaker.go.id"
+MAYAR_CUSTOMER_EMAIL = "supporter@monevwidget.id"
+MAYAR_CUSTOMER_MOBILE = "08000000000"
+PAYMENT_TTL_SECONDS = "3600"
+# Public key (not secret). Same value as production if supporters must be testable in staging.
+# ED25519_PUBLIC_KEY = "<RAW_32B_OR_SPKI_BASE64 from npm run keygen>"
+
+[[env.staging.kv_namespaces]]
+binding = "DONATIONS_KV"
+id = "REPLACE_WITH_STAGING_KV_ID"
