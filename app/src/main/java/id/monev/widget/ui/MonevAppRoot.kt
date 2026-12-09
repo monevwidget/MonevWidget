@@ -27,8 +27,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.monev.widget.ui.about.AboutScreen
 import id.monev.widget.ui.auth.SiapKerjaLoginScreen
+import id.monev.widget.ui.autosubmit.AutoSubmitScreen
+import id.monev.widget.ui.autosubmit.AutoSubmitViewModel
 import id.monev.widget.ui.dashboard.DashboardScreen
 import id.monev.widget.ui.dashboard.DashboardViewModel
+import id.monev.widget.ui.friends.FriendsScreen
+import id.monev.widget.ui.friends.FriendsViewModel
 import id.monev.widget.ui.theme.MonevTheme
 import id.monev.widget.ui.themes.ThemeStoreScreen
 import id.monev.widget.ui.themes.ThemeStoreViewModel
@@ -38,6 +42,8 @@ enum class MonevScreen {
     Login,
     Dashboard,
     Themes,
+    Friends,
+    AutoSubmit,
     About,
 }
 
@@ -94,6 +100,8 @@ fun MonevAppRoot(
 
                 MonevScreen.Dashboard,
                 MonevScreen.Themes,
+                MonevScreen.Friends,
+                MonevScreen.AutoSubmit,
                 MonevScreen.About,
                 -> {
                     val dashboardViewModel: DashboardViewModel = viewModel(
@@ -131,11 +139,45 @@ fun MonevAppRoot(
                         },
                     )
 
+                    val friendsViewModel: FriendsViewModel = viewModel(
+                        key = "friends_$sessionGeneration",
+                        factory = remember(deps, sessionGeneration) {
+                            object : ViewModelProvider.Factory {
+                                @Suppress("UNCHECKED_CAST")
+                                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                    return FriendsViewModel(
+                                        buddyRepository = deps.buddyRepository,
+                                        monevRepository = deps.monevRepository,
+                                    ) as T
+                                }
+                            }
+                        },
+                    )
+
+                    val autoSubmitViewModel: AutoSubmitViewModel = viewModel(
+                        key = "auto_submit_$sessionGeneration",
+                        factory = remember(deps, sessionGeneration) {
+                            object : ViewModelProvider.Factory {
+                                @Suppress("UNCHECKED_CAST")
+                                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                    return AutoSubmitViewModel(
+                                        store = deps.autoSubmitStore,
+                                        runner = deps.autoSubmitRunner,
+                                        scheduler = deps.autoSubmitScheduler,
+                                        monevRepository = deps.monevRepository,
+                                    ) as T
+                                }
+                            }
+                        },
+                    )
+
                     when (currentScreen) {
                         MonevScreen.Dashboard -> {
                             DashboardScreen(
                                 viewModel = dashboardViewModel,
                                 onNavigateToThemes = { currentScreen = MonevScreen.Themes },
+                                onNavigateToFriends = { currentScreen = MonevScreen.Friends },
+                                onNavigateToAutoSubmit = { currentScreen = MonevScreen.AutoSubmit },
                                 onNavigateToAbout = { currentScreen = MonevScreen.About },
                                 onReloginRequired = {
                                     allowBackFromLogin = true
@@ -150,6 +192,26 @@ fun MonevAppRoot(
                             }
                             ThemeStoreScreen(
                                 viewModel = themeStoreViewModel,
+                                onNavigateBack = { currentScreen = MonevScreen.Dashboard },
+                            )
+                        }
+
+                        MonevScreen.AutoSubmit -> {
+                            BackHandler {
+                                currentScreen = MonevScreen.Dashboard
+                            }
+                            AutoSubmitScreen(
+                                viewModel = autoSubmitViewModel,
+                                onNavigateBack = { currentScreen = MonevScreen.Dashboard },
+                            )
+                        }
+
+                        MonevScreen.Friends -> {
+                            BackHandler {
+                                currentScreen = MonevScreen.Dashboard
+                            }
+                            FriendsScreen(
+                                viewModel = friendsViewModel,
                                 onNavigateBack = { currentScreen = MonevScreen.Dashboard },
                             )
                         }

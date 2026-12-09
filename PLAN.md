@@ -99,7 +99,7 @@ app/
 API Key Mayar **tidak pernah** disimpan di dalam APK.
 
 - **`POST /api/donate/create`**
-  - Input: `user_hash` (SHA-256 dari ID peserta) + `tier` (`esteh_5k` = Rp5.000, `kopi_10k` = Rp10.000, `paket_25k` = Rp25.000).
+  - Input: `user_hash` (SHA-256 dari ID peserta) + `tier` (`kopi_10k` = Rp10.000, satu paket supporter yang membuka semua tema; `esteh_5k` = Rp5.000 dan `paket_25k` = Rp25.000 adalah tier lama yang tetap diterima, dan lisensi apa pun yang valid dianggap paket penuh di aplikasi).
   - Proses: Memanggil API Mayar.id untuk membuat pembayaran QRIS dinamis.
   - Output: `transaction_id`, `qris_payload` / `qris_image_url`, `expires_at`.
 - **`POST /api/webhook/mayar`**

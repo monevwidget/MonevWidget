@@ -75,7 +75,8 @@ internal class FakeThemePreferenceRepository(
     override val preferencesFlow: Flow<ThemePreferences> = _preferencesFlow.asStateFlow()
 
     var selectedThemeCalls: MutableList<String> = mutableListOf()
-    var verifyHandler: suspend (String, String) -> Result<LicensePayload> = { _, expectedUserHash ->
+    var verifyHandler: suspend (String, String) -> Result<LicensePayload> = { licenseToken, expectedUserHash ->
+        // Legacy Rp5.000 payload on purpose: the bundle must still unlock everything.
         val payload = LicensePayload(
             userHash = expectedUserHash,
             tier = "esteh_5k",
@@ -83,7 +84,8 @@ internal class FakeThemePreferenceRepository(
             issuedAt = "2026-12-08T13:45:00Z",
         )
         _preferencesFlow.value = _preferencesFlow.value.copy(
-            unlockedThemeIds = _preferencesFlow.value.unlockedThemeIds + payload.unlockedThemes,
+            unlockedThemeIds = _preferencesFlow.value.unlockedThemeIds + ThemeCatalog.paidThemeIds,
+            licenseToken = licenseToken,
             licensedUserHash = expectedUserHash,
         )
         Result.success(payload)
@@ -100,8 +102,7 @@ internal class FakeThemePreferenceRepository(
         val current = _preferencesFlow.value
         val pack = ThemeCatalog.findById(themeId)
             ?: return Result.failure(IllegalArgumentException("Unknown theme $themeId"))
-        val isUnlocked = pack.tier == ThemeTier.FREE || themeId in current.unlockedThemeIds
-        if (!isUnlocked) {
+        if (!current.isUnlocked(pack)) {
             return Result.failure(IllegalStateException("Theme $themeId is locked"))
         }
         _preferencesFlow.value = current.copy(activeThemeId = themeId)

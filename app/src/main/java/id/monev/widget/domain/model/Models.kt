@@ -111,7 +111,12 @@ data class DashboardSnapshot(
     val sessionExpired: Boolean = false,
 )
 
-/** Donation unlock tiers matching the Mayar.id backend. */
+/**
+ * Donation tiers matching the Mayar.id backend.
+ *
+ * Since the single supporter bundle, [KOPI_10K] is the only tier the app offers and any verified license
+ * unlocks every theme. [ESTEH_5K] and [PAKET_25K] stay so licenses issued earlier still parse.
+ */
 @Serializable
 enum class ThemeTier(
     val apiId: String,

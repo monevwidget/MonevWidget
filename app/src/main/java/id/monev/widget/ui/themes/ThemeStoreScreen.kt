@@ -55,7 +55,6 @@ import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
 import id.monev.widget.domain.model.ThemePack
-import id.monev.widget.domain.model.ThemeTier
 import id.monev.widget.ui.theme.LocalMonevStatusPalette
 
 /** Screen displaying all built-in and donation-unlocked widget/app themes with Lottie previews. */
@@ -138,7 +137,8 @@ fun ThemeStoreScreen(
 
             item(key = "donation_cta") {
                 SupportBannerCard(
-                    onOpenDonation = { viewModel.openDonationSheet(ThemeTier.ESTEH_5K) },
+                    isSupporter = uiState.isSupporter,
+                    onOpenDonation = viewModel::openDonationSheet,
                 )
             }
 
@@ -148,10 +148,7 @@ fun ThemeStoreScreen(
                     isActive = pack.id == uiState.activeThemeId,
                     isSelecting = uiState.isSelectingTheme,
                     onSelectTheme = { viewModel.selectTheme(pack.id) },
-                    onUnlockTheme = {
-                        val tier = if (pack.tier == ThemeTier.FREE) ThemeTier.ESTEH_5K else pack.tier
-                        viewModel.openDonationSheet(tier)
-                    },
+                    onUnlockTheme = viewModel::openDonationSheet,
                 )
             }
         }
@@ -161,8 +158,7 @@ fun ThemeStoreScreen(
         DonationQrSheet(
             sheetState = sheetState,
             isPublicKeyConfigured = uiState.isPublicKeyConfigured,
-            onSelectTier = viewModel::selectDonationTier,
-            onRetryCreateOrder = { viewModel.startDonation(sheetState.selectedTier) },
+            onRetryCreateOrder = viewModel::startDonation,
             onCheckStatusNow = viewModel::checkDonationStatusNow,
             onDismiss = viewModel::dismissDonationSheet,
         )
@@ -170,7 +166,10 @@ fun ThemeStoreScreen(
 }
 
 @Composable
-private fun SupportBannerCard(onOpenDonation: () -> Unit) {
+private fun SupportBannerCard(
+    isSupporter: Boolean,
+    onOpenDonation: () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -192,7 +191,7 @@ private fun SupportBannerCard(onOpenDonation: () -> Unit) {
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
-                    text = "Traktir Developer via QRIS Mayar.id",
+                    text = if (isSupporter) "Terima kasih, kamu supporter!" else "Traktir Kopi Rp10.000",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -200,13 +199,19 @@ private fun SupportBannerCard(onOpenDonation: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Buka koleksi karakter Lottie & sprite widget. Lisensi diverifikasi secara kriptografis (Ed25519) dan tersimpan permanen.",
+                text = if (isSupporter) {
+                    "Semua tema sudah terbuka permanen. Lisensi diverifikasi secara kriptografis (Ed25519) di perangkat ini."
+                } else {
+                    "Sekali bayar via QRIS Mayar.id untuk membuka semua karakter Lottie & sprite widget. Lisensi diverifikasi secara kriptografis (Ed25519) dan tersimpan permanen."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            Button(onClick = onOpenDonation) {
-                Text("Buka Paket Donasi")
+            if (!isSupporter) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(onClick = onOpenDonation) {
+                    Text("Traktir Kopi Rp10.000")
+                }
             }
         }
     }

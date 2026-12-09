@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 
 /** State for the Mayar.id QRIS donation bottom sheet. */
 data class DonationSheetState(
-    val selectedTier: ThemeTier = ThemeTier.ESTEH_5K,
+    val selectedTier: ThemeTier = ThemeCatalog.SUPPORTER_TIER,
     val isCreatingOrder: Boolean = false,
     val isCheckingStatus: Boolean = false,
     val order: DonationOrder? = null,
@@ -37,6 +37,7 @@ data class ThemeStoreUiState(
     val themes: List<ThemePack> = ThemeCatalog.allThemes,
     val activeThemeId: String = ThemeCatalog.DEFAULT_THEME_ID,
     val isPublicKeyConfigured: Boolean = false,
+    val isSupporter: Boolean = false,
     val isSelectingTheme: Boolean = false,
     val userMessage: String? = null,
     val donationSheet: DonationSheetState? = null,
@@ -68,11 +69,12 @@ class ThemeStoreViewModel(
     private fun observeThemePreferences() {
         viewModelScope.launch {
             themeRepository.preferencesFlow.collect { prefs ->
-                val resolved = ThemeCatalog.resolveWithUnlocked(prefs.unlockedThemeIds)
+                val resolved = ThemeCatalog.resolveWithUnlocked(prefs)
                 _uiState.update { state ->
                     state.copy(
                         themes = resolved,
                         activeThemeId = prefs.activeThemeId,
+                        isSupporter = prefs.isSupporter,
                     )
                 }
             }
@@ -82,8 +84,7 @@ class ThemeStoreViewModel(
     fun selectTheme(themeId: String) {
         val pack = _uiState.value.themes.firstOrNull { it.id == themeId } ?: return
         if (!pack.isUnlocked) {
-            val requiredTier = if (pack.tier == ThemeTier.FREE) ThemeTier.ESTEH_5K else pack.tier
-            openDonationSheet(requiredTier)
+            openDonationSheet()
             return
         }
 
@@ -110,13 +111,11 @@ class ThemeStoreViewModel(
         }
     }
 
-    fun openDonationSheet(initialTier: ThemeTier = ThemeTier.ESTEH_5K) {
-        val normalizedTier = if (initialTier == ThemeTier.FREE) ThemeTier.ESTEH_5K else initialTier
+    fun openDonationSheet() {
         pollJob?.cancel()
         _uiState.update { state ->
             state.copy(
                 donationSheet = DonationSheetState(
-                    selectedTier = normalizedTier,
                     errorMessage = if (!ed25519PublicKeyConfigured) {
                         "Public key Ed25519 belum dikonfigurasi pada build ini. Verifikasi lisensi offline dinonaktifkan."
                     } else {
@@ -126,25 +125,13 @@ class ThemeStoreViewModel(
             )
         }
         if (ed25519PublicKeyConfigured) {
-            startDonation(normalizedTier)
+            startDonation()
         }
     }
 
-    fun selectDonationTier(tier: ThemeTier) {
-        val normalizedTier = if (tier == ThemeTier.FREE) ThemeTier.ESTEH_5K else tier
-        val currentSheet = _uiState.value.donationSheet ?: return
-        if (currentSheet.selectedTier == normalizedTier &&
-            currentSheet.order != null &&
-            currentSheet.status == DonationPaymentStatus.PENDING &&
-            currentSheet.errorMessage == null
-        ) {
-            return
-        }
-        startDonation(normalizedTier)
-    }
-
-    fun startDonation(tier: ThemeTier = _uiState.value.donationSheet?.selectedTier ?: ThemeTier.ESTEH_5K) {
-        val normalizedTier = if (tier == ThemeTier.FREE) ThemeTier.ESTEH_5K else tier
+    /** Creates a Rp10.000 supporter order; there is a single tier since the bundle. */
+    fun startDonation() {
+        val normalizedTier = ThemeCatalog.SUPPORTER_TIER
         pollJob?.cancel()
 
         if (!ed25519PublicKeyConfigured) {

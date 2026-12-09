@@ -12,6 +12,9 @@ import kotlinx.serialization.Serializable
 object ThemeCatalog {
     const val DEFAULT_THEME_ID = "default_cat"
 
+    /** The one tier offered in the app; every verified license, whatever its tier, grants the full bundle. */
+    val SUPPORTER_TIER: ThemeTier = ThemeTier.KOPI_10K
+
     val allThemes: List<ThemePack> = listOf(
         ThemePack(
             id = DEFAULT_THEME_ID,
@@ -26,7 +29,7 @@ object ThemeCatalog {
             id = "pixel_cat",
             name = "Pixel Cat",
             description = "Kucing piksel retro dengan sprite ekspresi dinamis.",
-            tier = ThemeTier.ESTEH_5K,
+            tier = SUPPORTER_TIER,
             isUnlocked = false,
             lottieAssetName = "themes/pixel_cat.json",
             accentColorHex = "#18A05E",
@@ -35,7 +38,7 @@ object ThemeCatalog {
             id = "retro_bot",
             name = "Retro Bot",
             description = "Robot mini klasik dengan indikator status LED.",
-            tier = ThemeTier.KOPI_10K,
+            tier = SUPPORTER_TIER,
             isUnlocked = false,
             lottieAssetName = "themes/retro_bot.json",
             accentColorHex = "#253858",
@@ -44,7 +47,7 @@ object ThemeCatalog {
             id = "cyber_shiba",
             name = "Cyber Shiba",
             description = "Shiba neon futuristik penjaga streak absen.",
-            tier = ThemeTier.PAKET_25K,
+            tier = SUPPORTER_TIER,
             isUnlocked = false,
             lottieAssetName = "themes/cyber_shiba.json",
             accentColorHex = "#B85C00",
@@ -53,7 +56,7 @@ object ThemeCatalog {
             id = "kawaii_blob",
             name = "Kawaii Blob",
             description = "Slime menggemaskan yang ikut senang saat kamu hadir.",
-            tier = ThemeTier.PAKET_25K,
+            tier = SUPPORTER_TIER,
             isUnlocked = false,
             lottieAssetName = "themes/kawaii_blob.json",
             accentColorHex = "#18A05E",
@@ -63,10 +66,17 @@ object ThemeCatalog {
     fun findById(themeId: String): ThemePack? =
         allThemes.firstOrNull { it.id == themeId }
 
-    fun resolveWithUnlocked(unlockedThemeIds: Set<String>): List<ThemePack> =
+    /** Ids of every theme that needs a license. */
+    val paidThemeIds: Set<String> =
+        allThemes.filter { it.tier != ThemeTier.FREE }.map { it.id }.toSet()
+
+    fun resolveWithUnlocked(unlockedThemeIds: Set<String>, isSupporter: Boolean = false): List<ThemePack> =
         allThemes.map { pack ->
-            pack.copy(isUnlocked = pack.tier == ThemeTier.FREE || pack.id in unlockedThemeIds)
+            pack.copy(isUnlocked = pack.tier == ThemeTier.FREE || isSupporter || pack.id in unlockedThemeIds)
         }
+
+    fun resolveWithUnlocked(preferences: ThemePreferences): List<ThemePack> =
+        resolveWithUnlocked(preferences.unlockedThemeIds, preferences.isSupporter)
 }
 
 /** Order returned by POST /api/donate/create on the Mayar.id backend. */
@@ -113,7 +123,18 @@ data class ThemePreferences(
     val unlockedThemeIds: Set<String> = setOf(ThemeCatalog.DEFAULT_THEME_ID),
     val licenseToken: String? = null,
     val licensedUserHash: String? = null,
-)
+) {
+    /**
+     * True once a license passed Ed25519 verification (the token is only stored after that).
+     * Derived, not persisted, so DataStore JSON written by earlier versions keeps working and
+     * early donors (Rp5.000, Rp25.000) are covered without any migration.
+     */
+    val isSupporter: Boolean
+        get() = !licenseToken.isNullOrBlank() && !licensedUserHash.isNullOrBlank()
+
+    fun isUnlocked(pack: ThemePack): Boolean =
+        pack.tier == ThemeTier.FREE || isSupporter || pack.id in unlockedThemeIds
+}
 
 /** Remote Mayar.id donation API contract. */
 interface DonationRepository {
