@@ -4,7 +4,6 @@ import androidx.annotation.DrawableRes
 import id.monev.widget.R
 import id.monev.widget.domain.model.DashboardSnapshot
 import id.monev.widget.domain.model.DayStatus
-import id.monev.widget.domain.model.ThemeTier
 import id.monev.widget.domain.repository.ThemeCatalog
 import id.monev.widget.domain.repository.ThemePreferences
 import java.time.Instant
@@ -86,8 +85,7 @@ object WidgetThemeAssets {
     fun resolveUnlockedThemeId(preferences: ThemePreferences?): String {
         if (preferences == null) return ThemeCatalog.DEFAULT_THEME_ID
         val pack = ThemeCatalog.findById(preferences.activeThemeId) ?: return ThemeCatalog.DEFAULT_THEME_ID
-        val isUnlocked = pack.tier == ThemeTier.FREE || pack.id in preferences.unlockedThemeIds
-        return if (isUnlocked) pack.id else ThemeCatalog.DEFAULT_THEME_ID
+        return if (preferences.isUnlocked(pack)) pack.id else ThemeCatalog.DEFAULT_THEME_ID
     }
 
     fun getMascotDrawableName(

@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -44,25 +43,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import id.monev.widget.domain.model.ThemeTier
 import id.monev.widget.domain.repository.DonationPaymentStatus
 import id.monev.widget.ui.theme.LocalMonevStatusPalette
 import java.text.NumberFormat
 import java.util.Locale
 
-private val PAID_TIERS = listOf(
-    ThemeTier.ESTEH_5K,
-    ThemeTier.KOPI_10K,
-    ThemeTier.PAKET_25K,
-)
-
-/** Bottom sheet displaying donation tiers, Mayar QRIS bitmap (or browser checkout), and live status polling. */
+/** Bottom sheet for the single Rp10.000 supporter donation: Mayar QRIS bitmap (or browser checkout) and live status polling. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DonationQrSheet(
     sheetState: DonationSheetState,
     isPublicKeyConfigured: Boolean,
-    onSelectTier: (ThemeTier) -> Unit,
     onRetryCreateOrder: () -> Unit,
     onCheckStatusNow: () -> Unit,
     onDismiss: () -> Unit,
@@ -87,50 +78,21 @@ fun DonationQrSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Dukung MonevWidget",
+                text = "Traktir Kopi Rp10.000",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Pilih nominal donasi untuk membuka tema secara permanen",
+                text = "Sekali bayar, tema terbuka permanen",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PAID_TIERS.forEach { tier ->
-                    val label = when (tier) {
-                        ThemeTier.ESTEH_5K -> "Es Teh 5K"
-                        ThemeTier.KOPI_10K -> "Kopi 10K"
-                        ThemeTier.PAKET_25K -> "Paket 25K"
-                        ThemeTier.FREE -> "Gratis"
-                    }
-                    FilterChip(
-                        selected = sheetState.selectedTier == tier,
-                        onClick = { onSelectTier(tier) },
-                        enabled = !sheetState.isCreatingOrder && sheetState.unlockedSuccessMessage == null,
-                        label = {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                            )
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = tierRewardDescription(sheetState.selectedTier),
+                text = SUPPORTER_REWARD_DESCRIPTION,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center,
@@ -365,12 +327,8 @@ fun DonationQrSheet(
     }
 }
 
-private fun tierRewardDescription(tier: ThemeTier): String = when (tier) {
-    ThemeTier.FREE -> "Tema gratis bawaan"
-    ThemeTier.ESTEH_5K -> "Membuka tema Pixel Cat"
-    ThemeTier.KOPI_10K -> "Membuka tema Pixel Cat + Retro Bot"
-    ThemeTier.PAKET_25K -> "Membuka semua tema: Pixel Cat, Retro Bot, Cyber Shiba & Kawaii Blob"
-}
+private const val SUPPORTER_REWARD_DESCRIPTION =
+    "Membuka semua tema: Pixel Cat, Retro Bot, Cyber Shiba & Kawaii Blob"
 
 private fun openExternalUrl(context: Context, url: String) {
     try {

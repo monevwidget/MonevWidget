@@ -138,7 +138,7 @@ describe("Native QRIS create + active status polling fallback", () => {
     t.clock.nowMs += 5_000;
     const paid = await t.poll();
     expect(paid.status).toBe("PAID");
-    expect(paid.unlocked_themes).toEqual(["pixel_cat", "retro_bot"]);
+    expect(paid.unlocked_themes).toEqual(["pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob"]);
     expect(typeof paid.license_token).toBe("string");
     expect(t.mayar.providerReads()).toBe(2);
 
@@ -146,7 +146,7 @@ describe("Native QRIS create + active status polling fallback", () => {
     expect(license).toEqual({
       user_hash: "c".repeat(64),
       tier: "kopi_10k",
-      unlocked_themes: ["pixel_cat", "retro_bot"],
+      unlocked_themes: ["pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob"],
       issued_at: "2026-12-08T13:00:05.000Z",
     });
 
