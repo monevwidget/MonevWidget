@@ -93,7 +93,10 @@ class OfflineSnapshotStore(
         runCatching { json.decodeFromString(ThemePreferences.serializer(), raw) }.getOrNull()
 
     private fun normalizeThemePreferences(prefs: ThemePreferences): ThemePreferences {
-        val unlocked = prefs.unlockedThemeIds + ThemeCatalog.DEFAULT_THEME_ID
+        // A verified license grants the whole bundle, including for preferences saved by older versions
+        // that only listed the themes of the donor's original tier.
+        val licensedThemes = if (prefs.isSupporter) ThemeCatalog.paidThemeIds else emptySet()
+        val unlocked = prefs.unlockedThemeIds + ThemeCatalog.DEFAULT_THEME_ID + licensedThemes
         val activeThemeId = if (prefs.activeThemeId in unlocked && ThemeCatalog.findById(prefs.activeThemeId) != null) {
             prefs.activeThemeId
         } else {

@@ -3,6 +3,7 @@ package id.monev.widget.worker
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import id.monev.widget.MonevApplication
 import id.monev.widget.widget.WidgetDependenciesBridge
 import java.time.ZonedDateTime
 
@@ -13,6 +14,8 @@ class BootReceiver : BroadcastReceiver() {
         if (action !in HANDLED_ACTIONS) return
 
         WidgetDependenciesBridge.getReminderScheduler(context).rescheduleAll()
+        // No-op unless the user opted in to the 23:50 safety net.
+        (context.applicationContext as? MonevApplication)?.autoSubmitScheduler?.scheduleAll()
 
         val now = ZonedDateTime.now()
         if (ReminderDecisionEngine.isInEveningRetryWindow(now) ||

@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Expedited work runs as a short foreground service on Android 11 and older. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <application
         android:name=".MonevApplication"
@@ -43,6 +45,19 @@
             <intent-filter>
                 <action android:name="id.monev.widget.action.DAILY_REMINDER" />
                 <action android:name="id.monev.widget.action.HOURLY_RETRY" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Not exported: only this app's own alarms and notification buttons may trigger the safety net. -->
+        <receiver
+            android:name=".worker.AutoSubmitReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="id.monev.widget.action.AUTO_SUBMIT_LAST_CALL" />
+                <action android:name="id.monev.widget.action.AUTO_SUBMIT_SUBMIT" />
+                <action android:name="id.monev.widget.action.AUTO_SUBMIT_SEND_NOW" />
+                <action android:name="id.monev.widget.action.AUTO_SUBMIT_SKIP_TODAY" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>

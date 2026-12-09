@@ -1,0 +1,46 @@
+export const FREE_FRIEND_LIMIT = 5;
+/** "Unlimited" in the UI copy, bounded here so one status poll never fans out into hundreds of KV reads. */
+export const SUPPORTER_FRIEND_LIMIT = 50;
+export const MAX_PENDING_REQUESTS = 10;
+export const PENDING_REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** A status that is not refreshed for 48h disappears, so a stale "FILLED" never lingers. */
+export const STATUS_TTL_SECONDS = 172_800;
+
+export const BUDDY_STATUSES = ["FILLED", "NOT_FILLED", "HOLIDAY", "REVISION"] as const;
+export type BuddyStatus = (typeof BUDDY_STATUSES)[number];
+
+/** Public handle (the invite code) plus the hash of the device secret. No Monev identifier is ever stored. */
+export interface BuddyIdentity {
+  handle: string;
+  secret_hash: string;
+  nickname: string;
+  supporter: boolean;
+  created_at: string;
+}
+
+export interface FriendEntry {
+  handle: string;
+  nickname: string;
+}
+
+export interface PendingRequest {
+  from: string;
+  nickname: string;
+  at: string;
+}
+
+export interface BuddyNetwork {
+  friends: FriendEntry[];
+  pending: PendingRequest[];
+}
+
+export interface BuddyStatusRecord {
+  date: string;
+  status: BuddyStatus;
+  streak: number;
+  updated_at: string;
+}
+
+export function friendLimitFor(identity: Pick<BuddyIdentity, "supporter">): number {
+  return identity.supporter ? SUPPORTER_FRIEND_LIMIT : FREE_FRIEND_LIMIT;
+}

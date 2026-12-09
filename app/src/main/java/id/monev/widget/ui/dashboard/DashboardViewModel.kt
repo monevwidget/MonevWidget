@@ -99,7 +99,7 @@ class DashboardViewModel(
     private fun observeActiveTheme() {
         viewModelScope.launch {
             themeRepository.preferencesFlow.collect { prefs ->
-                val resolvedThemes = ThemeCatalog.resolveWithUnlocked(prefs.unlockedThemeIds)
+                val resolvedThemes = ThemeCatalog.resolveWithUnlocked(prefs)
                 val active = resolvedThemes.firstOrNull { it.id == prefs.activeThemeId }
                     ?: resolvedThemes.first()
                 _uiState.update { state -> state.copy(activeTheme = active) }

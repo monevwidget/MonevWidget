@@ -17,7 +17,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
+import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -34,7 +36,16 @@ class MonevApiClient(
     baseUrl: String = DEFAULT_BASE_URL,
     private val json: Json = DEFAULT_JSON,
     private val epochSecondsProvider: () -> Long = { System.currentTimeMillis() / 1000L },
+    frontendBaseUrl: String = DEFAULT_FRONTEND_URL,
 ) {
+    private val normalizedFrontendUrl: String = frontendBaseUrl.trimEnd('/')
+
+    /**
+     * Same client (shared pool and dispatcher) without OkHttp's silent retry on connection failure.
+     * That retry would re-send a POST whose first copy may already have been processed; the caller must
+     * decide what to do after an uncertain write, never the HTTP stack.
+     */
+    private val writeClient: OkHttpClient by lazy { okHttpClient.newBuilder().retryOnConnectionFailure(false).build() }
     private val normalizedBaseUrl: String = baseUrl.trimEnd('/')
     private val refreshMutex = Mutex()
 
@@ -116,6 +127,48 @@ class MonevApiClient(
         }
     }
 
+    suspend fun getSurveys(): List<SurveyDto> {
+        val body = executeAuthenticatedGet(endpointUrl("surveys"))
+        return decode(ApiResponse.serializer(ListSerializer(SurveyDto.serializer())), body).data
+    }
+
+    /**
+     * The build id the official web app sends as `X-Frontend-Build-Id`, read from the frontend origin's
+     * `/version.json`. Returns null on any failure: callers then send without the header.
+     */
+    suspend fun fetchFrontendBuildId(): String? {
+        val request = Request.Builder()
+            .url("$normalizedFrontendUrl/version.json")
+            .get()
+            .header("Accept", "application/json")
+            .header("Cache-Control", "no-cache")
+            .build()
+        return try {
+            val response = okHttpClient.executeSuspended(request, NETWORK_ERROR_MESSAGE)
+            if (!response.isSuccessful) return null
+            json.decodeFromString(FrontendVersionDto.serializer(), response.body).buildId?.takeIf { it.isNotBlank() }
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * `POST /attendances/with-daily-log`: one request creates the attendance and the daily log (both `SUBMITTED`).
+     * Not retried here beyond the single safe retry after a 401 (the server rejected the token before doing anything).
+     * Any other failure is the caller's to interpret: a timeout or 5xx does NOT prove the record was not created.
+     */
+    suspend fun createAttendanceWithDailyLog(
+        request: AttendanceWithLogRequest,
+        frontendBuildId: String? = null,
+    ): AttendanceCreatedDto {
+        val payload = json.encodeToString(AttendanceWithLogRequest.serializer(), request)
+        val extra = if (frontendBuildId.isNullOrBlank()) emptyMap() else mapOf("X-Frontend-Build-Id" to frontendBuildId)
+        val body = executeAuthenticated(endpointUrl("attendances", "with-daily-log"), payload, extra)
+        return decode(ApiResponse.serializer(AttendanceCreatedDto.serializer()), body).data
+    }
+
     suspend fun fetchAllHolidays(limit: Int = DEFAULT_HOLIDAY_LIMIT): List<HolidayDto> {
         val collected = mutableListOf<HolidayDto>()
         var page = 1
@@ -189,9 +242,17 @@ class MonevApiClient(
         }.getOrDefault(false)
     }
 
-    private suspend fun executeAuthenticatedGet(url: HttpUrl): String {
+    private suspend fun executeAuthenticatedGet(url: HttpUrl): String = executeAuthenticated(url, null)
+
+    /** GET when [jsonBody] is null, otherwise POST with that JSON body. Refreshes the token once on 401. */
+    private suspend fun executeAuthenticated(
+        url: HttpUrl,
+        jsonBody: String?,
+        extraHeaders: Map<String, String> = emptyMap(),
+    ): String {
         val initialSession = sessionStore.getSession()
             ?: throw MonevException.UnauthenticatedException()
+        val httpClient = if (jsonBody == null) okHttpClient else writeClient
 
         var activeToken = initialSession.accessToken
         if (isJwtExpiringSoon(activeToken)) {
@@ -199,15 +260,15 @@ class MonevApiClient(
         }
 
         val currentSession = sessionStore.getSession() ?: initialSession
-        val firstResponse = okHttpClient.executeSuspended(
-            buildGetRequest(url, activeToken, currentSession),
+        val firstResponse = httpClient.executeSuspended(
+            buildRequest(url, activeToken, currentSession, jsonBody, extraHeaders),
             NETWORK_ERROR_MESSAGE,
         )
         if (firstResponse.code == 401) {
             val refreshedToken = refreshAccessToken(failedToken = activeToken)
             val refreshedSession = sessionStore.getSession() ?: currentSession
-            val retryResponse = okHttpClient.executeSuspended(
-                buildGetRequest(url, refreshedToken, refreshedSession),
+            val retryResponse = httpClient.executeSuspended(
+                buildRequest(url, refreshedToken, refreshedSession, jsonBody, extraHeaders),
                 NETWORK_ERROR_MESSAGE,
             )
             if (retryResponse.code == 401) {
@@ -270,16 +331,23 @@ class MonevApiClient(
         }
     }
 
-    private fun buildGetRequest(
+    private fun buildRequest(
         url: HttpUrl,
         accessToken: String,
         session: AuthSession,
+        jsonBody: String?,
+        extraHeaders: Map<String, String>,
     ): Request {
         val builder = Request.Builder()
             .url(url)
-            .get()
             .header("Accept", "application/json")
             .header("Authorization", "Bearer $accessToken")
+        if (jsonBody == null) {
+            builder.get()
+        } else {
+            builder.post(jsonBody.toRequestBody(JSON_MEDIA_TYPE))
+        }
+        extraHeaders.forEach { (name, value) -> builder.header(name, value) }
         if (session.cookieHeader.isNotBlank()) {
             builder.header("Cookie", session.cookieHeader)
         }
@@ -326,6 +394,8 @@ class MonevApiClient(
     companion object {
         private const val NETWORK_ERROR_MESSAGE = "Tidak dapat terhubung ke server Monev."
         const val DEFAULT_BASE_URL = "https://monev-api.maganghub.kemnaker.go.id/api/v1"
+        const val DEFAULT_FRONTEND_URL = "https://monev.maganghub.kemnaker.go.id"
+        private val JSON_MEDIA_TYPE = "application/json".toMediaType()
         const val JWT_EXPIRY_BUFFER_SECONDS = 60L
         const val DEFAULT_ATTENDANCE_LIMIT = 500
         const val DEFAULT_DAILY_LOG_LIMIT = 100

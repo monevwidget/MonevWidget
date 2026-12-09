@@ -141,6 +141,8 @@ internal object DashboardFormatters {
 fun DashboardScreen(
     viewModel: DashboardViewModel,
     onNavigateToThemes: () -> Unit,
+    onNavigateToFriends: () -> Unit,
+    onNavigateToAutoSubmit: () -> Unit,
     onNavigateToAbout: () -> Unit,
     onReloginRequired: () -> Unit,
     modifier: Modifier = Modifier,
@@ -321,6 +323,14 @@ fun DashboardScreen(
                 }
             }
 
+            item(key = "friends_entry") {
+                FriendsEntryCard(onOpen = onNavigateToFriends)
+            }
+
+            item(key = "auto_submit_entry") {
+                AutoSubmitEntryCard(onOpen = onNavigateToAutoSubmit)
+            }
+
             item(key = "widget_and_nav") {
                 QuickActionsCard(
                     onPinWidget = {
@@ -333,6 +343,64 @@ fun DashboardScreen(
                     onOpenThemes = onNavigateToThemes,
                     onOpenAbout = onNavigateToAbout,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AutoSubmitEntryCard(onOpen: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = "Auto-Input 23:50",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Jaring pengaman kalau lupa absen: tulis laporan hari ini, kamu diingatkan pukul 23:30, dan draft dikirim pukul 23:50 hanya jika kamu mengaktifkannya.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FilledTonalButton(onClick = onOpen) {
+                Text("Atur Auto-Input")
+            }
+        }
+    }
+}
+
+@Composable
+private fun FriendsEntryCard(onOpen: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = "Tracking Teman",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Lihat siapa yang sudah absen hari ini dan colek temanmu yang lupa. Opsional dan butuh persetujuan kedua pihak.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FilledTonalButton(onClick = onOpen) {
+                Text("Buka Tracking Teman")
             }
         }
     }

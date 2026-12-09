@@ -1,0 +1,177 @@
+package id.monev.widget.ui.autosubmit
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import id.monev.widget.domain.model.AutoInputDraft
+import id.monev.widget.domain.model.AutoSubmitSettings
+import id.monev.widget.domain.repository.AutoSubmitReport
+import id.monev.widget.domain.repository.AutoSubmitScheduler
+import id.monev.widget.domain.repository.AutoSubmitStore
+import id.monev.widget.domain.repository.AutoSubmitUseCase
+import id.monev.widget.domain.repository.MonevRepository
+import id.monev.widget.domain.usecase.AutoSubmitGuard
+import id.monev.widget.domain.usecase.AutoSubmitTrigger
+import id.monev.widget.domain.usecase.MonevStatsCalculator
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class DraftField { ACTIVITY, LESSON, OBSTACLES }
+
+data class AutoSubmitUiState(
+    val settings: AutoSubmitSettings = AutoSubmitSettings(),
+    val today: String = "",
+    val activityLog: String = "",
+    val lessonLearned: String = "",
+    val obstacles: String = "",
+    val draftSaved: Boolean = false,
+    val canScheduleExactAlarms: Boolean = true,
+    val showDisclaimer: Boolean = false,
+    val isRunningDryRun: Boolean = false,
+    val dryRun: AutoSubmitReport? = null,
+    val message: String? = null,
+) {
+    val draftIsValid: Boolean
+        get() = listOf(activityLog, lessonLearned, obstacles).all { it.trim().length >= AutoSubmitGuard.MIN_FIELD_LENGTH }
+}
+
+/** Settings, opt-in and draft editor for the 23:50 safety net. Nothing is armed until the user accepts the notice. */
+class AutoSubmitViewModel(
+    private val store: AutoSubmitStore,
+    private val runner: AutoSubmitUseCase,
+    private val scheduler: AutoSubmitScheduler,
+    private val monevRepository: MonevRepository,
+    private val clockMillis: () -> Long = { System.currentTimeMillis() },
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(AutoSubmitUiState())
+    val uiState: StateFlow<AutoSubmitUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val snapshot = monevRepository.getCachedSnapshot()
+            val zone = snapshot?.let { MonevStatsCalculator.resolveZoneId(it.profile.provinceCode) } ?: ZoneId.systemDefault()
+            val today = LocalDate.now(zone).toString()
+            // The alarms need the participant's zone even before the first run.
+            if (snapshot != null && store.getSettings().zoneId != zone.id) {
+                store.updateSettings { it.copy(zoneId = zone.id) }
+            }
+            val draft = store.getDraft()?.takeIf { it.date == today }
+            _uiState.update {
+                it.copy(
+                    settings = store.getSettings(),
+                    today = today,
+                    activityLog = draft?.activityLog.orEmpty(),
+                    lessonLearned = draft?.lessonLearned.orEmpty(),
+                    obstacles = draft?.obstacles.orEmpty(),
+                    draftSaved = draft != null,
+                    canScheduleExactAlarms = scheduler.canScheduleExactAlarms(),
+                )
+            }
+        }
+    }
+
+    fun refreshPlatform() {
+        _uiState.update { it.copy(canScheduleExactAlarms = scheduler.canScheduleExactAlarms(), settings = store.getSettings()) }
+    }
+
+    fun onFieldChange(field: DraftField, text: String) {
+        _uiState.update {
+            when (field) {
+                DraftField.ACTIVITY -> it.copy(activityLog = text, draftSaved = false)
+                DraftField.LESSON -> it.copy(lessonLearned = text, draftSaved = false)
+                DraftField.OBSTACLES -> it.copy(obstacles = text, draftSaved = false)
+            }
+        }
+    }
+
+    fun saveDraft() {
+        val state = _uiState.value
+        if (state.today.isBlank()) return
+        if (listOf(state.activityLog, state.lessonLearned, state.obstacles).all { it.isBlank() }) {
+            store.saveDraft(null)
+            _uiState.update { it.copy(draftSaved = false, message = "Draft dikosongkan.") }
+            return
+        }
+        store.saveDraft(
+            AutoInputDraft(
+                date = state.today,
+                activityLog = state.activityLog,
+                lessonLearned = state.lessonLearned,
+                obstacles = state.obstacles,
+                savedAtEpochMillis = clockMillis(),
+            ),
+        )
+        _uiState.update {
+            it.copy(
+                draftSaved = true,
+                message = if (it.draftIsValid) {
+                    "Draft untuk ${it.today} tersimpan."
+                } else {
+                    "Draft tersimpan, tetapi belum dikirim otomatis: tiap kolom minimal ${AutoSubmitGuard.MIN_FIELD_LENGTH} karakter."
+                },
+            )
+        }
+    }
+
+    /** Enabling needs exact alarms (otherwise 23:50 cannot be promised) and an explicit acceptance of the notice. */
+    fun requestEnable() {
+        if (!scheduler.canScheduleExactAlarms()) {
+            _uiState.update {
+                it.copy(
+                    canScheduleExactAlarms = false,
+                    message = "Izinkan alarm tepat waktu dulu di Setelan agar pengiriman pukul 23:50 bisa dijamin.",
+                )
+            }
+            return
+        }
+        _uiState.update { it.copy(showDisclaimer = true) }
+    }
+
+    fun dismissDisclaimer() {
+        _uiState.update { it.copy(showDisclaimer = false) }
+    }
+
+    fun confirmEnable() {
+        val settings = store.updateSettings { it.copy(enabled = true, consentAtEpochMillis = clockMillis()) }
+        scheduler.scheduleAll()
+        _uiState.update {
+            it.copy(
+                settings = settings,
+                showDisclaimer = false,
+                message = "Auto-input aktif. Pemberitahuan pukul 23:30, pengiriman pukul 23:50.",
+            )
+        }
+    }
+
+    fun disable() {
+        val settings = store.updateSettings { it.copy(enabled = false) }
+        scheduler.cancelAll()
+        _uiState.update { it.copy(settings = settings, message = "Auto-input dimatikan.") }
+    }
+
+    fun setSkipToday(skip: Boolean) {
+        val today = _uiState.value.today
+        val settings = store.updateSettings { it.copy(skipDate = if (skip) today else null) }
+        _uiState.update { it.copy(settings = settings) }
+    }
+
+    /** Runs every check against live Monev data and builds the request, but sends nothing. */
+    fun runDryRun() {
+        if (_uiState.value.isRunningDryRun) return
+        saveDraft()
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRunningDryRun = true, dryRun = null) }
+            val report = runner.run(AutoSubmitTrigger.DRY_RUN)
+            _uiState.update { it.copy(isRunningDryRun = false, dryRun = report) }
+        }
+    }
+
+    fun clearMessage() {
+        _uiState.update { it.copy(message = null) }
+    }
+}

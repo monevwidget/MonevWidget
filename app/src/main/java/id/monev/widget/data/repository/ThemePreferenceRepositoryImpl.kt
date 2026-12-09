@@ -3,7 +3,6 @@ package id.monev.widget.data.repository
 import id.monev.widget.data.crypto.Ed25519LicenseVerifier
 import id.monev.widget.data.local.OfflineSnapshotStore
 import id.monev.widget.domain.model.LicensePayload
-import id.monev.widget.domain.model.ThemeTier
 import id.monev.widget.domain.repository.ThemeCatalog
 import id.monev.widget.domain.repository.ThemePreferenceRepository
 import id.monev.widget.domain.repository.ThemePreferences
@@ -29,8 +28,7 @@ class ThemePreferenceRepositoryImpl(
 
         return try {
             snapshotStore.updateThemePreferences { current ->
-                val isUnlocked = pack.tier == ThemeTier.FREE || themeId in current.unlockedThemeIds
-                if (!isUnlocked) {
+                if (!current.isUnlocked(pack)) {
                     throw IllegalStateException("Tema ${pack.name} masih terkunci.")
                 }
                 current.copy(activeThemeId = themeId)
@@ -53,9 +51,11 @@ class ThemePreferenceRepositoryImpl(
         )
         val payload = verified.getOrElse { return Result.failure(it) }
 
+        // Single supporter bundle: any verified license (even a legacy Rp5.000 or Rp25.000 one whose payload
+        // lists fewer themes) unlocks every paid theme.
         val knownThemes = payload.unlockedThemes
             .filter { ThemeCatalog.findById(it) != null }
-            .toSet()
+            .toSet() + ThemeCatalog.paidThemeIds
         val normalizedHash = payload.userHash.trim().lowercase()
 
         snapshotStore.updateThemePreferences { current ->

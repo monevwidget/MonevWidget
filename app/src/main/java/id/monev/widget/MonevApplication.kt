@@ -2,14 +2,26 @@ package id.monev.widget
 
 import android.app.Application
 import id.monev.widget.data.crypto.Ed25519LicenseVerifier
+import id.monev.widget.data.local.AutoSubmitPrefsStore
+import id.monev.widget.data.local.BuddyLocalStore
+import id.monev.widget.data.local.EncryptedBuddyStore
 import id.monev.widget.data.local.EncryptedSessionStore
 import id.monev.widget.data.local.OfflineSnapshotStore
 import id.monev.widget.data.local.SessionStore
+import id.monev.widget.data.remote.BuddyApiClient
 import id.monev.widget.data.remote.DonationApiClient
 import id.monev.widget.data.remote.MonevApiClient
+import id.monev.widget.data.repository.AutoSubmitRunner
+import id.monev.widget.data.repository.BuddyAwareMonevRepository
+import id.monev.widget.data.repository.BuddyRepositoryImpl
 import id.monev.widget.data.repository.DonationRepositoryImpl
 import id.monev.widget.data.repository.MonevRepositoryImpl
 import id.monev.widget.data.repository.ThemePreferenceRepositoryImpl
+import id.monev.widget.domain.repository.AutoSubmitNotifier
+import id.monev.widget.domain.repository.AutoSubmitScheduler
+import id.monev.widget.domain.repository.AutoSubmitStore
+import id.monev.widget.domain.repository.AutoSubmitUseCase
+import id.monev.widget.domain.repository.BuddyRepository
 import id.monev.widget.domain.repository.DonationRepository
 import id.monev.widget.domain.repository.MonevRepository
 import id.monev.widget.domain.repository.ThemePreferenceRepository
@@ -19,6 +31,8 @@ import id.monev.widget.domain.usecase.MonevStatsCalculator
 import id.monev.widget.ui.MonevUiDependencies
 import id.monev.widget.widget.GlanceWidgetUpdater
 import id.monev.widget.widget.WidgetDependenciesBridge
+import id.monev.widget.worker.AutoSubmitNotifierImpl
+import id.monev.widget.worker.AutoSubmitSchedulerImpl
 import id.monev.widget.worker.DailyReminderSchedulerImpl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,12 +67,20 @@ class MonevApplication : Application() {
         MonevStatsCalculator()
     }
 
-    val monevRepository: MonevRepository by lazy {
+    private val coreMonevRepository: MonevRepository by lazy {
         MonevRepositoryImpl(
             apiClient = monevApiClient,
             sessionStore = sessionStore,
             snapshotStore = snapshotStore,
             statsCalculator = statsCalculator,
+        )
+    }
+
+    /** Every sync through this repository also reports today's status to friends when Tracking Teman is on. */
+    val monevRepository: MonevRepository by lazy {
+        BuddyAwareMonevRepository(
+            delegate = coreMonevRepository,
+            buddyRepository = buddyRepository,
         )
     }
 
@@ -79,6 +101,34 @@ class MonevApplication : Application() {
 
     val donationRepository: DonationRepository by lazy {
         DonationRepositoryImpl(apiClient = donationApiClient)
+    }
+
+    private val buddyStore: BuddyLocalStore by lazy {
+        EncryptedBuddyStore(this)
+    }
+
+    val buddyRepository: BuddyRepository by lazy {
+        BuddyRepositoryImpl(
+            apiClient = BuddyApiClient(okHttpClient = okHttpClient),
+            store = buddyStore,
+            themeRepository = themePreferenceRepository,
+        )
+    }
+
+    val autoSubmitStore: AutoSubmitStore by lazy {
+        AutoSubmitPrefsStore(this)
+    }
+
+    val autoSubmitRunner: AutoSubmitUseCase by lazy {
+        AutoSubmitRunner(apiClient = monevApiClient, store = autoSubmitStore)
+    }
+
+    val autoSubmitScheduler: AutoSubmitScheduler by lazy {
+        AutoSubmitSchedulerImpl(context = this, store = autoSubmitStore)
+    }
+
+    val autoSubmitNotifier: AutoSubmitNotifier by lazy {
+        AutoSubmitNotifierImpl(this)
     }
 
     val reminderScheduler: ReminderScheduler by lazy {
@@ -105,6 +155,9 @@ class MonevApplication : Application() {
                     reminderScheduler.scheduleDailyReminder()
                 }
             }
+            // Separate from the block above so a failure there can never skip re-arming (and vice versa).
+            // No-op unless the user opted in; re-arms the one-shot alarms after a process restart.
+            runCatching { autoSubmitScheduler.scheduleAll() }
         }
     }
 
@@ -113,6 +166,10 @@ class MonevApplication : Application() {
             monevRepository = monevRepository,
             themeRepository = themePreferenceRepository,
             donationRepository = donationRepository,
+            buddyRepository = buddyRepository,
+            autoSubmitStore = autoSubmitStore,
+            autoSubmitRunner = autoSubmitRunner,
+            autoSubmitScheduler = autoSubmitScheduler,
             reminderScheduler = reminderScheduler,
             widgetUpdater = widgetUpdater,
             ed25519PublicKeyConfigured = licenseVerifier.isKeyConfigured(),

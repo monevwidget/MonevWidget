@@ -47,11 +47,47 @@ backend/
 
 ## Donation Tiers & Unlocked Themes
 
-| Tier ID | Amount (IDR) | Label | `unlocked_themes` |
-|---|---:|---|---|
-| `esteh_5k` | Rp5.000 | Es Teh Manis | `["pixel_cat"]` |
-| `kopi_10k` | Rp10.000 | Kopi Susu | `["pixel_cat", "retro_bot"]` |
-| `paket_25k` | Rp25.000 | Paket Traktir | `["pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob"]` |
+The app offers a single **supporter bundle**: `kopi_10k` (Rp10.000) unlocks every paid theme. The Android app treats
+**any** license that verifies against the Ed25519 public key as the full bundle, whatever its `tier`, so donors who paid
+Rp5.000 or Rp25.000 before the bundle keep everything on devices that still hold their token.
+
+| Tier ID | Amount (IDR) | Label | `unlocked_themes` | Status |
+|---|---:|---|---|---|
+| `kopi_10k` | Rp10.000 | Kopi Susu | `["pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob"]` | current |
+| `esteh_5k` | Rp5.000 | Es Teh Manis | `["pixel_cat"]` | legacy (`legacy: true` in `/health`) |
+| `paket_25k` | Rp25.000 | Paket Traktir | `["pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob"]` | legacy |
+
+Legacy tiers stay creatable and fulfillable for app versions before the bundle (1.0.3 and older) and for transactions
+already pending. Their licenses keep their original theme lists; the current app ignores the list and unlocks all.
+Changes to `src/tiers.ts` only take effect after a manual `npm run deploy` (CI runs a dry-run only).
+
+---
+
+## Tracking Teman (`/api/buddy/*`)
+
+Opt-in, mutual friend tracking so interns can see who has filled the daily report. The server keeps only a nickname, the
+daily status (`FILLED`, `NOT_FILLED`, `HOLIDAY`, `REVISION`), the streak and the date: no Monev token, id, name or email.
+
+- **Identity:** `POST /api/buddy/register` `{nickname, license_token?}` returns `{handle, secret}` once. `handle` (8 characters,
+  shown as `MN-XXXX-XXXX`) is the invite code. Every other call sends `Authorization: Buddy <handle>.<secret>`; only the
+  SHA-256 of the secret is stored and compared in constant time.
+- **Mutual opt-in:** `POST /request {code}` creates a pending request; the other side must `POST /respond {from, accept}`.
+  A status is readable only when both users are in each other's list. `POST /unlink {handle}` removes both sides and
+  `POST /leave` erases the account and every link.
+- **Reading:** `GET /friends` returns `me`, the friends with their latest status (or `null` once it expired after 48h) and `pending_in`.
+- **Writing:** `POST /status {date, status, streak}` writes only when the value changed.
+- **Cap:** 5 friends, 50 for supporters. A supporter is a device whose `license_token` verifies against `ED25519_PUBLIC_KEY`
+  (set it in `wrangler.toml`; unset means everyone gets the free cap). The cap is checked on both lists when a request is accepted.
+  The license is bound to a participant hash the Worker cannot verify, so a leaked token could be reused; the impact is only a longer friend list.
+
+### KV write budget (read before deploying)
+
+Free-tier KV allows 1,000 writes per day ([limits](https://developers.cloudflare.com/kv/platform/limits)), which is probably
+shared by the whole account, so buddy traffic competes with donation fulfillment. Writes per action: register 1, request 1,
+accept 2, unlink up to 2, status 1 (only on change), reads 0. `POST /api/buddy/register` is unauthenticated, so anyone can burn
+the daily quota. If the quota is exhausted the Worker answers `503 temporarily_unavailable`; the Mayar webhook is then redelivered
+and the app keeps polling, nothing is lost (covered by `test/resilience.test.ts`). Before deploying pick one mitigation:
+a Cloudflare rate-limiting rule on `/api/buddy/*`, the Workers Paid plan, or move `src/buddy/store.ts` to D1 (the API does not use `list()`).
 
 ---
 
@@ -69,7 +105,7 @@ Creates a Mayar.id donation payment and stores a `PENDING` transaction in KV.
 }
 ```
 - `user_hash`: 16–128 char `[a-zA-Z0-9_-]` identifier (recommended: lowercase 64-char SHA-256 hex of participant ID). 64-char hex inputs are automatically normalized to lowercase.
-- `tier`: `esteh_5k`, `kopi_10k`, or `paket_25k`.
+- `tier`: `kopi_10k` (current). `esteh_5k` and `paket_25k` are legacy but still accepted.
 
 **Response (`201 Created`):**
 ```json

@@ -1,6 +1,10 @@
 package id.monev.widget.ui
 
 import id.monev.widget.BuildConfig
+import id.monev.widget.domain.repository.AutoSubmitScheduler
+import id.monev.widget.domain.repository.AutoSubmitStore
+import id.monev.widget.domain.repository.AutoSubmitUseCase
+import id.monev.widget.domain.repository.BuddyRepository
 import id.monev.widget.domain.repository.DonationRepository
 import id.monev.widget.domain.repository.MonevRepository
 import id.monev.widget.domain.repository.ThemePreferenceRepository
@@ -12,6 +16,10 @@ data class MonevUiDependencies(
     val monevRepository: MonevRepository,
     val themeRepository: ThemePreferenceRepository,
     val donationRepository: DonationRepository,
+    val buddyRepository: BuddyRepository,
+    val autoSubmitStore: AutoSubmitStore,
+    val autoSubmitRunner: AutoSubmitUseCase,
+    val autoSubmitScheduler: AutoSubmitScheduler,
     val reminderScheduler: ReminderScheduler,
     val widgetUpdater: WidgetUpdater,
     val ed25519PublicKeyConfigured: Boolean = BuildConfig.ED25519_PUBLIC_KEY_B64.isNotBlank(),
