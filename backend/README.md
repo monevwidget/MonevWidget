@@ -25,16 +25,21 @@ backend/
 │   ├── tiers.ts              # Tier definitions & user_hash normalization
 │   ├── crypto/ed25519.ts     # Web Crypto Ed25519 key import, signing & verification
 │   ├── storage/kv.ts         # KVStore abstraction, CloudflareKVAdapter, InMemoryKVStore
-│   ├── mayar/client.ts       # Mayar.id Headless API client
+│   ├── mayar/amount.ts       # Shared strict Mayar amount parser
+│   ├── mayar/client.ts       # Mayar Headless API V2 client (native QRIS create + status reads)
 │   ├── mayar/webhook.ts      # Constant-time token / HMAC-SHA256 webhook verification
+│   ├── services/
+│   │   └── fulfillment.ts    # Shared idempotent settlement (Ed25519 signing + durable KV)
 │   └── handlers/
 │       ├── donateCreate.ts   # POST /api/donate/create
-│       ├── mayarWebhook.ts   # POST /api/webhook/mayar
-│       └── donateStatus.ts   # GET /api/donate/status?tx=<id>
+│       ├── mayarWebhook.ts   # POST /api/webhook/mayar (verifies GET /transactions/{id})
+│       └── donateStatus.ts   # GET /api/donate/status?tx=<id> (+ active polling fallback)
 └── test/
     ├── ed25519.test.ts       # Ed25519 formats, Android invariants, tamper rejection
     ├── kv.test.ts            # InMemoryKVStore TTL & CloudflareKVAdapter tests
-    ├── mayar.test.ts         # Mayar client modes & webhook auth tests
+    ├── mayar.test.ts         # Legacy Mayar client modes & webhook auth tests
+    ├── mayarV2.test.ts       # V2 /payments/create native QRIS parser + checkMayarPaymentStatus
+    ├── polling.test.ts       # Status polling fallback, cooldown, webhook fail-closed verification
     └── integration.test.ts   # Full create -> webhook -> status -> verify flow
 ```
 
@@ -76,24 +81,34 @@ Creates a Mayar.id donation payment and stores a `PENDING` transaction in KV.
   "amount": 10000,
   "currency": "IDR",
   "status": "PENDING",
-  "qris_payload": null,
+  "qris_payload": "00020101021226670016COM.NOBUBANK.WWW...6304ABCD",
   "qris_image_url": null,
-  "payment_url": "https://yourbrand.mayar.shop/invoices/...",
+  "payment_url": "https://yourbrand.myr.id/pl/rqp9x2k7m3a",
   "expires_at": "2026-12-08T14:20:00.000Z"
 }
 ```
+- `qris_payload` is the native EMVCo QRIS string from Mayar V2 `paymentDetail.qr_code.channel_properties.qr_string` (render it as a QR code in-app). It is `null` when Mayar returns an unknown/malformed `paymentDetail`; the app must then fall back to opening `payment_url`.
+- `expires_at` is the earliest valid expiry of the QRIS channel (`channel_properties.expires_at`) and the payment (`data.expiredAt`).
+- Mayar returns `429` for a duplicate create (same customer + amount) for ~1 minute; the worker propagates `429` instead of altering the payload.
 
 ### 2. `POST /api/webhook/mayar`
 
-Receives Mayar payment webhook events, verifies authenticity, validates paid amount (`>= expected`), marks the KV transaction `PAID`, and mints an Ed25519-signed license token.
+Receives Mayar payment webhook events, verifies authenticity, validates paid amount (`>= expected`), and then **fails closed**: when `MAYAR_API_KEY` is configured and the stored record has a Mayar `transactionId`, it confirms `GET /hl/v2/transactions/{transactionId}` reports `paid`/`settled` with `amount >= expected` (and a matching `extraData.transaction_id` when echoed) before marking the transaction `PAID` and minting the Ed25519 license via the shared `fulfillPaidTransaction` settlement function.
 
-- Duplicate `payment.received` deliveries are **idempotent** (returns the existing `license_token`).
+- Duplicate `payment.received` deliveries are **idempotent** (returns the existing `license_token`, no provider read).
 - Non-fulfillment events (e.g., `payment.reminder`) return `200 OK` with `{ "ok": true, "ignored": true }`.
 - Unauthenticated requests are rejected with `401` (and missing server webhook config fails closed with `500`).
+- Provider says not paid yet -> `409 payment_not_confirmed`; provider underpaid -> `400 amount_mismatch`; provider unreachable/5xx -> `503 verification_unavailable` (so Mayar retries).
 
 ### 3. `GET /api/donate/status?tx=<transaction_id>`
 
 Polled by the Android app while the QRIS / payment modal is open.
+
+**Active polling fallback (webhook missed or delayed):** while the transaction is `PENDING` (and not locally expired), `MAYAR_API_KEY` is configured, and a Mayar reference exists, the worker reads the official status from Mayar (`GET /hl/v2/transactions/{mayar_transaction_id}`, or `GET /hl/v2/payments/{mayar_id}` when no transaction ID was returned):
+- At most one provider read per transaction every **5 seconds**, enforced by KV key `poll_check:<tx>` = `{ "checked_at_ms": <epoch ms> }` with `expirationTtl: 60` (Cloudflare KV minimum TTL). Polls inside the cooldown return the stored state without calling Mayar (protects the 50 req/min API key budget).
+- `paid`/`settled` with `amount >= expected` -> fulfilled immediately through the same `fulfillPaidTransaction` used by the webhook; response is `PAID` with `license_token`.
+- `closed`/`expired` -> `EXPIRED` (persisted, no further provider reads).
+- `created`/`unpaid`, underpaid, mismatched `extraData.transaction_id`, network errors, or 5xx -> stays `PENDING`.
 
 **Response (`200 OK`, once `PAID`):**
 ```json
@@ -238,15 +253,19 @@ npm run deploy
 
 ## Mayar.id Integration Notes
 
-1. **Environments (`MAYAR_API_BASE`):**
-   - Sandbox: `https://api.mayar.io/hl/v1`
-   - Production: `https://api.mayar.id/hl/v1`
+1. **Environments (`MAYAR_API_BASE`, Headless API V2):**
+   - Sandbox: `https://api.mayar.io/hl/v2`
+   - Production: `https://api.mayar.id/hl/v2` (default)
+   - V1 (`/hl/v1`) is deprecated by Mayar on 2026-10-01. Status reads (`/transactions/{id}`, `/payments/{id}`) always use `/hl/v2`, even if `MAYAR_API_BASE` still points to `/hl/v1`.
+   - The body `statusCode` is treated as authoritative (some V2 endpoints return HTTP 200 with an error code).
 2. **Payment Creation Path (`MAYAR_CREATE_PATH`):**
-   - **`/invoice/create` (Default / Recommended):** Sends `items` + `extraData: { transaction_id, user_hash, tier }`, and returns Mayar's `id`, `transactionId`, and hosted `link` (where QRIS & local payment channels are presented). Indexed by both `transaction_id` and Mayar's `id`/`transactionId` so webhooks always match.
-   - **`/payment/create`:** Sends a single payment request with `[tx:<uuid>]` embedded in `description`.
-   - **`/qrcode/create`:** Calls Mayar's direct dynamic QR code endpoint (`{ amount }`) and populates `qris_image_url` from `data.url` (note: Mayar's v1 `/qrcode/create` response only returns `url` and `amount` without `transactionId`, so `/invoice/create` is strongly recommended unless using a gateway/proxy that returns QR metadata).
-3. **Webhook Registration & Verification:**
-   - Register your Worker URL in **Mayar Dashboard -> Integration -> Webhook** (or `POST /hl/v1/webhook/register`) as:
+   - **`/payments/create` (Default, V2 native QRIS):** Sends `{ name, email, amount, mobile, description, expiredAt, paymentMethod: "qris", extraData: { transaction_id, user_hash, tier } }`. `redirectUrl` is intentionally omitted (Mayar V2 rejects it with `400` when the payment request cannot persist it). The QRIS string is read fail-closed from `data.paymentDetail.qr_code.channel_properties.qr_string`; `data.link` stays as the hosted fallback. The `qris` channel must be enabled in Mayar -> Payment Method Settings, otherwise create returns `400 Payment method "qris" is not available or disabled`.
+   - **`/invoices/create` (V2):** Invoice with `items`, `redirectUrl`, `paymentMethod: "qris"`, and `extraData`.
+   - **Legacy V1 `/invoice/create` / `/payment/create`:** Kept for compatibility (`redirectUrl` / `redirectURL` respectively; `/payment/create` also embeds `[tx:<uuid>]` in `description`).
+   - **`/qr-codes/create` (V2) / `/qrcode/create` (V1):** Sends `{ amount }` and populates `qris_image_url` from `data.url` (and `qris_payload` from V2 `qrString`). Not recommended: Mayar returns no `transactionId` or `extraData`, so neither the webhook nor polling can match the payment.
+3. **Settlement:** A QRIS string is a rendering concern, never evidence of payment. Webhook and status polling both call the single idempotent `fulfillPaidTransaction` only after Mayar's transaction detail reports `paid`.
+4. **Webhook Registration & Verification:**
+   - Register your Worker URL in **Mayar Dashboard -> Integration -> Webhook** (or `POST /hl/v2/webhooks/update`) as:
      `https://<your-worker>.workers.dev/api/webhook/mayar?token=<MAYAR_WEBHOOK_TOKEN>`
    - Because standard Mayar webhooks do not always attach an HMAC header out of the box, configuring `MAYAR_WEBHOOK_TOKEN` validates `?token=`, `Authorization: Bearer`, `x-mayar-token`, or `x-callback-token` using SHA-256 constant-time comparison.
    - If you also configure `MAYAR_WEBHOOK_SECRET` (e.g., via a signing proxy or custom header), the worker verifies `HMAC-SHA256(rawBody, secret)` from `x-mayar-signature` / `x-webhook-signature` / `x-signature` (accepting hex, `sha256=<hex>`, or base64).

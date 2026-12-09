@@ -37,6 +37,7 @@ describe("Mayar.id API client", () => {
 
     const env: Env = {
       MAYAR_API_BASE: "https://api.mayar.io/hl/v1/",
+      MAYAR_CREATE_PATH: "/invoice/create",
       MAYAR_API_KEY: "secret-sandbox-key",
       MAYAR_REDIRECT_URL: "https://example.org/done",
     };
@@ -324,6 +325,13 @@ describe("Mayar webhook verification & parsing", () => {
     expect(fetchMock.mock.calls[0]![0]).toBe("https://api.mayar.io/hl/v1/payment/create");
     const sent = JSON.parse(String(fetchMock.mock.calls[0]![1]?.body));
     expect(sent.redirectURL).toBeDefined();
+    expect(sent.redirectUrl).toBeUndefined();
+    expect(sent.paymentMethod).toBe("qris");
+    expect(sent.extraData).toEqual({
+      transaction_id: "tx-payment-tag-01",
+      user_hash: "a".repeat(64),
+      tier: "esteh_5k",
+    });
     expect(sent.description).toContain("[tx:tx-payment-tag-01]");
     expect(result.paymentUrl).toBe("https://sandbox.mayar.id/pay/1");
 

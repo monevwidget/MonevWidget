@@ -1,4 +1,7 @@
 # Copy to `.dev.vars` for local `wrangler dev` testing (never commit `.dev.vars`).
+# Mayar Headless API V2 (default production base below; use https://api.mayar.io/hl/v2 for Sandbox):
+MAYAR_API_BASE=https://api.mayar.id/hl/v2
+MAYAR_CREATE_PATH=/payments/create
 MAYAR_API_KEY=mayar_sandbox_replace_me
 MAYAR_WEBHOOK_TOKEN=replace_with_random_webhook_token
 # Optional HMAC-SHA256 secret if using a signing proxy or Mayar signature header:

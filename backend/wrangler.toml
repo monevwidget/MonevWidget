@@ -4,10 +4,13 @@ compatibility_date = "2025-02-01"
 workers_dev = true
 
 [vars]
-# Use "https://api.mayar.io/hl/v1" for Mayar Sandbox, or "https://api.mayar.id/hl/v1" for Production
-MAYAR_API_BASE = "https://api.mayar.id/hl/v1"
-# Endpoint path under MAYAR_API_BASE: "/invoice/create" (recommended), "/payment/create", or "/qrcode/create"
-MAYAR_CREATE_PATH = "/invoice/create"
+# Mayar Headless API V2: "https://api.mayar.io/hl/v2" for Sandbox, "https://api.mayar.id/hl/v2" for Production
+# (V1 /hl/v1 is deprecated by Mayar on 2026-10-01; status reads always use /hl/v2)
+MAYAR_API_BASE = "https://api.mayar.id/hl/v2"
+# Create path under MAYAR_API_BASE:
+#   "/payments/create" (default, V2 single payment request pinned to paymentMethod "qris" -> native QR string)
+#   "/invoices/create" (V2 invoice, also pinned to "qris"), or legacy V1 "/invoice/create" / "/payment/create"
+MAYAR_CREATE_PATH = "/payments/create"
 MAYAR_REDIRECT_URL = "https://monev.maganghub.kemnaker.go.id"
 MAYAR_CUSTOMER_EMAIL = "supporter@monevwidget.id"
 MAYAR_CUSTOMER_MOBILE = "08000000000"

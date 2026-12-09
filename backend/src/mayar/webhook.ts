@@ -1,5 +1,6 @@
 import { bytesToBase64, bytesToHex } from "../crypto/ed25519.js";
 import type { Env } from "../types.js";
+import { parseMayarAmount } from "./amount.js";
 
 const textEncoder = new TextEncoder();
 
@@ -166,21 +167,6 @@ function extractTxTagFromDescription(description: string | null): string | null 
   return match?.[1] ?? null;
 }
 
-function parseWebhookAmount(rawAmount: unknown): number | null {
-  if (typeof rawAmount === "number") {
-    return Number.isFinite(rawAmount) && rawAmount >= 0 ? rawAmount : null;
-  }
-  if (typeof rawAmount === "string") {
-    const trimmed = rawAmount.trim();
-    if (!/^\d+(\.\d+)?$/.test(trimmed)) {
-      return null;
-    }
-    const parsed = Number(trimmed);
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
-  }
-  return null;
-}
-
 const PAID_EVENT_NAMES = new Set(["payment.received", "payment.completed", "invoice.paid"]);
 
 export function parseMayarWebhookPayload(rawBody: string): ParsedMayarWebhook {
@@ -222,7 +208,7 @@ export function parseMayarWebhookPayload(rawBody: string): ParsedMayarWebhook {
     asNonEmptyString(data.invoiceId),
   ].filter((ref): ref is string => ref !== null);
 
-  const amount = parseWebhookAmount(data.amount);
+  const amount = parseMayarAmount(data.amount);
 
   return {
     event: event || "unknown",

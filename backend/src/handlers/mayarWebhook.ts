@@ -1,14 +1,9 @@
-import { signLicensePayload } from "../crypto/ed25519.js";
 import { jsonError, jsonResponse } from "../http.js";
+import { checkMayarPaymentStatus } from "../mayar/client.js";
 import { parseMayarWebhookPayload, verifyMayarWebhookRequest } from "../mayar/webhook.js";
-import {
-  indexMayarReferences,
-  resolveKVStore,
-  resolveTransactionByRefs,
-  saveTransaction,
-} from "../storage/kv.js";
-import { getTierDefinition } from "../tiers.js";
-import type { Env, LicensePayload, RuntimeDeps, TransactionRecord } from "../types.js";
+import { fulfillPaidTransaction } from "../services/fulfillment.js";
+import { resolveKVStore, resolveTransactionByRefs } from "../storage/kv.js";
+import type { Env, RuntimeDeps } from "../types.js";
 
 export async function handleMayarWebhook(
   request: Request,
@@ -70,7 +65,7 @@ export async function handleMayarWebhook(
     );
   }
 
-  // Idempotent return if already PAID and license already issued.
+  // Idempotent return if already PAID and license already issued (no provider call needed).
   if (existing.status === "PAID" && existing.license_token) {
     return jsonResponse(
       {
@@ -84,60 +79,46 @@ export async function handleMayarWebhook(
     );
   }
 
-  const privateKeySecret = env.ED25519_PRIVATE_KEY?.trim();
-  if (!privateKeySecret) {
-    return jsonError(500, "server_misconfigured", "ED25519_PRIVATE_KEY secret is not configured");
-  }
-
-  const tierDef = getTierDefinition(existing.tier);
-  if (!tierDef) {
-    return jsonError(500, "invalid_transaction_tier", "Stored transaction has unknown tier");
+  // Fail-closed evidence gate (webhook-safety.md): the webhook is a notification,
+  // not proof of payment. Confirm the official transaction status with Mayar.
+  if (env.MAYAR_API_KEY?.trim() && existing.mayar_transaction_id) {
+    const verification = await checkMayarPaymentStatus(existing, env, deps.fetchImpl);
+    if (verification.state !== "paid") {
+      if (verification.reason === "amount_mismatch") {
+        return jsonError(
+          400,
+          "amount_mismatch",
+          `Mayar reports paid amount (${verification.amount ?? "unknown"}) below expected (${existing.amount})`,
+        );
+      }
+      if (verification.reason === "transaction_mismatch") {
+        return jsonError(400, "transaction_mismatch", "Mayar transaction does not belong to this donation");
+      }
+      if (verification.state === "unavailable") {
+        // Non-2xx so Mayar retries the delivery once the provider read succeeds.
+        return jsonError(503, "verification_unavailable", "Could not confirm payment status with Mayar");
+      }
+      return jsonError(
+        409,
+        "payment_not_confirmed",
+        `Mayar transaction status is '${verification.state}', not paid`,
+      );
+    }
   }
 
   const nowMs = deps.now ? deps.now() : Date.now();
-  const issuedAtIso = new Date(nowMs).toISOString();
-  const unlockedThemes = [...tierDef.unlockedThemes];
-
-  const licensePayload: LicensePayload = {
-    user_hash: existing.user_hash,
-    tier: existing.tier,
-    unlocked_themes: unlockedThemes,
-    issued_at: issuedAtIso,
-  };
-
-  let licenseToken: string;
-  try {
-    licenseToken = await signLicensePayload(licensePayload, privateKeySecret);
-  } catch (err) {
-    return jsonError(
-      500,
-      "signing_error",
-      err instanceof Error ? err.message : "Failed to sign license payload",
-    );
+  const result = await fulfillPaidTransaction(kv, existing, env, nowMs);
+  if (!result.ok) {
+    return jsonError(result.status, result.error, result.message);
   }
-
-  const updated: TransactionRecord = {
-    ...existing,
-    status: "PAID",
-    paid_at: issuedAtIso,
-    unlocked_themes: unlockedThemes,
-    license_token: licenseToken,
-  };
-
-  // Persist paid transactions and Mayar reference indices without short TTL so
-  // status polling and idempotent webhook retries remain durable beyond 24h.
-  await saveTransaction(kv, updated);
-  await indexMayarReferences(kv, updated.transaction_id, [
-    updated.mayar_id,
-    updated.mayar_transaction_id,
-  ]);
 
   return jsonResponse(
     {
       ok: true,
-      transaction_id: updated.transaction_id,
-      status: updated.status,
-      license_token: updated.license_token,
+      ...(result.idempotent ? { idempotent: true } : {}),
+      transaction_id: result.record.transaction_id,
+      status: result.record.status,
+      license_token: result.record.license_token,
     },
     200,
   );

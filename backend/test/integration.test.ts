@@ -29,8 +29,17 @@ describe("Donation Worker end-to-end integration", () => {
     const kv = new InMemoryKVStore(() => nowMs);
     let seq = 0;
 
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(
+    const txDetail = { status: "unpaid", amount: 25000 };
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      if ((init?.method ?? "GET") === "GET") {
+        expect(String(input)).toBe("https://api.mayar.io/hl/v2/transactions/mayar-tx-100");
+        return new Response(
+          JSON.stringify({ statusCode: 200, messages: "success", data: { id: "mayar-tx-100", ...txDetail } }),
+          { status: 200 },
+        );
+      }
+      expect(String(input)).toBe("https://api.mayar.io/hl/v2/payments/create");
+      return new Response(
         JSON.stringify({
           statusCode: 200,
           messages: "success",
@@ -44,11 +53,11 @@ describe("Donation Worker end-to-end integration", () => {
           },
         }),
         { status: 200 },
-      ),
-    );
+      );
+    });
 
     const env: Env = {
-      MAYAR_API_BASE: "https://api.mayar.io/hl/v1",
+      MAYAR_API_BASE: "https://api.mayar.io/hl/v2",
       MAYAR_API_KEY: "test-mayar-key",
       MAYAR_WEBHOOK_TOKEN: "test-webhook-secret",
       ED25519_PRIVATE_KEY: keys.pkcs8Base64,
@@ -102,8 +111,10 @@ describe("Donation Worker end-to-end integration", () => {
     expect(pendingBody.license_token).toBeNull();
     expect(pendingBody.unlocked_themes).toBeNull();
 
-    // 3. Deliver Mayar webhook (simulate matching via Mayar's transactionId ONLY, without extraData)
+    // 3. Deliver Mayar webhook (simulate matching via Mayar's transactionId ONLY, without extraData).
+    //    The worker confirms GET /transactions/{id} reports paid before fulfilling.
     nowMs += 45_000;
+    txDetail.status = "paid";
     const webhookRes = await handleRequest(
       new Request("https://donate.monevwidget.workers.dev/api/webhook/mayar?token=test-webhook-secret", {
         method: "POST",
@@ -214,7 +225,7 @@ describe("Donation Worker end-to-end integration", () => {
     });
 
     const env: Env = {
-      MAYAR_API_BASE: "https://api.mayar.io/hl/v1",
+      MAYAR_API_BASE: "https://api.mayar.io/hl/v2",
       MAYAR_API_KEY: "test-key",
       MAYAR_WEBHOOK_TOKEN: "wh-token",
       ED25519_PRIVATE_KEY: keys.pkcs8Base64,
@@ -411,8 +422,16 @@ describe("Donation Worker end-to-end integration", () => {
     const kv = new InMemoryKVStore(() => nowMs);
     let seq = 0;
 
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      if ((init?.method ?? "GET") === "GET") {
+        // Status reads always go to Headless API V2, even when MAYAR_API_BASE is legacy /hl/v1.
+        expect(String(input)).toBe("https://api.mayar.io/hl/v2/transactions/mayar-pay-tx-77");
+        return new Response(
+          JSON.stringify({ statusCode: 200, data: { id: "mayar-pay-tx-77", status: "paid", amount: 5000 } }),
+          { status: 200 },
+        );
+      }
+      return new Response(
         JSON.stringify({
           statusCode: 200,
           data: {
@@ -422,8 +441,8 @@ describe("Donation Worker end-to-end integration", () => {
           },
         }),
         { status: 200 },
-      ),
-    );
+      );
+    });
 
     const webhookSecret = "dual-hmac-secret";
     const webhookToken = "dual-token";
