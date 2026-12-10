@@ -42,17 +42,27 @@ import kotlinx.coroutines.launch
 /**
  * A cat made of layers that move on their own, from tools/mascot-pipeline (layers_build.py writes the numbers).
  * Every layer is a square image of the same size; the pivots are fractions of that square. Back to front:
- * tail, body, then the head with its face on top.
+ * tail, the arm if the cat has one, body, then the head with its face on top.
  * Angles are counter-clockwise degrees, the same as layers_preview.py, which is the reference for this renderer.
+ *
+ * A cat without a [head] layer (Moci, a ball with ears) carries its face on the body and breathes instead: the body and face
+ * squash a little about the base ([breath] is the squash at full swing, as a fraction).
+ * [tailScale], [headScale] and [armScale] shrink the swings of a cat whose joint only held up to smaller angles.
  */
 internal class LayeredMascotSpec(
     @param:DrawableRes val tail: Int,
     @param:DrawableRes val body: Int,
-    @param:DrawableRes val head: Int,
+    @param:DrawableRes val head: Int?,
     val faces: Map<WidgetMascotState, Int>,
     @param:DrawableRes val blinkFace: Int,
     val tailPivot: Offset,
-    val headPivot: Offset,
+    val headPivot: Offset = Offset.Zero,
+    @param:DrawableRes val arm: Int? = null,
+    val armPivot: Offset = Offset.Zero,
+    val tailScale: Float = 1f,
+    val headScale: Float = 1f,
+    val armScale: Float = 1f,
+    val breath: Float = 0f,
 )
 
 internal object LayeredMascots {
@@ -62,21 +72,24 @@ internal object LayeredMascots {
         else -> null
     }
 
+    private fun catFaces(alert: Int, happy: Int, sleep: Int, revision: Int, expired: Int) = mapOf(
+        WidgetMascotState.ALERT_RED to alert,
+        WidgetMascotState.HAPPY_GREEN to happy,
+        WidgetMascotState.CHILL_HOLIDAY to sleep,
+        WidgetMascotState.FIX_REVISION to revision,
+        WidgetMascotState.EXPIRED_GRAY to expired,
+    )
+
     private val CHLOWIE = LayeredMascotSpec(
         tail = R.drawable.chlowie_layer_tail,
         body = R.drawable.chlowie_layer_body,
         head = R.drawable.chlowie_layer_head,
-        faces = mapOf(
-            WidgetMascotState.ALERT_RED to R.drawable.chlowie_face_alert,
-            WidgetMascotState.HAPPY_GREEN to R.drawable.chlowie_face_happy,
-            WidgetMascotState.CHILL_HOLIDAY to R.drawable.chlowie_face_sleep,
-            WidgetMascotState.FIX_REVISION to R.drawable.chlowie_face_revision,
-            WidgetMascotState.EXPIRED_GRAY to R.drawable.chlowie_face_expired,
-        ),
+        faces = catFaces(R.drawable.chlowie_face_alert, R.drawable.chlowie_face_happy, R.drawable.chlowie_face_sleep, R.drawable.chlowie_face_revision, R.drawable.chlowie_face_expired),
         blinkFace = R.drawable.chlowie_face_sleep,
         tailPivot = Offset(0.5229f, 0.9192f),
         headPivot = Offset(0.3643f, 0.5631f),
     )
+
 }
 
 /** How a state moves: swing sizes in degrees, durations of one swing in milliseconds, a hop in dp, and whether it blinks. */
@@ -88,14 +101,24 @@ internal data class LayeredMotion(
     val hopDp: Float,
     val hopMillis: Int,
     val blinks: Boolean,
+    /** A waving arm (only for a cat that has one) and the breathing of a cat without a head, as a share of its [LayeredMascotSpec.breath]. */
+    val armDegrees: Float = 0f,
+    val armMillis: Int = 1000,
+    val breath: Float = 1f,
+    val breathMillis: Int = 2400,
 )
 
+/** The most a tap adds on top of the swing, in degrees: tail, head and arm. The layers were checked for the swing plus this. */
+internal const val KICK_TAIL_DEGREES = 24f
+internal const val KICK_HEAD_DEGREES = 8f
+internal const val KICK_ARM_DEGREES = 4f
+
 internal fun layeredMotionFor(state: WidgetMascotState): LayeredMotion = when (state) {
-    WidgetMascotState.ALERT_RED -> LayeredMotion(14f, 1300, 3f, 2600, 0f, 1, blinks = true)
-    WidgetMascotState.HAPPY_GREEN -> LayeredMotion(22f, 650, 5f, 900, 5f, 700, blinks = true)
-    WidgetMascotState.CHILL_HOLIDAY -> LayeredMotion(6f, 3200, 2f, 3600, 0f, 1, blinks = false)
-    WidgetMascotState.FIX_REVISION -> LayeredMotion(8f, 2200, 4f, 2800, 0f, 1, blinks = true)
-    WidgetMascotState.EXPIRED_GRAY -> LayeredMotion(3f, 4000, 1.5f, 4500, 0f, 1, blinks = false)
+    WidgetMascotState.ALERT_RED -> LayeredMotion(14f, 1300, 3f, 2600, 0f, 1, blinks = true, armDegrees = 10f, armMillis = 900, breath = 1f, breathMillis = 2200)
+    WidgetMascotState.HAPPY_GREEN -> LayeredMotion(22f, 650, 5f, 900, 5f, 700, blinks = true, armDegrees = 16f, armMillis = 520, breath = 1.6f, breathMillis = 800)
+    WidgetMascotState.CHILL_HOLIDAY -> LayeredMotion(6f, 3200, 2f, 3600, 0f, 1, blinks = false, armDegrees = 3f, armMillis = 3000, breath = 1f, breathMillis = 2800)
+    WidgetMascotState.FIX_REVISION -> LayeredMotion(8f, 2200, 4f, 2800, 0f, 1, blinks = true, armDegrees = 5f, armMillis = 1800, breath = 0.8f, breathMillis = 2000)
+    WidgetMascotState.EXPIRED_GRAY -> LayeredMotion(3f, 4000, 1.5f, 4500, 0f, 1, blinks = false, armDegrees = 2f, armMillis = 3600, breath = 0.3f, breathMillis = 4200)
 }
 
 /** The layers at the given angles. Stateless on purpose, so tests can freeze any pose; the angles are read inside the draw phase. */
@@ -110,6 +133,8 @@ internal fun LayeredMascotCanvas(
     size: Dp,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    armDegrees: () -> Float = { 0f },
+    breath: () -> Float = { 0f },
 ) {
     val filter = remember(desaturate) {
         if (desaturate) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.15f) }) else null
@@ -133,20 +158,50 @@ internal fun LayeredMascotCanvas(
                     transformOrigin = TransformOrigin(spec.tailPivot.x, spec.tailPivot.y)
                 },
         ) { Layer(spec.tail, filter) }
-        Layer(spec.body, filter)
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    rotationZ = -headDegrees()
-                    transformOrigin = TransformOrigin(spec.headPivot.x, spec.headPivot.y)
-                },
-        ) {
-            Layer(spec.head, filter)
-            Layer(face, null)
+        if (spec.arm != null) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        rotationZ = -armDegrees()
+                        transformOrigin = TransformOrigin(spec.armPivot.x, spec.armPivot.y)
+                    },
+            ) { Layer(spec.arm, filter) }
+        }
+        if (spec.head == null) {
+            // No head layer: the face rides on the body, which breathes about its base.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val squash = breath() * spec.breath
+                        scaleY = 1f + squash
+                        scaleX = 1f - squash * 0.5f
+                        transformOrigin = TransformOrigin(0.5f, BREATH_BASE)
+                    },
+            ) {
+                Layer(spec.body, filter)
+                Layer(face, null)
+            }
+        } else {
+            Layer(spec.body, filter)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        rotationZ = -headDegrees()
+                        transformOrigin = TransformOrigin(spec.headPivot.x, spec.headPivot.y)
+                    },
+            ) {
+                Layer(spec.head, filter)
+                Layer(face, null)
+            }
         }
     }
 }
+
+/** Where a head-less cat's breathing squash is anchored: just above the paws, as a fraction of the sprite square. */
+private const val BREATH_BASE = 0.95f
 
 @Composable
 private fun Layer(@DrawableRes id: Int, filter: ColorFilter?) {
@@ -159,8 +214,9 @@ private fun Layer(@DrawableRes id: Int, filter: ColorFilter?) {
 }
 
 /**
- * The layered cat for one attendance state: the tail swings, the head sways, it blinks every few seconds, and a tap makes
- * it flick its tail and tilt its head. Still when [animate] is false or the system has animations off.
+ * The layered cat for one attendance state: the tail swings, the head sways (an arm waves, a head-less cat breathes), it blinks
+ * every few seconds, and a tap makes it flick its tail and tilt its head. Still when [animate] is false or the system has
+ * animations off.
  */
 @Composable
 internal fun LayeredMascot(
@@ -219,6 +275,18 @@ private fun AnimatedLayeredMascot(
         animationSpec = infiniteRepeatable(tween(motion.hopMillis, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "hop",
     )
+    val arm = transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(motion.armMillis, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "arm",
+    )
+    val breath = transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(motion.breathMillis, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breath",
+    )
     val kick = remember { Animatable(0f) }
     var blinking by remember { mutableStateOf(false) }
     LaunchedEffect(state, motion.blinks) {
@@ -233,8 +301,10 @@ private fun AnimatedLayeredMascot(
     LayeredMascotCanvas(
         spec = spec,
         face = if (blinking) spec.blinkFace else spec.faces.getValue(state),
-        tailDegrees = { tail.value * motion.tailDegrees + kick.value * 24f },
-        headDegrees = { head.value * motion.headDegrees + kick.value * 8f },
+        tailDegrees = { (tail.value * motion.tailDegrees + kick.value * KICK_TAIL_DEGREES) * spec.tailScale },
+        headDegrees = { (head.value * motion.headDegrees + kick.value * KICK_HEAD_DEGREES) * spec.headScale },
+        armDegrees = { (arm.value * motion.armDegrees + kick.value * KICK_ARM_DEGREES) * spec.armScale },
+        breath = { breath.value * motion.breath },
         hopDp = { hop.value * motion.hopDp },
         desaturate = desaturate,
         size = size,
