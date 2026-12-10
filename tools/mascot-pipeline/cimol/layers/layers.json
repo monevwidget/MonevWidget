@@ -1,0 +1,37 @@
+{
+ "name": "cimol",
+ "side": 791,
+ "order": [
+  "tail",
+  "body",
+  "head"
+ ],
+ "faces": [
+  "alert",
+  "happy",
+  "sleep",
+  "revision",
+  "expired"
+ ],
+ "pivots": {
+  "tail": [
+   0.5679734862745931,
+   0.8267694521474309
+  ],
+  "head": [
+   0.43418187094940863,
+   0.6144984452002016
+  ]
+ },
+ "ranges": {
+  "tail": 25,
+  "head": 15
+ },
+ "parents": {
+  "tail": "body",
+  "head": "body",
+  "arm": "body",
+  "face": "head"
+ },
+ "note": "draw in order; the layers with a pivot rotate about it; the face layer follows the head; bodyfront never moves"
+}

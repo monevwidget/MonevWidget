@@ -1,0 +1,37 @@
+{
+ "name": "supri",
+ "side": 797,
+ "order": [
+  "tail",
+  "body",
+  "head"
+ ],
+ "faces": [
+  "alert",
+  "happy",
+  "sleep",
+  "revision",
+  "expired"
+ ],
+ "pivots": {
+  "tail": [
+   0.5677515810316812,
+   0.8096969499246478
+  ],
+  "head": [
+   0.4531124700952307,
+   0.5327945217482563
+  ]
+ },
+ "ranges": {
+  "tail": 25,
+  "head": 15
+ },
+ "parents": {
+  "tail": "body",
+  "head": "body",
+  "arm": "body",
+  "face": "head"
+ },
+ "note": "draw in order; the layers with a pivot rotate about it; the face layer follows the head; bodyfront never moves"
+}

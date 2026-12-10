@@ -1,0 +1,43 @@
+{
+ "name": "bejo",
+ "side": 800,
+ "order": [
+  "tail",
+  "arm",
+  "body",
+  "head"
+ ],
+ "faces": [
+  "alert",
+  "happy",
+  "sleep",
+  "revision",
+  "expired"
+ ],
+ "pivots": {
+  "tail": [
+   0.30176146114243685,
+   0.7944260235351801
+  ],
+  "arm": [
+   0.7169557651315712,
+   0.6388180471683432
+  ],
+  "head": [
+   0.49394566524337463,
+   0.5015810626217607
+  ]
+ },
+ "ranges": {
+  "tail": 25,
+  "head": 15,
+  "arm": 20
+ },
+ "parents": {
+  "tail": "body",
+  "head": "body",
+  "arm": "body",
+  "face": "head"
+ },
+ "note": "draw in order; the layers with a pivot rotate about it; the face layer follows the head; bodyfront never moves"
+}
