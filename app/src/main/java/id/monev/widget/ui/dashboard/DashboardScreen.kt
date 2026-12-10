@@ -1,22 +1,21 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package id.monev.widget.ui.dashboard
 
-import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
-import android.os.PowerManager
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,32 +27,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -61,39 +51,47 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
+import id.monev.widget.BuildConfig
+import id.monev.widget.R
 import id.monev.widget.domain.model.AttendanceDay
 import id.monev.widget.domain.model.DashboardSnapshot
 import id.monev.widget.domain.model.DayStatus
-import id.monev.widget.domain.model.ThemePack
-import id.monev.widget.BuildConfig
 import id.monev.widget.domain.usecase.ReadinessReport
+import id.monev.widget.ui.components.ChunkyButton
+import id.monev.widget.ui.components.ChunkyButtonStyle
+import id.monev.widget.ui.components.MascotView
+import id.monev.widget.ui.components.MonevCard
+import id.monev.widget.ui.components.MonevTone
+import id.monev.widget.ui.components.SectionHeader
+import id.monev.widget.ui.components.StateScreen
+import id.monev.widget.ui.components.StatusChip
+import id.monev.widget.ui.components.colors
 import id.monev.widget.ui.setup.AlarmMissedCard
 import id.monev.widget.ui.setup.ReadinessViewModel
 import id.monev.widget.ui.theme.LocalMonevStatusPalette
+import id.monev.widget.ui.theme.MonevSpacing
 import id.monev.widget.widget.MonevWidgetReceiver
+import id.monev.widget.widget.WidgetMascotState
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -139,8 +137,7 @@ internal object DashboardFormatters {
     }
 }
 
-/** Main internship dashboard displaying status hero, stats, 7-day history, and platform helpers. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Main internship dashboard: the state of today first, then what needs attention, progress and the extras. */
 @Composable
 fun DashboardScreen(
     viewModel: DashboardViewModel,
@@ -157,7 +154,6 @@ fun DashboardScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
-
     val readiness by readinessViewModel.report.collectAsStateWithLifecycle()
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -165,17 +161,60 @@ fun DashboardScreen(
         readinessViewModel.refresh()
     }
 
+    DashboardContent(
+        uiState = uiState,
+        readiness = readiness,
+        snackbarHostState = snackbarHostState,
+        onRefresh = { viewModel.refresh(forceRefresh = true) },
+        onDismissError = { viewModel.dismissError() },
+        onOpenPortal = { openMonevPortal(context) },
+        onReloginRequired = onReloginRequired,
+        onPinWidget = {
+            requestPinMonevWidget(context) { fallbackMessage ->
+                coroutineScope.launch { snackbarHostState.showSnackbar(fallbackMessage) }
+            }
+        },
+        onNavigateToThemes = onNavigateToThemes,
+        onNavigateToFriends = onNavigateToFriends,
+        onNavigateToAutoSubmit = onNavigateToAutoSubmit,
+        onNavigateToAbout = onNavigateToAbout,
+        onNavigateToSetup = onNavigateToSetup,
+        modifier = modifier,
+    )
+}
+
+/** The dashboard without a view model, so previews and screenshot tests can render any state. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DashboardContent(
+    uiState: DashboardUiState,
+    readiness: ReadinessReport,
+    snackbarHostState: SnackbarHostState,
+    onRefresh: () -> Unit,
+    onDismissError: () -> Unit,
+    onOpenPortal: () -> Unit,
+    onReloginRequired: () -> Unit,
+    onPinWidget: () -> Unit,
+    onNavigateToThemes: () -> Unit,
+    onNavigateToFriends: () -> Unit,
+    onNavigateToAutoSubmit: () -> Unit,
+    onNavigateToAbout: () -> Unit,
+    onNavigateToSetup: () -> Unit,
+    modifier: Modifier = Modifier,
+    animate: Boolean = true,
+) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 title = {
                     Column {
                         Text(
-                            text = "MonevWidget",
+                            text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
                         )
                         val participant = uiState.snapshot?.profile?.fullName
                         if (!participant.isNullOrBlank()) {
@@ -190,32 +229,20 @@ fun DashboardScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { viewModel.refresh(forceRefresh = true) },
-                        enabled = !uiState.isRefreshing,
-                    ) {
+                    IconButton(onClick = onRefresh, enabled = !uiState.isRefreshing) {
                         if (uiState.isRefreshing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                         } else {
                             Icon(
                                 imageVector = Icons.Filled.Refresh,
-                                contentDescription = "Sinkronkan data",
+                                contentDescription = stringResource(R.string.dash_refresh),
                             )
                         }
-                    }
-                    IconButton(onClick = onNavigateToThemes) {
-                        Icon(
-                            imageVector = Icons.Filled.Face,
-                            contentDescription = "Tema dan Donasi",
-                        )
                     }
                     IconButton(onClick = onNavigateToAbout) {
                         Icon(
                             imageVector = Icons.Filled.Info,
-                            contentDescription = "Tentang Aplikasi",
+                            contentDescription = stringResource(R.string.dash_about),
                         )
                     }
                 },
@@ -223,21 +250,14 @@ fun DashboardScreen(
         },
     ) { innerPadding ->
         if (uiState.isLoading && uiState.snapshot == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Memuat data magang...",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
+            StateScreen(
+                title = stringResource(R.string.dash_loading_title),
+                message = stringResource(R.string.dash_loading_message),
+                themeId = uiState.activeTheme.id,
+                mascotState = WidgetMascotState.CHILL_HOLIDAY,
+                animate = animate,
+                modifier = Modifier.padding(innerPadding),
+            )
             return@Scaffold
         }
 
@@ -245,456 +265,238 @@ fun DashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = MonevSpacing.Lg, vertical = MonevSpacing.Md),
+            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
         ) {
             if (!uiState.errorMessage.isNullOrBlank() && !uiState.sessionExpired) {
                 item(key = "error_banner") {
                     ErrorStatusBanner(
                         message = uiState.errorMessage.orEmpty(),
-                        onRetry = { viewModel.refresh(forceRefresh = true) },
-                        onDismiss = { viewModel.dismissError() },
+                        onRetry = onRefresh,
+                        onDismiss = onDismissError,
                     )
                 }
             }
 
-            item(key = "hero_card") {
-                HeroStatusCard(
+            item(key = "hero") {
+                HeroScene(
                     snapshot = uiState.snapshot,
                     activeTheme = uiState.activeTheme,
                     bannerKind = uiState.bannerKind,
                     onReloginRequired = onReloginRequired,
-                    onOpenPortal = { openMonevPortal(context) },
-                    onOpenThemes = onNavigateToThemes,
+                    onOpenPortal = onOpenPortal,
+                    animate = animate,
                 )
             }
 
-            item(key = "sync_badge") {
-                SyncAndCacheRow(snapshot = uiState.snapshot)
+            item(key = "sync") {
+                SyncRow(snapshot = uiState.snapshot)
+            }
+
+            val needsAttention = readiness.alarmMissedForMillis != null || !readiness.isComplete
+            if (needsAttention) {
+                item(key = "attention_header") {
+                    SectionHeader(title = stringResource(R.string.dash_section_attention))
+                }
+                readiness.alarmMissedForMillis?.let { missedAt ->
+                    item(key = "alarm_missed") {
+                        AlarmMissedCard(missedAt = missedAt, onOpen = onNavigateToSetup)
+                    }
+                }
+                if (!readiness.isComplete) {
+                    item(key = "readiness") {
+                        ReadinessCard(report = readiness, onOpen = onNavigateToSetup)
+                    }
+                }
             }
 
             uiState.snapshot?.let { snapshot ->
-                item(key = "progress_card") {
-                    InternshipProgressCard(snapshot = snapshot)
+                item(key = "progress_header") {
+                    SectionHeader(title = stringResource(R.string.dash_section_progress))
                 }
-
+                item(key = "progress_card") {
+                    InternshipProgressCard(snapshot = snapshot, animate = animate)
+                }
                 item(key = "history_card") {
                     RecentSevenDaysCard(recentDays = snapshot.recentDays)
                 }
             }
 
-            readiness.alarmMissedForMillis?.let { missedAt ->
-                item(key = "alarm_missed") {
-                    AlarmMissedCard(missedAt = missedAt, onOpen = onNavigateToSetup)
-                }
+            item(key = "more_header") {
+                SectionHeader(title = stringResource(R.string.dash_section_more))
             }
-
-            if (!readiness.isComplete) {
-                item(key = "readiness") {
-                    ReadinessCard(report = readiness, onOpen = onNavigateToSetup)
-                }
-            }
-
             if (BuildConfig.BUDDY_ENABLED) {
                 item(key = "friends_entry") {
-                    FriendsEntryCard(onOpen = onNavigateToFriends)
+                    FeatureEntryCard(
+                        icon = Icons.Filled.Person,
+                        title = stringResource(R.string.dash_friends_title),
+                        message = stringResource(R.string.dash_friends_message),
+                        onClick = onNavigateToFriends,
+                    )
                 }
             }
-
             item(key = "auto_submit_entry") {
-                AutoSubmitEntryCard(onOpen = onNavigateToAutoSubmit)
+                FeatureEntryCard(
+                    icon = Icons.AutoMirrored.Filled.Send,
+                    title = stringResource(R.string.dash_autosubmit_title),
+                    message = stringResource(R.string.dash_autosubmit_message),
+                    onClick = onNavigateToAutoSubmit,
+                )
             }
 
-            item(key = "widget_and_nav") {
-                QuickActionsCard(
-                    onPinWidget = {
-                        requestPinMonevWidget(context) { fallbackMessage ->
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar(fallbackMessage)
-                            }
-                        }
-                    },
+            item(key = "personal_header") {
+                SectionHeader(title = stringResource(R.string.dash_section_personal))
+            }
+            item(key = "personalization") {
+                PersonalizationCard(
+                    themeId = uiState.activeTheme.id,
+                    themeName = uiState.activeTheme.name,
+                    animate = animate,
+                    onPinWidget = onPinWidget,
                     onOpenThemes = onNavigateToThemes,
-                    onOpenAbout = onNavigateToAbout,
                 )
             }
         }
     }
 }
 
+/** One quiet line: when the data was last refreshed, and whether it is the offline copy. */
 @Composable
-private fun AutoSubmitEntryCard(onOpen: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = "Auto-Input 23:50",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = "Jaring pengaman kalau lupa absen: tulis laporan hari ini, kamu diingatkan pukul 23:30, dan draft dikirim pukul 23:50 hanya jika kamu mengaktifkannya.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FilledTonalButton(onClick = onOpen) {
-                Text("Atur Auto-Input")
-            }
-        }
+private fun SyncRow(snapshot: DashboardSnapshot?) {
+    val formatted = DashboardFormatters.formatLastSynced(snapshot?.lastSyncedEpochMillis ?: 0L)
+    val label = if ((snapshot?.lastSyncedEpochMillis ?: 0L) > 0L) {
+        stringResource(R.string.dash_last_synced, formatted)
+    } else {
+        formatted
     }
-}
-
-@Composable
-private fun FriendsEntryCard(onOpen: () -> Unit) {
-    Card(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = "Tracking Teman",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = "Lihat siapa yang sudah absen hari ini dan colek temanmu yang lupa. Opsional dan butuh persetujuan kedua pihak.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FilledTonalButton(onClick = onOpen) {
-                Text("Buka Tracking Teman")
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroStatusCard(
-    snapshot: DashboardSnapshot?,
-    activeTheme: ThemePack,
-    bannerKind: DashboardBannerKind,
-    onReloginRequired: () -> Unit,
-    onOpenPortal: () -> Unit,
-    onOpenThemes: () -> Unit,
-) {
-    val palette = LocalMonevStatusPalette.current
-    val (bannerColor, bannerTitle, bannerSubtitle) = when (bannerKind) {
-        DashboardBannerKind.SESSION_EXPIRED -> Triple(
-            palette.notFilled,
-            "Sesi Habis — Login Ulang",
-            "Token SIAPkerja atau cookie WAF sudah kedaluwarsa. Login ulang agar widget & pengingat tetap sinkron.",
-        )
-
-        DashboardBannerKind.HOLIDAY -> {
-            val holidayName = snapshot?.today?.holidayName
-            Triple(
-                palette.holiday,
-                if (holidayName.isNullOrBlank()) "Hari Ini Libur" else "Libur: $holidayName",
-                "Tidak ada kewajiban absen harian hari ini. Selamat beristirahat!",
-            )
-        }
-
-        DashboardBannerKind.NEEDS_REVISION -> Triple(
-            palette.needsRevision,
-            "Logbook Perlu Perbaikan",
-            "Ada catatan revisi pada logbook hari ini. Segera perbaiki di portal Monev.",
-        )
-
-        DashboardBannerKind.CHECKED_IN -> Triple(
-            palette.approved,
-            "Sudah Absen Hari Ini",
-            "Laporan kehadiran hari ini telah tercatat. Widget otomatis hijau & pengingat malam dihentikan.",
-        )
-
-        DashboardBannerKind.ABSENT_OR_NOT_FILLED -> Triple(
-            palette.absentOrRejected,
-            "Belum Absen Hari Ini",
-            "Jangan lupa isi absen & logbook harian sebelum pukul 23:59 WIB.",
-        )
-    }
-
-    val assetName = activeTheme.lottieAssetName ?: "themes/default_cat.json"
-    val composition by rememberLottieComposition(LottieCompositionSpec.Asset(assetName))
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.5.dp, bannerColor.copy(alpha = 0.45f)),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = bannerColor.copy(alpha = 0.12f),
-                    modifier = Modifier.size(96.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        LottieAnimation(
-                            composition = composition,
-                            iterations = LottieConstants.IterateForever,
-                            modifier = Modifier.size(84.dp),
-                        )
-                    }
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    val company = snapshot?.profile?.companyName
-                    val role = snapshot?.profile?.positionName
-                    Text(
-                        text = company ?: "Peserta MagangHub",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (!role.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = role,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Surface(
-                        onClick = onOpenThemes,
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Star,
-                                contentDescription = null,
-                                modifier = Modifier.size(13.dp),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = "Tema: ${activeTheme.name}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Surface(
-                color = bannerColor,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Text(
-                        text = bannerTitle,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = bannerSubtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.92f),
-                    )
-                    if (bannerKind == DashboardBannerKind.SESSION_EXPIRED) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Button(
-                            onClick = onReloginRequired,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = bannerColor,
-                            ),
-                        ) {
-                            Text(
-                                text = "Login Ulang SIAPkerja",
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    } else if (bannerKind == DashboardBannerKind.ABSENT_OR_NOT_FILLED ||
-                        bannerKind == DashboardBannerKind.NEEDS_REVISION
-                    ) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Button(
-                            onClick = onOpenPortal,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = bannerColor,
-                            ),
-                        ) {
-                            Text(
-                                text = "Buka Portal Monev",
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SyncAndCacheRow(snapshot: DashboardSnapshot?) {
-    val palette = LocalMonevStatusPalette.current
-    val lastSyncedLabel = DashboardFormatters.formatLastSynced(snapshot?.lastSyncedEpochMillis ?: 0L)
-    val isFromCache = snapshot?.isFromCache == true
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+        verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "Terakhir diperbarui: $lastSyncedLabel",
+            text = label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
         )
-        if (isFromCache) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = palette.needsRevision.copy(alpha = 0.14f),
-            ) {
-                Text(
-                    text = "Cache Offline",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.needsRevision,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
+        if (snapshot?.isFromCache == true) {
+            StatusChip(text = stringResource(R.string.dash_offline_cache), tone = MonevTone.Warning)
         }
     }
 }
 
 @Composable
-private fun InternshipProgressCard(snapshot: DashboardSnapshot) {
-    val palette = LocalMonevStatusPalette.current
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Column(
+private fun InternshipProgressCard(snapshot: DashboardSnapshot, animate: Boolean) {
+    val target = (snapshot.progressPercent / 100f).coerceIn(0f, 1f)
+    var started by remember { mutableStateOf(!animate) }
+    LaunchedEffect(Unit) { started = true }
+    val progress by animateFloatAsState(
+        targetValue = if (started) target else 0f,
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "progress-fill",
+    )
+
+    MonevCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.dash_progress_title),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                text = DashboardFormatters.formatPercent(snapshot.progressPercent),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier
+                .padding(top = MonevSpacing.Sm)
+                .fillMaxWidth()
+                .height(12.dp)
+                .clip(CircleShape),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            strokeCap = StrokeCap.Round,
+            gapSize = 0.dp,
+            drawStopIndicator = {},
+        )
+        Text(
+            text = stringResource(
+                R.string.dash_progress_detail,
+                snapshot.completedDays,
+                snapshot.totalInternshipDays,
+                snapshot.profile.startDate,
+                snapshot.profile.endDate,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = MonevSpacing.Sm),
+        )
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(top = MonevSpacing.Lg),
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Progres Magang",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = DashboardFormatters.formatPercent(snapshot.progressPercent),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.approved,
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { (snapshot.progressPercent / 100f).coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(999.dp)),
-                color = palette.approved,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            MetricTile(
+                label = stringResource(R.string.dash_metric_remaining),
+                value = stringResource(R.string.dash_days_value, snapshot.remainingDays),
+                modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "${snapshot.completedDays} dari ${snapshot.totalInternshipDays} hari selesai (${snapshot.profile.startDate} s/d ${snapshot.profile.endDate})",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            MetricTile(
+                label = stringResource(R.string.dash_metric_streak),
+                value = stringResource(R.string.dash_days_value, snapshot.currentStreak),
+                modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                MetricBox(
-                    label = "Sisa Hari",
-                    value = "${snapshot.remainingDays} hari",
-                    modifier = Modifier.weight(1f),
-                )
-                MetricBox(
-                    label = "Streak Absen",
-                    value = "${snapshot.currentStreak} hari",
-                    modifier = Modifier.weight(1f),
-                )
-                MetricBox(
-                    label = "Status",
-                    value = snapshot.profile.participantStatus.ifBlank { "-" },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            MetricTile(
+                label = stringResource(R.string.dash_metric_status),
+                value = participantStatusLabel(snapshot.profile.participantStatus),
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
 
+/** The portal reports the status in English capitals; the dashboard shows it in the app's own language. */
 @Composable
-private fun MetricBox(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
+private fun participantStatusLabel(raw: String): String = when (raw.trim().uppercase()) {
+    "ACTIVE" -> stringResource(R.string.dash_status_active)
+    "INACTIVE" -> stringResource(R.string.dash_status_inactive)
+    "UPCOMING" -> stringResource(R.string.dash_status_upcoming)
+    "" -> "-"
+    else -> raw
+}
+
+@Composable
+private fun MetricTile(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = MonevSpacing.Sm, vertical = MonevSpacing.Md),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
     }
@@ -705,108 +507,96 @@ private fun RecentSevenDaysCard(recentDays: List<AttendanceDay>) {
     val palette = LocalMonevStatusPalette.current
     val visibleDays = recentDays.takeLast(7)
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Column(
+    MonevCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.dash_history_title),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        if (visibleDays.isEmpty()) {
+            Text(
+                text = stringResource(R.string.dash_history_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = MonevSpacing.Md),
+            )
+            return@MonevCard
+        }
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(top = MonevSpacing.Md),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = "Riwayat 7 Hari Terakhir",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            if (visibleDays.isEmpty()) {
-                Text(
-                    text = "Belum ada riwayat absen 7 hari terakhir.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+            visibleDays.forEach { day ->
+                val (weekday, dayNum) = DashboardFormatters.formatShortDayLabel(day.date)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.weight(1f),
                 ) {
-                    visibleDays.forEach { day ->
-                        val (weekday, dayNum) = DashboardFormatters.formatShortDayLabel(day.date)
-                        val dayColor = palette.colorFor(day.status)
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                text = weekday,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(
+                        text = weekday,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(vertical = MonevSpacing.Xs + 2.dp)
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(palette.colorFor(day.status)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val icon = when (day.status) {
+                            DayStatus.APPROVED -> Icons.Filled.Check
+                            DayStatus.ABSENT_OR_REJECTED -> Icons.Filled.Close
+                            DayStatus.NEEDS_REVISION -> Icons.Filled.Edit
+                            DayStatus.HOLIDAY -> Icons.Filled.DateRange
+                            DayStatus.NOT_FILLED -> null
+                        }
+                        if (icon != null) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = day.status.displayLabel,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(dayColor),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                val icon = when (day.status) {
-                                    DayStatus.APPROVED -> Icons.Filled.Check
-                                    DayStatus.ABSENT_OR_REJECTED -> Icons.Filled.Close
-                                    DayStatus.NEEDS_REVISION -> Icons.Filled.Edit
-                                    DayStatus.HOLIDAY -> Icons.Filled.DateRange
-                                    DayStatus.NOT_FILLED -> null
-                                }
-                                if (icon != null) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = day.status.displayLabel,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                } else {
-                                    Text(
-                                        text = "-",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
+                        } else {
                             Text(
-                                text = dayNum,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
+                                text = "-",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge,
                             )
                         }
                     }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    StatusLegendDot("Hadir", palette.approved)
-                    StatusLegendDot("Revisi", palette.needsRevision)
-                    StatusLegendDot("Absen", palette.absentOrRejected)
-                    StatusLegendDot("Libur", palette.holiday)
-                    StatusLegendDot("Kosong", palette.notFilled)
+                    Text(
+                        text = dayNum,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
+        }
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Md),
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
+        ) {
+            LegendDot(stringResource(R.string.dash_legend_present), palette.approved)
+            LegendDot(stringResource(R.string.dash_legend_revision), palette.needsRevision)
+            LegendDot(stringResource(R.string.dash_legend_absent), palette.absentOrRejected)
+            LegendDot(stringResource(R.string.dash_legend_holiday), palette.holiday)
+            LegendDot(stringResource(R.string.dash_legend_empty), palette.notFilled)
         }
     }
 }
 
 @Composable
-private fun StatusLegendDot(label: String, color: Color) {
+private fun LegendDot(label: String, color: Color) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
     ) {
         Box(
             modifier = Modifier
@@ -829,14 +619,14 @@ private fun ErrorStatusBanner(
     onDismiss: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.errorContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(MonevSpacing.Md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -845,7 +635,7 @@ private fun ErrorStatusBanner(
                 tint = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.size(20.dp),
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(MonevSpacing.Sm))
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodySmall,
@@ -853,111 +643,153 @@ private fun ErrorStatusBanner(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onRetry) {
-                Text("Muat Ulang")
+                Text(stringResource(R.string.dash_error_retry))
             }
-            IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+            IconButton(onClick = onDismiss) {
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = "Tutup",
+                    contentDescription = stringResource(R.string.dash_error_close),
                     tint = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
     }
 }
 
-/** One compact card instead of three scattered prompts: how many setup steps are still open. */
+/** How many setup steps are still open, as one calm card with one action. */
 @Composable
 private fun ReadinessCard(report: ReadinessReport, onOpen: () -> Unit) {
-    Card(
+    val colors = MonevTone.Warning.colors()
+    MonevCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        containerColor = colors.container,
+        border = null,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
         ) {
             Icon(
                 imageVector = Icons.Filled.Warning,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                tint = colors.content,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Kesiapan pengingat ${report.doneCount}/${report.totalCount}",
+                    text = stringResource(R.string.dash_readiness_title, report.doneCount, report.totalCount),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    color = colors.content,
                 )
                 Text(
-                    text = "Masih ada pengaturan HP yang menentukan apakah pengingat absen benar-benar berbunyi.",
+                    text = stringResource(R.string.dash_readiness_message),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    color = colors.content,
                 )
             }
-            Button(onClick = onOpen) {
-                Text("Atur")
-            }
+            ChunkyButton(
+                text = stringResource(R.string.dash_readiness_action),
+                onClick = onOpen,
+            )
         }
     }
 }
 
+/** An optional feature as one tappable row: an icon, a title, one plain sentence, and a chevron. */
 @Composable
-private fun QuickActionsCard(
+private fun FeatureEntryCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    message: String,
+    onClick: () -> Unit,
+) {
+    MonevCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(MonevSpacing.TouchTarget),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The one place for the mascot theme and the widget: the current cat, and the two actions that change things. */
+@Composable
+private fun PersonalizationCard(
+    themeId: String,
+    themeName: String,
+    animate: Boolean,
     onPinWidget: () -> Unit,
     onOpenThemes: () -> Unit,
-    onOpenAbout: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Column(
+    MonevCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+        ) {
+            MascotView(
+                themeId = themeId,
+                state = WidgetMascotState.HAPPY_GREEN,
+                size = 64.dp,
+                animate = animate,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.dash_theme_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(text = themeName, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(top = MonevSpacing.Lg),
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
         ) {
-            Text(
-                text = "Widget & Personalisasi",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+            ChunkyButton(
+                text = stringResource(R.string.dash_theme_action),
+                onClick = onOpenThemes,
+                style = ChunkyButtonStyle.Tonal,
+                modifier = Modifier.weight(1f),
             )
-            Button(
+            ChunkyButton(
+                text = stringResource(R.string.dash_widget_action),
                 onClick = onPinWidget,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.AddCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Pasang Widget ke Homescreen")
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                FilledTonalButton(
-                    onClick = onOpenThemes,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Tema & Donasi")
-                }
-                OutlinedButton(
-                    onClick = onOpenAbout,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Tentang & SHA-256")
-                }
-            }
+                style = ChunkyButtonStyle.Outline,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -971,10 +803,10 @@ private fun requestPinMonevWidget(
     if (appWidgetManager.isRequestPinAppWidgetSupported) {
         val requested = appWidgetManager.requestPinAppWidget(provider, null, null)
         if (!requested) {
-            onFallbackMessage("Tekan lama layar beranda -> Widget -> pilih Monev MagangHub.")
+            onFallbackMessage(context.getString(R.string.dash_widget_fallback_long_press))
         }
     } else {
-        onFallbackMessage("Launcher tidak mendukung pin otomatis. Tambahkan lewat menu Widget homescreen.")
+        onFallbackMessage(context.getString(R.string.dash_widget_fallback_unsupported))
     }
 }
 
