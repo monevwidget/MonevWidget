@@ -8,9 +8,10 @@ Checks (all in render coordinates, raw colours, no outlines):
   1. boundaries: each layer's outline drawn over the rest render. A boundary between a moving layer and its neighbour must be
      the front layer's true outline or hidden behind it; one that crosses a visible surface is a bad membership rule.
   2. stack: layers composited at zero rotation against the full rest render (should differ only at antialiased edges).
-  3. motion: head +-15, tail +-25, ears +-12 degrees about the contact joint, premultiplied rotation, against the real 3D render
-     of the same pose (rotated about the bone, so it differs at the neck where skinning bends), plus a count of holes (transparent
-     pixels enclosed by the cat) that the rotation opens up.
+  3. motion: head +-15, tail +-25 degrees (config layers.tests: {"head_p15": {"head": 15}, ...} for others, e.g. an arm) about
+     the joint, premultiplied rotation, against the real 3D render of the same pose (rotated about the bone, so it differs at the
+     neck where skinning bends), plus a count of holes (transparent pixels enclosed by the cat) that the rotation opens up.
+     Joints come from config layers.joints ("contact:<parent>" or "bone:<bone>"; default tail contact:body, head bone:head).
 """
 import json
 import os
@@ -26,6 +27,8 @@ os.makedirs(out_dir, exist_ok=True)
 cam = json.load(open(os.path.join(render_dir, "camera.json"), encoding="utf-8"))
 SIZE = cam["size"]
 ORDER = cfg["layers"]["order"]  # back to front
+JOINTS = cfg["layers"].get("joints", {"tail": "contact:body", "head": "bone:head"})
+HAS_HEAD = "head" in ORDER
 
 
 def load(name):
@@ -56,18 +59,20 @@ def nearest_fill(rgba, valid):
 
 
 # the body has no surface where the head's volume meets it: plug that hole inside the body ellipse projection
-body_e = cfg["ellipsoids"]["body"]
-bx, bz = px(body_e["c"][0], body_e["c"][2])
-rx, rz = body_e["a"][0] / cam["ortho"] * SIZE * 1.05, body_e["a"][2] / cam["ortho"] * SIZE * 1.05
-ellipse = np.zeros((SIZE, SIZE), np.uint8)
-cv2.ellipse(ellipse, (int(bx), int(bz)), (int(rx), int(rz)), 0, 0, 360, 255, -1)
 body_arr = np.array(layers["body"])
-head_a = cv2.dilate((alpha(layers["head"]) > 127).astype(np.uint8), np.ones((3, 3), np.uint8))
-plug = (head_a > 0) & (ellipse > 0) & (body_arr[:, :, 3] < 128)
-filled = nearest_fill(body_arr, body_arr[:, :, 3] > 127)
-body_arr[plug] = filled[plug]
-body_arr[plug, 3] = 255
-layers["body"] = Image.fromarray(body_arr)
+plug = np.zeros((SIZE, SIZE), bool)
+if HAS_HEAD and cfg["layers"].get("plug", True):
+    body_e = cfg["ellipsoids"]["body"]
+    bx, bz = px(body_e["c"][0], body_e["c"][2])
+    rx, rz = body_e["a"][0] / cam["ortho"] * SIZE * 1.05, body_e["a"][2] / cam["ortho"] * SIZE * 1.05
+    ellipse = np.zeros((SIZE, SIZE), np.uint8)
+    cv2.ellipse(ellipse, (int(bx), int(bz)), (int(rx), int(rz)), 0, 0, 360, 255, -1)
+    head_a = cv2.dilate((alpha(layers["head"]) > 127).astype(np.uint8), np.ones((3, 3), np.uint8))
+    plug = (head_a > 0) & (ellipse > 0) & (body_arr[:, :, 3] < 128)
+    filled = nearest_fill(body_arr, body_arr[:, :, 3] > 127)
+    body_arr[plug] = filled[plug]
+    body_arr[plug, 3] = 255
+    layers["body"] = Image.fromarray(body_arr)
 print(f"plug pixels: {int(plug.sum())}")
 
 
@@ -76,16 +81,17 @@ def depth_of(name):
     return d[:, :, 2].astype(np.float32) / 65535.0
 
 
-bd, hd = depth_of("body"), depth_of("head")
-front = (body_arr[:, :, 3] > 127) & (alpha(layers["head"]) > 127) & (bd < hd - 0.003) & ~plug
-bf_arr = body_arr.copy()
-bf_arr[~front] = 0
-layers["bodyfront"] = Image.fromarray(bf_arr)
-ORDER = ORDER + ["bodyfront"]
-print(f"body-in-front-of-head pixels: {int(front.sum())}")
+if HAS_HEAD:
+    bd, hd = depth_of("body"), depth_of("head")
+    front = (body_arr[:, :, 3] > 127) & (alpha(layers["head"]) > 127) & (bd < hd - 0.003) & ~plug
+    bf_arr = body_arr.copy()
+    bf_arr[~front] = 0
+    layers["bodyfront"] = Image.fromarray(bf_arr)
+    ORDER = ORDER + ["bodyfront"]
+    print(f"body-in-front-of-head pixels: {int(front.sum())}")
 
 # --- 1. boundaries
-colors = {"tail": (255, 60, 60), "earL": (60, 200, 60), "earR": (60, 120, 255), "body": (255, 255, 255), "head": (255, 60, 255)}
+colors = {"tail": (255, 60, 60), "earL": (60, 200, 60), "earR": (60, 120, 255), "body": (255, 255, 255), "head": (255, 60, 255), "arm": (60, 220, 220), "front": (255, 160, 0)}
 overlay = np.array(Image.alpha_composite(Image.new("RGBA", (SIZE, SIZE), (60, 60, 70, 255)), rest).convert("RGB"))
 for n in ORDER:
     cs, _ = cv2.findContours((alpha(layers[n]) > 127).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
@@ -122,20 +128,25 @@ def contact(child, parent):
     return (float(xs.mean()), float(ys.mean())), int(m.sum())
 
 
-PARENT = {"tail": "body"}
 pivots = {}
-for n, par in PARENT.items():
-    pivots[n], count = contact(n, par)
-    print(f"pivot {n}: ({pivots[n][0]:.0f},{pivots[n][1]:.0f}) from {count} contact px")
-tail_bone = {b["name"]: b for b in cfg["bones"]}["tail"]["head"]
-tail_pivot_bone = px(tail_bone[0], tail_bone[2])
-tail_pivot_contact = pivots["tail"]
-print(f"tail pivot at the bone: ({tail_pivot_bone[0]:.0f},{tail_pivot_bone[1]:.0f})")
+contact_pivots = {}
 bones = {b["name"]: b for b in cfg["bones"]}
-for n, bone in cfg["layers"].get("pivot_bone", {}).items():
-    hx, _, hz = bones[bone]["head"]
-    pivots[n] = px(hx, hz)
-    print(f"pivot {n}: ({pivots[n][0]:.0f},{pivots[n][1]:.0f}) from bone {bone}")
+for n, how in JOINTS.items():
+    kind, _, target = how.partition(":")
+    if kind == "contact":
+        pivots[n], count = contact(n, target)
+        contact_pivots[n] = pivots[n]
+        print(f"pivot {n}: ({pivots[n][0]:.0f},{pivots[n][1]:.0f}) from {count} contact px")
+    else:
+        hx, _, hz = bones[target]["head"]
+        pivots[n] = px(hx, hz)
+        print(f"pivot {n}: ({pivots[n][0]:.0f},{pivots[n][1]:.0f}) from bone {target}")
+tail_pivot_bone = tail_pivot_contact = None
+if "tail" in contact_pivots:
+    tail_bone = bones["tail"]["head"]
+    tail_pivot_bone = px(tail_bone[0], tail_bone[2])
+    tail_pivot_contact = pivots["tail"]
+    print(f"tail pivot at the bone: ({tail_pivot_bone[0]:.0f},{tail_pivot_bone[1]:.0f})")
 
 
 def rotate(img, angle, pivot):
@@ -157,10 +168,10 @@ def holes(img):
     return int((flood > 0).sum())
 
 
-tests = {
+tests = cfg["layers"].get("tests", {
     "head_p15": {"head": 15}, "head_m15": {"head": -15},
     "tail_p25": {"tail": 25}, "tail_m25": {"tail": -25},
-}
+})
 base_holes = holes(zero)
 print(f"holes at rest: {base_holes}")
 rows = []
@@ -177,7 +188,19 @@ for name, rot in tests.items():
 
 # --- images
 Image.fromarray(np.hstack([overlay, vis])).resize((1400, 700), Image.LANCZOS).save(os.path.join(out_dir, "check_boundaries_and_stack.png"))
-crops = {"head": (260, 140, 780, 660), "tail": (400, 700, 800, 980)}
+
+
+def crop_around(key, half=260):
+    cx, cy = pivots[key]
+    x0 = int(min(max(cx - half, 0), SIZE - 2 * half))
+    y0 = int(min(max(cy - half, 0), SIZE - 2 * half))
+    return (x0, y0, x0 + 2 * half, y0 + 2 * half)
+
+
+if cfg["layers"].get("tests") is None:  # Chlowie's fixed crops
+    crops = {"head": (260, 140, 780, 660), "tail": (400, 700, 800, 980)}
+else:
+    crops = {k: crop_around(k) for k in pivots}
 strip = []
 for name, ref, mine in rows:
     key = name.split("_")[0]
@@ -186,20 +209,23 @@ for name, ref, mine in rows:
     a = Image.alpha_composite(bg, ref).crop(box).resize((340, 340), Image.LANCZOS)
     b = Image.alpha_composite(bg, mine).crop(box).resize((340, 340), Image.LANCZOS)
     strip.append(np.hstack([np.array(a.convert("RGB")), np.array(b.convert("RGB"))]))
-Image.fromarray(np.vstack([np.hstack(strip[i:i + 2]) for i in range(0, 4, 2)])).save(os.path.join(out_dir, "check_motion_3d_vs_layers.png"))
-root_rows = []
-bg = Image.new("RGBA", (SIZE, SIZE), (251, 244, 232, 255))
-for label, piv in (("bone", tail_pivot_bone), ("contact", tail_pivot_contact)):
-    pivots["tail"] = piv
-    tiles = []
-    for ang in (25, -25):
-        ref = load(f"tail_{'p' if ang > 0 else 'm'}25_color.png")
-        mine = build({"tail": ang})
-        box = (420, 640, 860, 980)
-        tiles += [np.array(Image.alpha_composite(bg, ref).crop(box).resize((330, 255), Image.LANCZOS).convert("RGB")),
-                  np.array(Image.alpha_composite(bg, mine).crop(box).resize((330, 255), Image.LANCZOS).convert("RGB"))]
-    root_rows.append(np.hstack(tiles))
-Image.fromarray(np.vstack(root_rows)).save(os.path.join(out_dir, "check_tail_root.png"))
-pivots["tail"] = tail_pivot_contact
+if len(strip) % 2:
+    strip.append(np.zeros_like(strip[0]))
+Image.fromarray(np.vstack([np.hstack(strip[i:i + 2]) for i in range(0, len(strip), 2)])).save(os.path.join(out_dir, "check_motion_3d_vs_layers.png"))
+if tail_pivot_bone is not None and "tail_p25" in tests:
+    root_rows = []
+    bg = Image.new("RGBA", (SIZE, SIZE), (251, 244, 232, 255))
+    for label, piv in (("bone", tail_pivot_bone), ("contact", tail_pivot_contact)):
+        pivots["tail"] = piv
+        tiles = []
+        for ang in (25, -25):
+            ref = load(f"tail_{'p' if ang > 0 else 'm'}25_color.png")
+            mine = build({"tail": ang})
+            box = (420, 640, 860, 980)
+            tiles += [np.array(Image.alpha_composite(bg, ref).crop(box).resize((330, 255), Image.LANCZOS).convert("RGB")),
+                      np.array(Image.alpha_composite(bg, mine).crop(box).resize((330, 255), Image.LANCZOS).convert("RGB"))]
+        root_rows.append(np.hstack(tiles))
+    Image.fromarray(np.vstack(root_rows)).save(os.path.join(out_dir, "check_tail_root.png"))
+    pivots["tail"] = tail_pivot_contact
 json.dump({k: list(v) for k, v in pivots.items()}, open(os.path.join(out_dir, "pivots_render_px.json"), "w"))
 print("images written")

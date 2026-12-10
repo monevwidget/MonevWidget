@@ -7,6 +7,13 @@ Run: python layers_build.py <config.json> <render_dir> <work_dir>
 Steps: plug the hole where the head's volume meets the body, split off the body pixels that are nearer than the head
 (drawn again above it, like a bow in front of the chin), give every layer a depth map, draw each face expression as its own
 layer, then let compose_character.py add the outline per layer. Pivots are saved as 0..1 coordinates of the sprite square.
+
+Config "layers" keys beyond order and membership (all optional, the defaults reproduce Chlowie):
+  joints  {layer: "contact:<parent layer>" | "bone:<bone>"}  where the layer turns; default tail contact:body, head bone:head
+  plug    false for a cat whose head layer does not sit on a body surface (Moci's ball)
+  stroke  {"mode": "fixed", "scale": n} or {"mode": "legacy"}: the line weight of the layer sprites (default fixed 0.997)
+  pad     pixels of room around the cat in the crop (default 12; compose_character.py "pad")
+  no_depth_lines  layers that keep their silhouette outline but lose interior lines (a hidden base makes false depth jumps)
 """
 import json
 import os
@@ -26,6 +33,7 @@ cam = json.load(open(os.path.join(render_dir, "camera.json"), encoding="utf-8"))
 SIZE = cam["size"]
 NAME = cfg["name"]
 ORDER = list(cfg["layers"]["order"])  # back to front, before the front-of-head layer is added
+JOINTS = cfg["layers"].get("joints", {"tail": "contact:body", "head": "bone:head"})
 
 
 def px(x, z):
@@ -53,22 +61,26 @@ def nearest_fill(arr, valid):
 
 color = {n: read_rgba(os.path.join(render_dir, f"layer_{n}_color.png")) for n in ORDER}
 depth = {n: read_depth(n) for n in ORDER}
+valid0 = {n: color[n][:, :, 3] > 127 for n in ORDER}  # what each layer covers before the plug and the smoothing
 
 # 1. plug the neck: inside the head's silhouette and the body ellipse, where the body has no surface of its own
-e = cfg["ellipsoids"]["body"]
-bx, bz = px(e["c"][0], e["c"][2])
-ellipse = np.zeros((SIZE, SIZE), np.uint8)
-cv2.ellipse(ellipse, (int(bx), int(bz)), (int(e["a"][0] / cam["ortho"] * SIZE * 1.05), int(e["a"][2] / cam["ortho"] * SIZE * 1.05)), 0, 0, 360, 255, -1)
-head_a = cv2.dilate((color["head"][:, :, 3] > 127).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
 body_valid = color["body"][:, :, 3] > 127
-plug = head_a & (ellipse > 0) & ~body_valid
-body_rgba = color["body"].copy()
-fill = nearest_fill(body_rgba, body_valid)
-body_rgba[plug] = fill[plug]
-body_rgba[plug, 3] = 255
-body_depth = depth["body"].copy()
-body_depth[plug] = nearest_fill(body_depth, body_valid)[plug]
-color["body"], depth["body"] = body_rgba, body_depth
+if cfg["layers"].get("plug", True):
+    e = cfg["ellipsoids"]["body"]
+    bx, bz = px(e["c"][0], e["c"][2])
+    ellipse = np.zeros((SIZE, SIZE), np.uint8)
+    cv2.ellipse(ellipse, (int(bx), int(bz)), (int(e["a"][0] / cam["ortho"] * SIZE * 1.05), int(e["a"][2] / cam["ortho"] * SIZE * 1.05)), 0, 0, 360, 255, -1)
+    head_a = cv2.dilate((color["head"][:, :, 3] > 127).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    plug = head_a & (ellipse > 0) & ~body_valid
+    body_rgba = color["body"].copy()
+    fill = nearest_fill(body_rgba, body_valid)
+    body_rgba[plug] = fill[plug]
+    body_rgba[plug, 3] = 255
+    body_depth = depth["body"].copy()
+    body_depth[plug] = nearest_fill(body_depth, body_valid)[plug]
+    color["body"], depth["body"] = body_rgba, body_depth
+else:
+    plug = np.zeros((SIZE, SIZE), bool)
 
 
 
@@ -88,18 +100,20 @@ def smooth_edge(rgba, depth_map, sigma=1.6):
     return out_rgba, nearest_fill(depth_map, solid)
 
 
-for _n in ("tail", "body", "head"):
+for _n in ORDER:
     color[_n], depth[_n] = smooth_edge(color[_n], depth[_n])
 
 # 2. body pixels nearer to the camera than the head are drawn again above it (a bow in front of the chin)
-front = body_valid & (color["head"][:, :, 3] > 127) & (depth["body"] < depth["head"] - 0.003) & ~plug
-bf = color["body"].copy()
-bf[~front] = 0
-color["bodyfront"] = bf
-depth["bodyfront"] = np.where(front, depth["body"], 0).astype(np.float32)
 # --no-front: let the head simply draw over the top of the bow. The front layer repeats body pixels without an outline, and its
 # ragged edge showed as a fuzzy white rim on the chin, so the simpler stack looks cleaner (the bow is tucked a little under the chin).
-USE_FRONT = "--no-front" not in sys.argv
+USE_FRONT = "--no-front" not in sys.argv and "head" in ORDER
+front = np.zeros((SIZE, SIZE), bool)
+if "head" in ORDER:
+    front = body_valid & (color["head"][:, :, 3] > 127) & (depth["body"] < depth["head"] - 0.003) & ~plug
+    bf = color["body"].copy()
+    bf[~front] = 0
+    color["bodyfront"] = bf
+    depth["bodyfront"] = np.where(front, depth["body"], 0).astype(np.float32)
 layer_order = ORDER + (["bodyfront"] if USE_FRONT else [])
 print(f"plug {int(plug.sum())} px, front-of-head {int(front.sum())} px")
 
@@ -134,7 +148,10 @@ lcfg["name"] = f"{NAME}_layers"
 lcfg["pose_expression"] = expr
 lcfg["desaturate"] = {}
 lcfg["no_outline"] = ["bodyfront"] if USE_FRONT else []  # it only repeats body pixels above the head; its own outline was a ragged frill
-lcfg["stroke"] = {"mode": "fixed", "scale": 0.997}  # the weight the static sprites used, so layers and stills look alike
+lcfg["stroke"] = cfg["layers"].get("stroke", {"mode": "fixed", "scale": 0.997})  # the weight the static sprites used, so layers and stills look alike
+lcfg["pad"] = cfg["layers"].get("pad", 12)
+lcfg["no_depth_lines"] = cfg["layers"].get("no_depth_lines", [])
+lcfg["sizes"] = cfg["layers"].get("sizes", [512, 256])
 cfg_path = os.path.join(work_dir, "compose_layers.json")
 json.dump(lcfg, open(cfg_path, "w", encoding="utf-8"))
 here = os.path.dirname(os.path.abspath(__file__))
@@ -149,19 +166,31 @@ def norm(p):
     return [(p[0] - box[0] + (side - w) // 2) / side, (p[1] - box[1] + (side - h) // 2) / side]
 
 
-tail_alpha = color["tail"][:, :, 3] > 127
-touch = tail_alpha & (cv2.dilate(body_valid.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0)
-ys, xs = np.nonzero(touch)
 bones = {b["name"]: b for b in cfg["bones"]}
-hx, _, hz = bones["head"]["head"]
+pivots = {}
+for joint_layer, how in JOINTS.items():
+    if joint_layer not in ORDER:
+        continue
+    kind, _, target = how.partition(":")
+    if kind == "contact":
+        mine = color[joint_layer][:, :, 3] > 127
+        touch = mine & (cv2.dilate(valid0[target].astype(np.uint8), np.ones((9, 9), np.uint8)) > 0)
+        ys, xs = np.nonzero(touch)
+        pivots[joint_layer] = norm((float(xs.mean()), float(ys.mean())))
+    elif kind == "bone":
+        hx, _, hz = bones[target]["head"]
+        pivots[joint_layer] = norm(px(hx, hz))
+    else:
+        raise SystemExit(f"unknown joint {how}")
 spec = {
     "name": NAME,
     "side": side,
     "order": layer_order,
     "faces": faces,
-    "pivots": {"tail": norm((float(xs.mean()), float(ys.mean()))), "head": norm(px(hx, hz))},
-    "parents": {"tail": "body", "head": "body", "face": "head"},
-    "note": "draw in order; tail and head rotate about their pivot; the face layer follows the head; bodyfront never moves",
+    "pivots": pivots,
+    "ranges": cfg["layers"].get("ranges", {}),
+    "parents": {"tail": "body", "head": "body", "arm": "body", "face": "head"},
+    "note": "draw in order; the layers with a pivot rotate about it; the face layer follows the head; bodyfront never moves",
 }
 json.dump(spec, open(os.path.join(work_dir, "layers.json"), "w"), indent=1)
 print("spec:", json.dumps(spec["pivots"]))

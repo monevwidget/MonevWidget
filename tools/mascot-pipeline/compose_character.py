@@ -40,6 +40,8 @@ STROKE = cfg.get("stroke", {"mode": "match_extent"})
 LEGACY = STROKE.get("mode") == "legacy"
 FACE = cfg.get("face", {})
 DISC = tuple(cfg.get("widget", {}).get("disc", [251, 244, 232])) + (255,)
+SIZES = cfg.get("sizes", [512, 256])  # layer builds only need 512; the 256 and widget exports are for the still poses
+PAD = cfg.get("pad", 12)  # room around the cat in the crop
 
 
 def _rgba(value, default):
@@ -217,6 +219,8 @@ def compose(pose, boost=1.0):
     ring, jump = outline_layer(color_rgba, depth_n, boost)
     if pose in cfg.get("no_outline", []):  # a layer that only repeats pixels of another one (see layers_build.py)
         ring, jump = np.zeros_like(ring), np.zeros_like(jump)
+    if pose in cfg.get("no_depth_lines", []):  # keep the silhouette ring, drop interior lines (a hidden base makes false depth jumps)
+        jump = np.zeros_like(jump)
     base = Image.fromarray(color_rgba)
 
     sheet = Image.new("RGBA", (SIDE, SIDE), (0, 0, 0, 0))
@@ -232,7 +236,7 @@ def compose(pose, boost=1.0):
 
 
 full = {p: compose(p) for p in poses}
-full_small = {p: compose(p, SMALL_BOOST) for p in poses}
+full_small = {p: compose(p, SMALL_BOOST) for p in poses} if 256 in SIZES else {}
 
 # Same crop for every pose so sprites line up when the app swaps them.
 boxes = [im.getbbox() for im in full.values()]
@@ -240,7 +244,7 @@ x0 = min(b[0] for b in boxes)
 y0 = min(b[1] for b in boxes)
 x1 = max(b[2] for b in boxes)
 y1 = max(b[3] for b in boxes)
-pad = 12
+pad = PAD
 box = (max(0, x0 - pad), max(0, y0 - pad), min(SIDE, x1 + pad), min(SIDE, y1 + pad))
 w, h = box[2] - box[0], box[3] - box[1]
 side = max(w, h)
@@ -259,11 +263,13 @@ def squares(images):
 
 # Both exports use the crop measured on the normal-weight art, so the two sizes frame the cat identically.
 sprites = squares(full)
-sprites_small = squares(full_small)
+sprites_small = squares(full_small) if full_small else {}
 
 sizes = {}
 for p in poses:
     for px_size, source in ((512, sprites), (256, sprites_small)):
+        if px_size not in SIZES:
+            continue
         im = source[p].resize((px_size, px_size), Image.LANCZOS)
         png_path = os.path.join(out_dir, f"{NAME}_{p}_{px_size}.png")
         webp_path = os.path.join(out_dir, f"{NAME}_{p}_{px_size}.webp")
@@ -271,6 +277,8 @@ for p in poses:
         im.save(webp_path, "WEBP", quality=90, method=6)
         sizes[f"{p}_{px_size}"] = (os.path.getsize(png_path), os.path.getsize(webp_path))
     # Widget version: the thick-stroke art on a disc. The widget tints its own surface, so the cat brings its ground.
+    if 256 not in SIZES:
+        continue
     disc = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
     ImageDraw.Draw(disc).ellipse([0, 0, 255, 255], fill=DISC)
     disc.alpha_composite(sprites_small[p].resize((220, 220), Image.LANCZOS), (18, 18))
