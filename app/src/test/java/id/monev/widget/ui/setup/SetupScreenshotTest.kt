@@ -60,8 +60,8 @@ class SetupScreenshotTest {
 
     /** Large system font: every line wraps, nothing clips, and the action buttons stay inside their cards. */
     @Test
-    @Config(sdk = [35], qualifiers = "w360dp-h2150dp-xxhdpi", fontScale = 1.5f)
-    fun zeroOfFourLargeFont() = captureSetup(SetupFixtures.zeroOfFour, darkTheme = false)
+    @Config(sdk = [35], qualifiers = "w360dp-h2450dp-xxhdpi", fontScale = 1.5f)
+    fun zeroOfFourLargeFont() = captureSetup(SetupFixtures.zeroOfFourWithMissedAlarm, darkTheme = false)
 
     /** Both "Pelajari"-style toggles opened, to see the Hiber note and the vendor instruction. */
     @Test
