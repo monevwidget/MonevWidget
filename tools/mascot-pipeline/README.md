@@ -35,5 +35,10 @@ open, print or commit that file). Raw output and work files stay in `_raw/` and 
    on the widget state colours before accepting.
    Copy the WebP files and both contact sheets to `<name>/`.
 
+Concept drawings: `concept_tools.py` centres the silhouette and renders both versions; each cat has a small
+`<name>/concept/make_concept.py` on top of it. Hunyuan runs at most about three jobs at once: submit them in parallel as real
+background tasks (not a subshell with `&`, which dies when the call ends) but not more than three, and resend a job that fails with
+`InnerError`.
+
 Regression check: Moci regenerates bit-identical from `characters/moci.json` (legacy stroke mode, pinned camera and face
 numbers). Run steps 5 to 7 for Moci into a scratch folder and compare the decoded WebP pixels after any script change.

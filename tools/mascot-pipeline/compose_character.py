@@ -41,6 +41,20 @@ LEGACY = STROKE.get("mode") == "legacy"
 FACE = cfg.get("face", {})
 DISC = tuple(cfg.get("widget", {}).get("disc", [251, 244, 232])) + (255,)
 
+
+def _rgba(value, default):
+    return tuple(value) + (255,) if value is not None else default
+
+
+# Dark cats need light lines: "ink" is the outline colour, face.line the colour of face strokes, face.eye_fill the
+# eye colour and face.pupil an optional slit pupil. Without them everything stays the dark ink.
+OUTLINE = _rgba(cfg.get("ink"), INK)
+LINE = _rgba(FACE.get("line"), INK)
+EYE = _rgba(FACE.get("eye_fill"), INK)
+PUPIL = _rgba(FACE.get("pupil"), None)
+PUPIL_SIZE = FACE.get("pupil_size", [6, 28])  # rx, ry in the units of the alert eye; the revision eye is a little smaller
+MOUTH = _rgba(FACE.get("mouth"), LINE)  # the mouth can differ from the eye lines (a white muzzle needs a dark mouth)
+
 anchors = json.load(open(os.path.join(render_dir, "anchors.json"), encoding="utf-8"))
 rest_anchors = anchors.pop("_rest")
 poses = list(anchors.keys())
@@ -131,44 +145,48 @@ def draw_face(pose, pts, boost=1.0):
     def w_line(base):  # stroke width of a straight line, at the 2x layer
         return int(base * boost * k * (sx if LEGACY else STROKE_SCALE))
 
-    def stroke_arc(cx, cy, w, h, start, end, width):
+    def stroke_arc(cx, cy, w, h, start, end, width, color=None):
         bbox = [P(cx - w * sx, cy - h * sy), P(cx + w * sx, cy + h * sy)]
         factor = (sx + sy) / 2 if LEGACY else STROKE_SCALE
-        g.arc(bbox, start, end, fill=INK, width=int(width * boost * k * factor))
+        g.arc(bbox, start, end, fill=color or LINE, width=int(width * boost * k * factor))
 
     def cap(cx, cy, base_r):
         r = base_r * (sx if LEGACY else STROKE_SCALE) * boost
-        g.ellipse([P(cx - r, cy - r), P(cx + r, cy + r)], fill=INK)
+        g.ellipse([P(cx - r, cy - r), P(cx + r, cy + r)], fill=LINE)
 
     if pose == "alert":
         for cx, cy in (eL, eR):
-            dot(cx, cy, 25, 38, INK)
+            dot(cx, cy, 25, 38, EYE)
+            if PUPIL:
+                dot(cx, cy, PUPIL_SIZE[0], PUPIL_SIZE[1], PUPIL)
             dot(cx + 8 * sx, cy - 14 * sy, 9, 9, WHITE)
             dot(cx - 8 * sx, cy + 13 * sy, 4, 4, WHITE)
         # worried brows, slanting up toward the middle
         for cx, cy, s in ((eL[0], eL[1], 1), (eR[0], eR[1], -1)):
             x0, y0 = cx - s * 34 * sx, cy - 58 * sy
             x1, y1 = cx + s * 16 * sx, cy - 70 * sy
-            g.line([P(x0, y0), P(x1, y1)], fill=INK, width=w_line(8))
-        dot(mo[0], mo[1] + 6 * sy, 8, 11, INK)
+            g.line([P(x0, y0), P(x1, y1)], fill=LINE, width=w_line(8))
+        dot(mo[0], mo[1] + 6 * sy, 8, 11, MOUTH)
     elif pose == "happy":
         for cx, cy in (eL, eR):
             stroke_arc(cx, cy + 14 * sy, 30, 26, 200, 340, 10)
             cap(cx - 28 * sx, cy + 8 * sy, 5)
             cap(cx + 28 * sx, cy + 8 * sy, 5)
         g.pieslice([P(mo[0] - 24 * sx, mo[1] - 22 * sy), P(mo[0] + 24 * sx, mo[1] + 22 * sy)], 0, 180, fill=PINK_MOUTH)
-        stroke_arc(mo[0], mo[1], 24, 22, 0, 180, 7)
-        g.line([P(mo[0] - 24 * sx, mo[1]), P(mo[0] + 24 * sx, mo[1])], fill=INK, width=w_line(7))
+        stroke_arc(mo[0], mo[1], 24, 22, 0, 180, 7, MOUTH)
+        g.line([P(mo[0] - 24 * sx, mo[1]), P(mo[0] + 24 * sx, mo[1])], fill=MOUTH, width=w_line(7))
     elif pose == "revision":
         for cx, cy in (eL, eR):
-            dot(cx, cy, 22, 32, INK)
+            dot(cx, cy, 22, 32, EYE)
+            if PUPIL:
+                dot(cx, cy, PUPIL_SIZE[0] * 0.88, PUPIL_SIZE[1] * 0.86, PUPIL)
             dot(cx + 7 * sx, cy - 12 * sy, 8, 8, WHITE)
         # one brow low and flat, one raised: unsure
         bw = w_line(8)
-        g.line([P(eL[0] - 30 * sx, eL[1] - 52 * sy), P(eL[0] + 16 * sx, eL[1] - 46 * sy)], fill=INK, width=bw)
-        g.line([P(eR[0] - 16 * sx, eR[1] - 74 * sy), P(eR[0] + 30 * sx, eR[1] - 64 * sy)], fill=INK, width=bw)
+        g.line([P(eL[0] - 30 * sx, eL[1] - 52 * sy), P(eL[0] + 16 * sx, eL[1] - 46 * sy)], fill=LINE, width=bw)
+        g.line([P(eR[0] - 16 * sx, eR[1] - 74 * sy), P(eR[0] + 30 * sx, eR[1] - 64 * sy)], fill=LINE, width=bw)
         wave = [P(mo[0] - 24 * sx + i * 4 * sx, mo[1] + 6 * sy * math.sin(i * 0.9)) for i in range(13)]
-        g.line(wave, fill=INK, width=w_line(7), joint="curve")
+        g.line(wave, fill=MOUTH, width=w_line(7), joint="curve")
         drop = (154, 215, 240, 255)
         dx, dy = eR[0] + 52 * sx, eR[1] - 34 * sy
         g.ellipse([P(dx - 9 * sx, dy), P(dx + 9 * sx, dy + 22 * sy)], fill=drop)
@@ -176,16 +194,16 @@ def draw_face(pose, pts, boost=1.0):
     elif pose == "expired":
         lw = w_line(10)
         # heavy-lidded eyes, the outer end lower
-        g.line([P(eL[0] - 28 * sx, eL[1] + 8 * sy), P(eL[0] + 28 * sx, eL[1] - 2 * sy)], fill=INK, width=lw)
-        g.line([P(eR[0] - 28 * sx, eR[1] - 2 * sy), P(eR[0] + 28 * sx, eR[1] + 8 * sy)], fill=INK, width=lw)
-        g.line([P(mo[0] - 14 * sx, mo[1] + 4 * sy), P(mo[0] + 14 * sx, mo[1] + 4 * sy)], fill=INK, width=w_line(7))
+        g.line([P(eL[0] - 28 * sx, eL[1] + 8 * sy), P(eL[0] + 28 * sx, eL[1] - 2 * sy)], fill=LINE, width=lw)
+        g.line([P(eR[0] - 28 * sx, eR[1] - 2 * sy), P(eR[0] + 28 * sx, eR[1] + 8 * sy)], fill=LINE, width=lw)
+        g.line([P(mo[0] - 14 * sx, mo[1] + 4 * sy), P(mo[0] + 14 * sx, mo[1] + 4 * sy)], fill=MOUTH, width=w_line(7))
     else:  # sleep
         for cx, cy in (eL, eR):
             stroke_arc(cx, cy - 6 * sy, 30, 22, 25, 155, 9)
             cap(cx - 27 * sx, cy + 2 * sy, 4.5)
             cap(cx + 27 * sx, cy + 2 * sy, 4.5)
-        stroke_arc(mo[0] - 6 * sx, mo[1], 7, 6, 10, 170, 6)
-        stroke_arc(mo[0] + 6 * sx, mo[1], 7, 6, 10, 170, 6)
+        stroke_arc(mo[0] - 6 * sx, mo[1], 7, 6, 10, 170, 6, MOUTH)
+        stroke_arc(mo[0] + 6 * sx, mo[1], 7, 6, 10, 170, 6, MOUTH)
     return layer.resize((SIDE, SIDE), Image.LANCZOS)
 
 
@@ -196,11 +214,11 @@ def compose(pose, boost=1.0):
 
     sheet = Image.new("RGBA", (SIDE, SIDE), (0, 0, 0, 0))
     ring_img = np.zeros((SIDE, SIDE, 4), np.uint8)
-    ring_img[ring > 0] = INK
+    ring_img[ring > 0] = OUTLINE
     sheet.alpha_composite(Image.fromarray(ring_img))
     sheet.alpha_composite(base)
     line_img = np.zeros((SIDE, SIDE, 4), np.uint8)
-    line_img[jump > 0] = INK
+    line_img[jump > 0] = OUTLINE
     sheet.alpha_composite(Image.fromarray(line_img))
     sheet.alpha_composite(draw_face(pose, anchors[pose], boost))
     return sheet

@@ -89,6 +89,42 @@ object ThemeCatalog {
             lottieAssetName = null,
             accentColorHex = "#6C8EAD",
         ),
+        ThemePack(
+            id = "cimol",
+            name = "Cimol",
+            description = "Kucing mungil yang ceria dan selalu lapar, tapi jajan baru setelah absen.",
+            tier = SUPPORTER_TIER,
+            isUnlocked = false,
+            lottieAssetName = null,
+            accentColorHex = "#F2A93B",
+        ),
+        ThemePack(
+            id = "supri",
+            name = "Supri",
+            description = "Karyawan teladan yang rajin dan lugu, gampang panik kalau lupa absen.",
+            tier = SUPPORTER_TIER,
+            isUnlocked = false,
+            lottieAssetName = null,
+            accentColorHex = "#2F4B7C",
+        ),
+        ThemePack(
+            id = "bejo",
+            name = "Bejo",
+            description = "Kucing hoki yang percaya diri dan suka melambai: tinggal klik absen!",
+            tier = SUPPORTER_TIER,
+            isUnlocked = false,
+            lottieAssetName = null,
+            accentColorHex = "#E0A526",
+        ),
+        ThemePack(
+            id = "bleki",
+            name = "Bleki",
+            description = "Kucing hitam yang sok misterius padahal penakut, jadi ayo absen cepat.",
+            tier = SUPPORTER_TIER,
+            isUnlocked = false,
+            lottieAssetName = null,
+            accentColorHex = "#4FB3A5",
+        ),
     )
 
     fun findById(themeId: String): ThemePack? =
