@@ -189,18 +189,20 @@ internal fun DonationQrContent(
             else -> {
                 AmountHeader(amount)
                 if (sheetState.errorMessage != null) {
-                    // A paid order that is only waiting for its licence is news, not an error: keep the tone calm.
-                    val paidAndWaiting = sheetState.status == DonationPaymentStatus.PAID
+                    // PAID covers both "money received, licence still on its way" and "licence check failed", and the state
+                    // cannot tell them apart, so both get the attention tone (never a calm note that could hide a failed check).
+                    // Either way the order is already paid: checking again comes first, creating a new order would pay twice.
+                    val alreadyPaid = sheetState.status == DonationPaymentStatus.PAID
                     NoticeBanner(
-                        tone = if (paidAndWaiting) MonevTone.Info else MonevTone.Alert,
-                        icon = if (paidAndWaiting) Icons.Filled.Info else Icons.Filled.Warning,
+                        tone = if (alreadyPaid) MonevTone.Warning else MonevTone.Alert,
+                        icon = Icons.Filled.Warning,
                         message = sheetState.errorMessage,
                         modifier = Modifier.padding(top = MonevSpacing.Lg),
                     )
                     ChunkyButton(
                         text = stringResource(R.string.store_qr_retry),
                         onClick = onRetryCreateOrder,
-                        style = if (paidAndWaiting && order != null) ChunkyButtonStyle.Outline else ChunkyButtonStyle.Primary,
+                        style = if (alreadyPaid && order != null) ChunkyButtonStyle.Outline else ChunkyButtonStyle.Primary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = MonevSpacing.Md),

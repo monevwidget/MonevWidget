@@ -24,7 +24,6 @@
     <string name="store_row_tier_supporter">Paket supporter</string>
     <string name="store_row_active">Dipakai</string>
     <string name="store_row_use">Pakai</string>
-    <string name="store_row_locked">Terkunci</string>
     <string name="store_row_unlock">Buka semua tema</string>
 
     <!-- Theme store: preview dialog -->

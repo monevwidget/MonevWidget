@@ -75,4 +75,11 @@ internal object ThemeStoreFixtures {
         status = DonationPaymentStatus.PAID,
         errorMessage = "Pembayaran diterima, menunggu token lisensi. Ketuk Cek Status.",
     )
+
+    /** Money arrived but the signature check failed: the real message from the view model, shown as a warning. */
+    val paidVerifyFailed = DonationSheetState(
+        order = order,
+        status = DonationPaymentStatus.PAID,
+        errorMessage = "Verifikasi lisensi Ed25519 gagal: tanda tangan tidak cocok",
+    )
 }
