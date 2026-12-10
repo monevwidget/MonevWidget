@@ -81,7 +81,7 @@ class DonationRepositoryImplTest {
         assertTrue(createReq.body.readUtf8().contains(""""tier":"esteh_5k""""))
 
         // Before license verification, paid theme cannot be selected.
-        assertTrue(themeRepository.selectTheme("pixel_cat").isFailure)
+        assertTrue(themeRepository.selectTheme("moci").isFailure)
 
         val payloadJson = """{"user_hash":"$userHash","tier":"esteh_5k","unlocked_themes":["pixel_cat"],"issued_at":"2026-12-08T14:05:00Z"}"""
         val payloadB64u = Base64.getUrlEncoder().withoutPadding().encodeToString(payloadJson.toByteArray())
@@ -126,12 +126,12 @@ class DonationRepositoryImplTest {
         // pixel_cat, yet every paid theme unlocks (single supporter bundle).
         val verifyResult = themeRepository.verifyAndSaveLicense(token, userHash)
         assertTrue(verifyResult.isSuccess)
-        assertTrue(themeRepository.selectTheme("pixel_cat").isSuccess)
-        assertTrue(themeRepository.selectTheme("kawaii_blob").isSuccess)
-        assertTrue(themeRepository.selectTheme("pixel_cat").isSuccess)
+        assertTrue(themeRepository.selectTheme("moci").isSuccess)
+        assertTrue(themeRepository.selectTheme("cimol").isSuccess)
+        assertTrue(themeRepository.selectTheme("moci").isSuccess)
 
         val prefs = themeRepository.getPreferences()
-        assertEquals("pixel_cat", prefs.activeThemeId)
+        assertEquals("moci", prefs.activeThemeId)
         assertEquals(setOf(ThemeCatalog.DEFAULT_THEME_ID) + ThemeCatalog.paidThemeIds, prefs.unlockedThemeIds)
         assertTrue(prefs.isSupporter)
         assertEquals(token, prefs.licenseToken)

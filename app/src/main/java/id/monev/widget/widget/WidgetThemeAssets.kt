@@ -98,34 +98,6 @@ object WidgetThemeAssets {
         themeId: String,
         state: WidgetMascotState,
     ): Int = when (resolveThemeId(themeId)) {
-        "pixel_cat" -> when (state) {
-            WidgetMascotState.ALERT_RED -> R.drawable.widget_pixel_cat_alert
-            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_pixel_cat_happy
-            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_pixel_cat_holiday
-            WidgetMascotState.FIX_REVISION -> R.drawable.widget_pixel_cat_revision
-            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_pixel_cat_expired
-        }
-        "retro_bot" -> when (state) {
-            WidgetMascotState.ALERT_RED -> R.drawable.widget_retro_bot_alert
-            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_retro_bot_happy
-            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_retro_bot_holiday
-            WidgetMascotState.FIX_REVISION -> R.drawable.widget_retro_bot_revision
-            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_retro_bot_expired
-        }
-        "cyber_shiba" -> when (state) {
-            WidgetMascotState.ALERT_RED -> R.drawable.widget_cyber_shiba_alert
-            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_cyber_shiba_happy
-            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_cyber_shiba_holiday
-            WidgetMascotState.FIX_REVISION -> R.drawable.widget_cyber_shiba_revision
-            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_cyber_shiba_expired
-        }
-        "kawaii_blob" -> when (state) {
-            WidgetMascotState.ALERT_RED -> R.drawable.widget_kawaii_blob_alert
-            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_kawaii_blob_happy
-            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_kawaii_blob_holiday
-            WidgetMascotState.FIX_REVISION -> R.drawable.widget_kawaii_blob_revision
-            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_kawaii_blob_expired
-        }
         // 256 px on its own cream disc: small enough for RemoteViews, and the widget surface is tinted per state.
         "moci" -> when (state) {
             WidgetMascotState.ALERT_RED -> R.drawable.widget_moci_alert

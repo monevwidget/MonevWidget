@@ -69,8 +69,8 @@ class DashboardViewModelTest {
         val monevRepo = FakeMonevRepository(initialSnapshot = snapshot)
         val themeRepo = FakeThemePreferenceRepository(
             ThemePreferences(
-                activeThemeId = "pixel_cat",
-                unlockedThemeIds = setOf("default_cat", "pixel_cat"),
+                activeThemeId = "moci",
+                unlockedThemeIds = setOf("default_cat", "moci"),
             ),
         )
         val scheduler = FakeReminderScheduler()
@@ -81,7 +81,7 @@ class DashboardViewModelTest {
 
         assertFalse(state.isLoading)
         assertEquals(snapshot, state.snapshot)
-        assertEquals("pixel_cat", state.activeTheme.id)
+        assertEquals("moci", state.activeTheme.id)
         assertEquals(DashboardBannerKind.CHECKED_IN, state.bannerKind)
         assertEquals(1, scheduler.cancelTodayRetriesCount)
         assertEquals(1, widgetUpdater.updateCount)

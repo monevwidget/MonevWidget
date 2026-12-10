@@ -16,10 +16,10 @@ import org.junit.Test
 class WidgetThemeAssetsTest {
 
     @Test
-    fun `all 12 themes and 5 states map cleanly to 60 distinct mascot assets`() {
+    fun `all 8 themes and 5 states map cleanly to 40 distinct mascot assets`() {
         val themeIds = ThemeCatalog.allThemes.map { it.id }
         assertEquals(
-            listOf("default_cat", "pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci", "chlowie", "mbul", "cimol", "supri", "bejo", "bleki"),
+            listOf("default_cat", "moci", "chlowie", "mbul", "cimol", "supri", "bejo", "bleki"),
             themeIds,
         )
 
@@ -29,26 +29,6 @@ class WidgetThemeAssetsTest {
             ("default_cat" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_default_cat_holiday,
             ("default_cat" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_default_cat_revision,
             ("default_cat" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_default_cat_expired,
-            ("pixel_cat" to WidgetMascotState.ALERT_RED) to R.drawable.widget_pixel_cat_alert,
-            ("pixel_cat" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_pixel_cat_happy,
-            ("pixel_cat" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_pixel_cat_holiday,
-            ("pixel_cat" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_pixel_cat_revision,
-            ("pixel_cat" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_pixel_cat_expired,
-            ("retro_bot" to WidgetMascotState.ALERT_RED) to R.drawable.widget_retro_bot_alert,
-            ("retro_bot" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_retro_bot_happy,
-            ("retro_bot" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_retro_bot_holiday,
-            ("retro_bot" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_retro_bot_revision,
-            ("retro_bot" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_retro_bot_expired,
-            ("cyber_shiba" to WidgetMascotState.ALERT_RED) to R.drawable.widget_cyber_shiba_alert,
-            ("cyber_shiba" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_cyber_shiba_happy,
-            ("cyber_shiba" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_cyber_shiba_holiday,
-            ("cyber_shiba" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_cyber_shiba_revision,
-            ("cyber_shiba" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_cyber_shiba_expired,
-            ("kawaii_blob" to WidgetMascotState.ALERT_RED) to R.drawable.widget_kawaii_blob_alert,
-            ("kawaii_blob" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_kawaii_blob_happy,
-            ("kawaii_blob" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_kawaii_blob_holiday,
-            ("kawaii_blob" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_kawaii_blob_revision,
-            ("kawaii_blob" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_kawaii_blob_expired,
             ("moci" to WidgetMascotState.ALERT_RED) to R.drawable.widget_moci_alert,
             ("moci" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_moci_happy,
             ("moci" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_moci_holiday,
@@ -101,10 +81,10 @@ class WidgetThemeAssetsTest {
             }
         }
 
-        assertEquals(60, resolvedNames.size)
-        assertEquals(60, resolvedNames.distinct().size)
+        assertEquals(40, resolvedNames.size)
+        assertEquals(40, resolvedNames.distinct().size)
         if (resolvedDrawables.any { it != 0 }) {
-            assertEquals(60, resolvedDrawables.distinct().size)
+            assertEquals(40, resolvedDrawables.distinct().size)
         }
     }
 
@@ -134,16 +114,27 @@ class WidgetThemeAssetsTest {
     fun `unknown or locked theme falls back safely to default_cat`() {
         assertEquals(ThemeCatalog.DEFAULT_THEME_ID, WidgetThemeAssets.resolveThemeId(null))
         assertEquals(ThemeCatalog.DEFAULT_THEME_ID, WidgetThemeAssets.resolveThemeId("nonexistent"))
-        assertEquals("pixel_cat", WidgetThemeAssets.resolveThemeId(" pixel_cat "))
+        assertEquals("moci", WidgetThemeAssets.resolveThemeId(" moci "))
+        // Themes dropped from the app: whatever an older version stored resolves to the default cat.
+        for (removed in listOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob")) {
+            assertEquals(ThemeCatalog.DEFAULT_THEME_ID, WidgetThemeAssets.resolveThemeId(removed))
+            val supporter = ThemePreferences(
+                activeThemeId = removed,
+                unlockedThemeIds = setOf("default_cat", removed),
+                licenseToken = "payload.sig",
+                licensedUserHash = "a".repeat(64),
+            )
+            assertEquals(ThemeCatalog.DEFAULT_THEME_ID, WidgetThemeAssets.resolveUnlockedThemeId(supporter))
+        }
 
         val lockedPrefs = ThemePreferences(
-            activeThemeId = "cyber_shiba",
-            unlockedThemeIds = setOf("default_cat", "pixel_cat"),
+            activeThemeId = "mbul",
+            unlockedThemeIds = setOf("default_cat", "moci"),
         )
         assertEquals(ThemeCatalog.DEFAULT_THEME_ID, WidgetThemeAssets.resolveUnlockedThemeId(lockedPrefs))
 
-        val unlockedPrefs = lockedPrefs.copy(unlockedThemeIds = setOf("cyber_shiba"))
-        assertEquals("cyber_shiba", WidgetThemeAssets.resolveUnlockedThemeId(unlockedPrefs))
+        val unlockedPrefs = lockedPrefs.copy(unlockedThemeIds = setOf("mbul"))
+        assertEquals("mbul", WidgetThemeAssets.resolveUnlockedThemeId(unlockedPrefs))
     }
 
     @Test

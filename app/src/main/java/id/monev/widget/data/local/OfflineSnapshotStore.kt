@@ -96,7 +96,9 @@ class OfflineSnapshotStore(
         // A verified license grants the whole bundle, including for preferences saved by older versions
         // that only listed the themes of the donor's original tier.
         val licensedThemes = if (prefs.isSupporter) ThemeCatalog.paidThemeIds else emptySet()
-        val unlocked = prefs.unlockedThemeIds + ThemeCatalog.DEFAULT_THEME_ID + licensedThemes
+        // Ids of themes that were dropped from the app (Pixel Cat and the other three) are forgotten here.
+        val stillOffered = prefs.unlockedThemeIds.filter { ThemeCatalog.findById(it) != null }
+        val unlocked = stillOffered.toSet() + ThemeCatalog.DEFAULT_THEME_ID + licensedThemes
         val activeThemeId = if (prefs.activeThemeId in unlocked && ThemeCatalog.findById(prefs.activeThemeId) != null) {
             prefs.activeThemeId
         } else {

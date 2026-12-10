@@ -38,7 +38,7 @@ class ThemeStoreViewModelTest {
         val themeRepo = FakeThemePreferenceRepository(
             ThemePreferences(
                 activeThemeId = "default_cat",
-                unlockedThemeIds = setOf("default_cat", "pixel_cat"),
+                unlockedThemeIds = setOf("default_cat", "moci"),
             ),
         )
         val donationRepo = FakeDonationRepository()
@@ -54,11 +54,11 @@ class ThemeStoreViewModelTest {
         )
         runCurrent()
 
-        viewModel.selectTheme("pixel_cat")
+        viewModel.selectTheme("moci")
         runCurrent()
 
-        assertEquals(listOf("pixel_cat"), themeRepo.selectedThemeCalls)
-        assertEquals("pixel_cat", viewModel.uiState.value.activeThemeId)
+        assertEquals(listOf("moci"), themeRepo.selectedThemeCalls)
+        assertEquals("moci", viewModel.uiState.value.activeThemeId)
         assertEquals(1, widgetUpdater.updateCount)
     }
 
@@ -88,7 +88,7 @@ class ThemeStoreViewModelTest {
         )
         runCurrent()
 
-        viewModel.selectTheme("retro_bot")
+        viewModel.selectTheme("chlowie")
         runCurrent()
 
         assertTrue(themeRepo.selectedThemeCalls.isEmpty())
@@ -158,7 +158,7 @@ class ThemeStoreViewModelTest {
                     tier = "kopi_10k",
                     amount = 10_000,
                     status = DonationPaymentStatus.PAID,
-                    unlockedThemes = listOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob"),
+                    unlockedThemes = listOf("moci", "chlowie", "mbul", "cimol"),
                     licenseToken = "payload_b64.sig_b64",
                 ),
             ),
@@ -203,8 +203,8 @@ class ThemeStoreViewModelTest {
     fun `grandfathered Rp5k donor sees every theme unlocked and no donation sheet when selecting one`() = runTest(testDispatcher) {
         val themeRepo = FakeThemePreferenceRepository(
             ThemePreferences(
-                activeThemeId = "pixel_cat",
-                unlockedThemeIds = setOf("default_cat", "pixel_cat"),
+                activeThemeId = "moci",
+                unlockedThemeIds = setOf("default_cat", "moci"),
                 licenseToken = "payload.sig",
                 licensedUserHash = "c".repeat(64),
             ),
@@ -222,12 +222,12 @@ class ThemeStoreViewModelTest {
         assertTrue(viewModel.uiState.value.isSupporter)
         assertTrue(viewModel.uiState.value.themes.all { it.isUnlocked })
 
-        viewModel.selectTheme("kawaii_blob")
+        viewModel.selectTheme("cimol")
         runCurrent()
 
         assertNull(viewModel.uiState.value.donationSheet)
-        assertEquals(listOf("kawaii_blob"), themeRepo.selectedThemeCalls)
-        assertEquals("kawaii_blob", viewModel.uiState.value.activeThemeId)
+        assertEquals(listOf("cimol"), themeRepo.selectedThemeCalls)
+        assertEquals("cimol", viewModel.uiState.value.activeThemeId)
     }
 
     @Test
@@ -312,7 +312,7 @@ class ThemeStoreViewModelTest {
 
         assertEquals(listOf("default_cat"), state.visibleThemes.map { it.id })
         assertEquals(
-            listOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci", "chlowie", "mbul", "cimol", "supri", "bejo", "bleki"),
+            listOf("moci", "chlowie", "mbul", "cimol", "supri", "bejo", "bleki"),
             state.bundleThemes.map { it.id },
         )
         assertTrue(state.bundleThemes.none { it.isUnlocked })
