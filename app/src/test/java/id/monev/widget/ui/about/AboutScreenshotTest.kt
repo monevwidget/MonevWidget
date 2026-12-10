@@ -17,7 +17,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The About screen with a fixed version and certificate fingerprint, in both themes and at a large font. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h1060dp-xxhdpi")
+@Config(sdk = [35], qualifiers = "w360dp-h1500dp-xxhdpi")
 class AboutScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -32,7 +32,7 @@ class AboutScreenshotTest {
 
     /** Large system font: the hash keeps its byte-aligned lines and every button label wraps instead of clipping. */
     @Test
-    @Config(sdk = [35], qualifiers = "w360dp-h1450dp-xxhdpi", fontScale = 1.5f)
+    @Config(sdk = [35], qualifiers = "w360dp-h2200dp-xxhdpi", fontScale = 1.5f)
     fun aboutLargeFont() = capture(darkTheme = false)
 
     @Test
