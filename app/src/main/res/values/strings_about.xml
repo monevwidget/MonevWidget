@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">Tentang Aplikasi</string>
+    <string name="about_back">Kembali</string>
+
+    <!-- Header -->
+    <string name="about_version">Versi %1$s (build %2$d)</string>
+    <string name="about_package">Package: %1$s</string>
+    <string name="about_description">Aplikasi pendamping tidak resmi untuk memantau progres magang, status absen harian, dan widget layar utama Monev MagangHub Kemnaker.</string>
+
+    <!-- Integrity check -->
+    <string name="about_integrity_title">Cek keaslian APK</string>
+    <string name="about_integrity_what">Kalau sama dengan catatan di GitHub Releases, APK ini memang ditandatangani pembuat aslinya. Kalau beda, jangan gunakan APK ini.</string>
+    <string name="about_hash_label">SHA-256 sertifikat penanda tangan</string>
+    <string name="about_hash_unavailable">Sidik jari sertifikat tidak tersedia.</string>
+    <string name="about_copy">Salin SHA-256</string>
+    <string name="about_copied">Sidik jari SHA-256 disalin ke clipboard.</string>
+    <string name="about_releases">Buka GitHub Releases</string>
+
+    <!-- Account -->
+    <string name="about_account_title">Akun SIAPkerja</string>
+    <string name="about_account_body">Keluar menghapus token sesi terenkripsi, cache lokal, dan cookie login WebView dari HP ini.</string>
+    <string name="about_logout">Keluar dari akun</string>
+    <string name="about_logging_out">Sedang keluar...</string>
+    <string name="about_logout_dialog_title">Keluar dari SIAPkerja?</string>
+    <string name="about_logout_dialog_body">Sesi lokal, token terenkripsi, dan cookie login WebView akan dihapus.</string>
+    <string name="about_logout_confirm">Keluar</string>
+    <string name="about_logout_cancel">Batal</string>
+</resources>

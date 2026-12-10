@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Setup checklist: header -->
+    <string name="setup_title">Siapkan Pengingat</string>
+    <string name="setup_header_title_open">Bantu pengingatmu tetap jalan</string>
+    <string name="setup_header_title_done">Semua langkah siap</string>
+    <string name="setup_progress">%1$d dari %2$d siap</string>
+    <string name="setup_header_body">Langkah di bawah membantu, tapi beberapa HP masih bisa menunda pengingat jam 17:00. Kalau itu terjadi, aplikasi menampilkan peringatan.</string>
+    <string name="setup_learn_show">Pelajari</string>
+    <string name="setup_learn_hide">Tutup</string>
+    <string name="setup_learn_body">HP Tecno, Infinix, dan itel (HiOS) punya fitur Hiber yang membekukan aplikasi dan menahan alarmnya sampai aplikasi dibuka, kadang sampai layar menyala. Izin baterai dan latar belakang tidak mencegah itu. Kalau pengingat jam 17:00 belum muncul, buka MonevWidget atau portal Monev dan absen langsung.</string>
+
+    <!-- Steps -->
+    <string name="setup_section_steps">Langkah di HP-mu</string>
+    <string name="setup_step_notifications_title">Notifikasi</string>
+    <string name="setup_step_notifications_why">Tanpa izin ini, pengingat jam 17:00 dan pantauan per jam tidak bisa muncul.</string>
+    <string name="setup_step_notifications_action">Izinkan notifikasi</string>
+    <string name="setup_step_alarms_title">Alarm dan pengingat</string>
+    <string name="setup_step_alarms_why">Alarm bisa dijadwalkan pada menit yang diminta. Auto-Input juga memerlukannya.</string>
+    <string name="setup_step_alarms_action">Izinkan alarm</string>
+    <string name="setup_step_battery_title">Baterai tanpa pembatasan</string>
+    <string name="setup_step_battery_why">Sistem jadi lebih jarang menunda alarm saat HP diam, tapi bukan jaminan.</string>
+    <string name="setup_step_battery_action">Atur baterai</string>
+    <string name="setup_step_background_title">Berjalan di latar belakang</string>
+    <string name="setup_step_background_why">Android tidak bisa memeriksa ini, jadi kamu yang mengonfirmasi setelah mengaturnya.</string>
+    <string name="setup_step_background_action">Buka pengaturan</string>
+    <string name="setup_confirm_action">Sudah saya atur</string>
+    <string name="setup_howto_show">Cara mengaturnya</string>
+    <string name="setup_howto_hide">Tutup</string>
+
+    <!-- Status chips: the word carries the meaning, the colour only backs it up -->
+    <string name="setup_chip_ready">Siap</string>
+    <string name="setup_chip_todo">Perlu diatur</string>
+    <string name="setup_chip_manual">Perlu kamu atur</string>
+
+    <!-- Footer -->
+    <string name="setup_finish">Selesai</string>
+    <string name="setup_later">Nanti</string>
+    <string name="setup_later_note">Kamu tetap bisa memakai aplikasi. Selama ada langkah yang belum siap, dashboard menampilkan kartu kesiapan.</string>
+
+    <!-- Missed alarm card (also shown on the dashboard) -->
+    <string name="setup_missed_title">Pengingat %1$s tidak menyala</string>
+    <string name="setup_missed_body">Kalau HP tidak sedang mati, sistem mungkin menahan alarm di latar belakang, bahkan saat semua izin sudah aktif. Peringatan ini hilang sendiri setelah alarm berikutnya menyala.</string>
+    <string name="setup_missed_action">Periksa pengaturan</string>
+</resources>
