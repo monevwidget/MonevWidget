@@ -36,3 +36,7 @@ tools/mascot-pipeline/_work/
 Thumbs.db
 *.log
 *.hprof
+
+# Python bytecode
+__pycache__/
+*.pyc
