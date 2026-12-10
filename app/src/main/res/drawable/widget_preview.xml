@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static picker preview for launchers older than Android 12: the happy cat on the success tone. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/widget_preview_bg" />
+    <item
+        android:drawable="@drawable/widget_default_cat_happy"
+        android:gravity="center"
+        android:width="72dp"
+        android:height="72dp" />
+</layer-list>
