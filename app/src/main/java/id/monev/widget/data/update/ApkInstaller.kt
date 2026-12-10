@@ -28,8 +28,11 @@ object ApkInstaller {
         }
         return try {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apk)
-            val intent = Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, APK_MIME_TYPE)
+            // INSTALL_PACKAGE goes to the system installer only; a plain VIEW of an APK also offers every archive or
+            // file manager app on the phone, and the user could pick the wrong one.
+            @Suppress("DEPRECATION")
+            val intent = Intent(Intent.ACTION_INSTALL_PACKAGE)
+                .setData(uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             if (launch(context, intent)) Outcome.OPENED else Outcome.FAILED
         } catch (_: IllegalArgumentException) {
@@ -46,6 +49,4 @@ object ApkInstaller {
             false
         }
     }
-
-    private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
 }
