@@ -1,5 +1,6 @@
 package id.monev.widget.ui
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -42,10 +44,12 @@ import id.monev.widget.ui.setup.ReadinessViewModel
 import id.monev.widget.ui.setup.SetupScreen
 import id.monev.widget.ui.themes.ThemeStoreScreen
 import id.monev.widget.ui.themes.ThemeStoreViewModel
+import id.monev.widget.ui.welcome.WelcomeScreen
 import id.monev.widget.widget.WidgetMascotState
 
 /** Top-level destinations for MonevWidget. */
 enum class MonevScreen {
+    Welcome,
     Login,
     Dashboard,
     Themes,
@@ -65,11 +69,17 @@ fun MonevAppRoot(
         var currentScreen by rememberSaveable { mutableStateOf<MonevScreen?>(null) }
         var allowBackFromLogin by rememberSaveable { mutableStateOf(false) }
         var sessionGeneration by rememberSaveable { mutableIntStateOf(0) }
+        val context = LocalContext.current
 
         LaunchedEffect(deps) {
             if (currentScreen == null) {
                 val hasSession = deps.monevRepository.hasValidSession()
-                currentScreen = if (hasSession) MonevScreen.Dashboard else MonevScreen.Login
+                currentScreen = when {
+                    hasSession -> MonevScreen.Dashboard
+                    // A first-time user meets the welcome screen once; a logged-out or expired session goes straight to login.
+                    !hasSeenWelcome(context) -> MonevScreen.Welcome
+                    else -> MonevScreen.Login
+                }
             }
         }
 
@@ -85,6 +95,15 @@ fun MonevAppRoot(
             when (screen) {
                 null -> {
                     SessionBootstrapScreen()
+                }
+
+                MonevScreen.Welcome -> {
+                    WelcomeScreen(
+                        onStart = {
+                            markWelcomeSeen(context)
+                            currentScreen = MonevScreen.Login
+                        },
+                    )
                 }
 
                 MonevScreen.Login -> {
@@ -288,9 +307,23 @@ fun MonevAppRoot(
 /** How deep a screen sits: moving to a deeper one slides in from the right, going back slides in from the left. */
 private fun MonevScreen?.depth(): Int = when (this) {
     null -> -1
-    MonevScreen.Login -> 0
-    MonevScreen.Dashboard -> 1
-    else -> 2
+    MonevScreen.Welcome -> 0
+    MonevScreen.Login -> 1
+    MonevScreen.Dashboard -> 2
+    else -> 3
+}
+
+private const val WELCOME_PREFS = "monev_welcome"
+private const val WELCOME_SEEN_KEY = "seen"
+
+private fun hasSeenWelcome(context: Context): Boolean = runCatching {
+    context.getSharedPreferences(WELCOME_PREFS, Context.MODE_PRIVATE).getBoolean(WELCOME_SEEN_KEY, false)
+}.getOrDefault(true)
+
+private fun markWelcomeSeen(context: Context) {
+    runCatching {
+        context.getSharedPreferences(WELCOME_PREFS, Context.MODE_PRIVATE).edit().putBoolean(WELCOME_SEEN_KEY, true).apply()
+    }
 }
 
 private fun AnimatedContentTransitionScope<MonevScreen?>.screenTransition(): ContentTransform {
