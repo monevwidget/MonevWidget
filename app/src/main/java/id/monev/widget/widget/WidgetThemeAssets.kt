@@ -134,6 +134,13 @@ object WidgetThemeAssets {
             WidgetMascotState.FIX_REVISION -> R.drawable.widget_moci_revision
             WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_moci_expired
         }
+        "chlowie" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_chlowie_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_chlowie_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_chlowie_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_chlowie_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_chlowie_expired
+        }
         else -> when (state) {
             WidgetMascotState.ALERT_RED -> R.drawable.widget_default_cat_alert
             WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_default_cat_happy
@@ -158,6 +165,13 @@ object WidgetThemeAssets {
             WidgetMascotState.CHILL_HOLIDAY -> R.drawable.moci_holiday
             WidgetMascotState.FIX_REVISION -> R.drawable.moci_revision
             WidgetMascotState.EXPIRED_GRAY -> R.drawable.moci_expired
+        }
+        "chlowie" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.chlowie_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.chlowie_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.chlowie_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.chlowie_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.chlowie_expired
         }
         else -> getMascotDrawable(themeId, state)
     }

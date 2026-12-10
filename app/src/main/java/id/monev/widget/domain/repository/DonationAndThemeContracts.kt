@@ -71,6 +71,15 @@ object ThemeCatalog {
             lottieAssetName = null,
             accentColorHex = "#F29AB0",
         ),
+        ThemePack(
+            id = "chlowie",
+            name = "Chlowie",
+            description = "Kucing kaliko yang centil dan sok diva, tapi rajin dan tidak pernah lupa absen.",
+            tier = SUPPORTER_TIER,
+            isUnlocked = false,
+            lottieAssetName = null,
+            accentColorHex = "#9B7FE0",
+        ),
     )
 
     fun findById(themeId: String): ThemePack? =

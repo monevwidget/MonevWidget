@@ -94,7 +94,7 @@ class ModelsTest {
     fun `themeCatalog and donation DTOs align with backend contract`() {
         val ids = ThemeCatalog.allThemes.map { it.id }
         assertEquals(
-            listOf("default_cat", "pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci"),
+            listOf("default_cat", "pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci", "chlowie"),
             ids,
         )
         val resolved = ThemeCatalog.resolveWithUnlocked(setOf("pixel_cat"))
@@ -105,7 +105,7 @@ class ModelsTest {
         // Single supporter bundle: every paid theme uses the one Rp10.000 tier and a supporter unlocks all.
         assertEquals(ThemeTier.KOPI_10K, ThemeCatalog.SUPPORTER_TIER)
         assertEquals(
-            setOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci"),
+            setOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci", "chlowie"),
             ThemeCatalog.paidThemeIds,
         )
         assertTrue(ThemeCatalog.allThemes.filter { it.id != "default_cat" }.all { it.tier == ThemeTier.KOPI_10K })
