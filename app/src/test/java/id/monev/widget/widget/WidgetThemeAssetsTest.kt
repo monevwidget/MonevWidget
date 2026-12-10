@@ -16,10 +16,10 @@ import org.junit.Test
 class WidgetThemeAssetsTest {
 
     @Test
-    fun `all 6 themes and 5 states map cleanly to 30 distinct mascot assets`() {
+    fun `all 7 themes and 5 states map cleanly to 35 distinct mascot assets`() {
         val themeIds = ThemeCatalog.allThemes.map { it.id }
         assertEquals(
-            listOf("default_cat", "pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci"),
+            listOf("default_cat", "pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci", "chlowie"),
             themeIds,
         )
 
@@ -54,6 +54,11 @@ class WidgetThemeAssetsTest {
             ("moci" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_moci_holiday,
             ("moci" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_moci_revision,
             ("moci" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_moci_expired,
+            ("chlowie" to WidgetMascotState.ALERT_RED) to R.drawable.widget_chlowie_alert,
+            ("chlowie" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_chlowie_happy,
+            ("chlowie" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_chlowie_holiday,
+            ("chlowie" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_chlowie_revision,
+            ("chlowie" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_chlowie_expired,
         )
 
         val resolvedNames = mutableListOf<String>()
@@ -71,20 +76,26 @@ class WidgetThemeAssetsTest {
             }
         }
 
-        assertEquals(30, resolvedNames.size)
-        assertEquals(30, resolvedNames.distinct().size)
+        assertEquals(35, resolvedNames.size)
+        assertEquals(35, resolvedNames.distinct().size)
         if (resolvedDrawables.any { it != 0 }) {
-            assertEquals(30, resolvedDrawables.distinct().size)
+            assertEquals(35, resolvedDrawables.distinct().size)
         }
     }
 
     @Test
-    fun `large mascot art exists for moci and the other themes reuse the widget drawable`() {
-        val large = WidgetMascotState.entries.map { WidgetThemeAssets.getLargeMascotDrawable("moci", it) }
-        val small = WidgetMascotState.entries.map { WidgetThemeAssets.getMascotDrawable("moci", it) }
-        assertEquals(5, large.distinct().size)
-        assertTrue("large and widget art must be different files", large.intersect(small.toSet()).isEmpty())
-        for (themeId in ThemeCatalog.allThemes.map { it.id }.filter { it != "moci" }) {
+    fun `large mascot art exists for the bitmap themes and the other themes reuse the widget drawable`() {
+        val bitmapThemes = listOf("moci", "chlowie")
+        val allLarge = mutableListOf<Int>()
+        for (themeId in bitmapThemes) {
+            val large = WidgetMascotState.entries.map { WidgetThemeAssets.getLargeMascotDrawable(themeId, it) }
+            val small = WidgetMascotState.entries.map { WidgetThemeAssets.getMascotDrawable(themeId, it) }
+            assertEquals(5, large.distinct().size)
+            assertTrue("large and widget art must be different files", large.intersect(small.toSet()).isEmpty())
+            allLarge += large
+        }
+        assertEquals("every bitmap theme has its own large art", allLarge.size, allLarge.distinct().size)
+        for (themeId in ThemeCatalog.allThemes.map { it.id }.filter { it !in bitmapThemes }) {
             for (state in WidgetMascotState.entries) {
                 assertEquals(
                     WidgetThemeAssets.getMascotDrawable(themeId, state),

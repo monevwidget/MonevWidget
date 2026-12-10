@@ -312,7 +312,7 @@ class ThemeStoreViewModelTest {
 
         assertEquals(listOf("default_cat"), state.visibleThemes.map { it.id })
         assertEquals(
-            listOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci"),
+            listOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci", "chlowie"),
             state.bundleThemes.map { it.id },
         )
         assertTrue(state.bundleThemes.none { it.isUnlocked })

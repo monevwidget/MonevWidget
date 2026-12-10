@@ -159,6 +159,8 @@ for region in cfg.get("paint", []):
         raise ValueError(f"unknown paint shape {shape}")
     if "front_y" in region:  # only the camera-facing surface: rest y below this value
         mask = vmath(nodes, links, "MULTIPLY", mask, vmath(nodes, links, "LESS_THAN", py, region["front_y"]))
+    if "y_min" in region:  # and not the surface in front of it (a thin ear behind the head): rest y above this value
+        mask = vmath(nodes, links, "MULTIPLY", mask, vmath(nodes, links, "GREATER_THAN", py, region["y_min"]))
     mix = nodes.new("ShaderNodeMix")
     mix.data_type = "RGBA"
     links.new(mask, mix.inputs[0])

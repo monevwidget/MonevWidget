@@ -74,7 +74,13 @@ Catatan: wajah (mata, mulut) menyatu di tiap pose. Kalau nanti ingin kedip dan l
 jadi lapisan kecil yang dipasang di titik jangkar yang sudah diukur Blender (`anchors.json`); biayanya hanya beberapa KB
 per ekspresi.
 
-Risiko yang tersisa: satu karakter diukur, bukan tujuh. Chlowie (ekor panjang) dan Supri (dasi) bentuknya lebih rumit
+Chlowie (kucing kedua, 2026-12-10): lima pose 512 px = 154 KB, 256 px = 70 KB, versi widget dengan cakram = 39 KB.
+Tujuh karakter dengan 512 px dan versi widget kira-kira 1,4 MB, tetap di bawah anggaran. Pelajaran dari Chlowie: masukan
+Hunyuan sebaiknya hanya bayangan (tanpa wajah dan bercak), karena tanda yang dilukis berubah jadi relief; bentuk yang
+terpisah (kepala, pita, ekor) menjadi geometri yang bisa digerakkan; kepala butuh tulang sendiri supaya pose miring
+berupa kemiringan kepala sungguhan; titik jangkar wajah dipilih sebagai simpul terdepan dalam radius kecil.
+
+Risiko yang tersisa: dua karakter diukur, bukan tujuh. Chlowie (ekor panjang) dan Supri (dasi) bentuknya lebih rumit
 untuk gambar-ke-3D dan mungkin perlu lebih dari satu percobaan.
 
 ## Yang belum diputuskan

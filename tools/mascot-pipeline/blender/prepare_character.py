@@ -9,7 +9,9 @@ The AI mesh is one fused island, so parts get smooth weights instead of being cu
 Weight rules (all in mesh units after the shift), each naming a bone:
   x_ramp             smoothstep over x, optionally faded out above z_fade
   z_ramp             smoothstep over z
-  outside_ellipsoid  how far a vertex sits outside a named ellipsoid (ears), times a z ramp, optionally one side only
+  outside_ellipsoid  how far a vertex sits outside a named ellipsoid (ears, a tail leaving the body), times a z ramp,
+                     optionally one side only
+  inside_ellipsoid   1 inside a named ellipsoid, fading out between r0 and r1, optionally times a z ramp (a head)
   gauss_xz           a gaussian blob in x and z (feet)
 weight_mode "normalize": rules combine per bone by max, and if the total passes 1 everything is scaled down.
 weight_mode "priority":  earlier rules win; each rule only takes what is left, so list ears, tail and feet before the head.
@@ -54,6 +56,10 @@ def rule_weight(rule, co):
             w = w * (x < 0)
         elif rule.get("side") == "R":
             w = w * (x >= 0)
+    elif kind == "inside_ellipsoid":
+        w = 1.0 - sstep(rule["r0"], rule["r1"], ellipsoid_r(rule["ellipsoid"], co))
+        if "z0" in rule:
+            w = w * sstep(rule["z0"], rule["z1"], z)
     elif kind == "gauss_xz":
         w = np.exp(-(((x - rule["x"]) / rule["sx"]) ** 2 + ((z - rule["z"]) / rule["sz"]) ** 2))
     else:
