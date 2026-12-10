@@ -90,6 +90,8 @@ import id.monev.widget.ui.setup.AlarmMissedCard
 import id.monev.widget.ui.setup.ReadinessViewModel
 import id.monev.widget.ui.theme.LocalMonevStatusPalette
 import id.monev.widget.ui.theme.MonevSpacing
+import id.monev.widget.ui.update.UpdateBanner
+import id.monev.widget.ui.update.UpdateBannerUi
 import id.monev.widget.widget.MonevWidgetReceiver
 import id.monev.widget.widget.WidgetMascotState
 import kotlinx.coroutines.launch
@@ -149,6 +151,8 @@ fun DashboardScreen(
     readinessViewModel: ReadinessViewModel,
     onReloginRequired: () -> Unit,
     modifier: Modifier = Modifier,
+    updateBanner: UpdateBannerUi? = null,
+    onDismissUpdate: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -180,6 +184,9 @@ fun DashboardScreen(
         onNavigateToAbout = onNavigateToAbout,
         onNavigateToSetup = onNavigateToSetup,
         modifier = modifier,
+        updateBanner = updateBanner,
+        onOpenUpdate = onNavigateToAbout,
+        onDismissUpdate = onDismissUpdate,
     )
 }
 
@@ -202,6 +209,9 @@ internal fun DashboardContent(
     onNavigateToSetup: () -> Unit,
     modifier: Modifier = Modifier,
     animate: Boolean = true,
+    updateBanner: UpdateBannerUi? = null,
+    onOpenUpdate: () -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -291,6 +301,12 @@ internal fun DashboardContent(
 
             item(key = "sync") {
                 SyncRow(snapshot = uiState.snapshot)
+            }
+
+            if (updateBanner != null) {
+                item(key = "update_banner") {
+                    UpdateBanner(banner = updateBanner, onOpen = onOpenUpdate, onDismiss = onDismissUpdate)
+                }
             }
 
             val needsAttention = readiness.alarmMissedForMillis != null || !readiness.isComplete

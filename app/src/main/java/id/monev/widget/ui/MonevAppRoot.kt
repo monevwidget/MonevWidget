@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.monev.widget.R
 import id.monev.widget.domain.repository.ThemeCatalog
@@ -44,6 +45,7 @@ import id.monev.widget.ui.setup.ReadinessViewModel
 import id.monev.widget.ui.setup.SetupScreen
 import id.monev.widget.ui.themes.ThemeStoreScreen
 import id.monev.widget.ui.themes.ThemeStoreViewModel
+import id.monev.widget.ui.update.updateBannerFor
 import id.monev.widget.ui.welcome.WelcomeScreen
 import id.monev.widget.widget.WidgetMascotState
 
@@ -221,6 +223,12 @@ fun MonevAppRoot(
                         },
                     )
 
+                    val updateState by deps.updateManager.state.collectAsStateWithLifecycle()
+                    val updateSettings by deps.updateManager.settings.collectAsStateWithLifecycle()
+                    LaunchedEffect(screen) {
+                        if (screen == MonevScreen.Dashboard) deps.updateManager.checkIfDue()
+                    }
+
                     when (screen) {
                         MonevScreen.Dashboard -> {
                             DashboardScreen(
@@ -235,6 +243,8 @@ fun MonevAppRoot(
                                     allowBackFromLogin = true
                                     currentScreen = MonevScreen.Login
                                 },
+                                updateBanner = updateBannerFor(updateState, updateSettings.dismissedVersion),
+                                onDismissUpdate = { deps.updateManager.dismissBanner() },
                             )
                         }
 
@@ -286,6 +296,7 @@ fun MonevAppRoot(
                             AboutScreen(
                                 monevRepository = deps.monevRepository,
                                 widgetUpdater = deps.widgetUpdater,
+                                updateManager = deps.updateManager,
                                 onNavigateBack = { currentScreen = MonevScreen.Dashboard },
                                 onLoggedOut = {
                                     sessionGeneration++

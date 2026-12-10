@@ -21,8 +21,10 @@ android {
         applicationId = "id.monev.widget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        // First public release is 0.1.0. versionCode keeps counting up from the earlier 1.0.x builds (4), because
+        // Android refuses to install a lower code over a higher one.
+        versionCode = 5
+        versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -37,7 +39,20 @@ android {
         // Tracking Teman needs the backend routes to be deployed. Off by default so a release can ship without them.
         val buddyEnabled = (project.findProperty("MONEV_BUDDY_ENABLED") as String?)?.trim().equals("true", ignoreCase = true)
 
+        // Where the app looks for a newer release and the only address prefix it will download an APK from.
+        // Overridable so a test build can point at a local server; a normal build always uses GitHub.
+        val updateApiUrl = (project.findProperty("MONEV_UPDATE_API_URL") as String?)
+            ?.trim()
+            .orEmpty()
+            .ifEmpty { "https://api.github.com/repos/monevwidget/MonevWidget/releases/latest" }
+        val updateDownloadPrefix = (project.findProperty("MONEV_UPDATE_DOWNLOAD_PREFIX") as String?)
+            ?.trim()
+            .orEmpty()
+            .ifEmpty { "https://github.com/monevwidget/MonevWidget/releases/download/" }
+
         buildConfigField("boolean", "BUDDY_ENABLED", buddyEnabled.toString())
+        buildConfigField("String", "UPDATE_API_URL", "\"${updateApiUrl.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "UPDATE_DOWNLOAD_PREFIX", "\"${updateDownloadPrefix.replace("\"", "\\\"")}\"")
         buildConfigField("String", "DONATION_API_BASE", "\"${donationApiBase.replace("\"", "\\\"")}\"")
         buildConfigField("String", "ED25519_PUBLIC_KEY_B64", "\"${ed25519PublicKeyB64.replace("\"", "\\\"")}\"")
     }
