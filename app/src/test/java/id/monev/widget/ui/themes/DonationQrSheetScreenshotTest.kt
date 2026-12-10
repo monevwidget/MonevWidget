@@ -54,6 +54,10 @@ class DonationQrSheetScreenshotTest {
         capture(ThemeStoreFixtures.paidWaitingForLicence, secondsLeft = null, darkTheme = false)
 
     @Test
+    fun paidVerifyFailedLight() =
+        capture(ThemeStoreFixtures.paidVerifyFailed, secondsLeft = null, darkTheme = false)
+
+    @Test
     fun creatingLight() = capture(ThemeStoreFixtures.creating, secondsLeft = null, darkTheme = false)
 
     @Test
