@@ -63,6 +63,12 @@ fun MascotView(
     animate: Boolean = true,
     contentDescription: String? = null,
 ) {
+    // A theme with layers moves its tail and head on its own, but only where there is room to see it.
+    val layered = if (size >= LARGE_MASCOT_MIN_SIZE) LayeredMascots.forTheme(WidgetThemeAssets.resolveThemeId(themeId)) else null
+    if (layered != null) {
+        LayeredMascot(layered, state, size, animate, modifier, contentDescription)
+        return
+    }
     // Roomy spots (the dashboard hero) get the large art; small tiles keep the light 256 px one.
     @DrawableRes val resId = if (size >= LARGE_MASCOT_MIN_SIZE) {
         WidgetThemeAssets.getLargeMascotDrawable(themeId, state)

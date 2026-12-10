@@ -97,7 +97,10 @@ bf = color["body"].copy()
 bf[~front] = 0
 color["bodyfront"] = bf
 depth["bodyfront"] = np.where(front, depth["body"], 0).astype(np.float32)
-layer_order = ORDER + ["bodyfront"]
+# --no-front: let the head simply draw over the top of the bow. The front layer repeats body pixels without an outline, and its
+# ragged edge showed as a fuzzy white rim on the chin, so the simpler stack looks cleaner (the bow is tucked a little under the chin).
+USE_FRONT = "--no-front" not in sys.argv
+layer_order = ORDER + (["bodyfront"] if USE_FRONT else [])
 print(f"plug {int(plug.sum())} px, front-of-head {int(front.sum())} px")
 
 # 3. compose inputs: parts, then one blank layer per face expression (compose draws the face at the anchors)
@@ -130,7 +133,7 @@ lcfg = dict(cfg)
 lcfg["name"] = f"{NAME}_layers"
 lcfg["pose_expression"] = expr
 lcfg["desaturate"] = {}
-lcfg["no_outline"] = ["bodyfront"]  # it only repeats body pixels above the head; its own outline was a ragged frill
+lcfg["no_outline"] = ["bodyfront"] if USE_FRONT else []  # it only repeats body pixels above the head; its own outline was a ragged frill
 lcfg["stroke"] = {"mode": "fixed", "scale": 0.997}  # the weight the static sprites used, so layers and stills look alike
 cfg_path = os.path.join(work_dir, "compose_layers.json")
 json.dump(lcfg, open(cfg_path, "w", encoding="utf-8"))
