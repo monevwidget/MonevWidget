@@ -63,7 +63,7 @@ import kotlinx.coroutines.CancellationException
  */
 class MonevWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(COMPACT_SIZE, DETAIL_SIZE),
+        setOf(COMPACT_SIZE, COMPACT_TALL_SIZE, DETAIL_SIZE),
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -125,6 +125,7 @@ class MonevWidget : GlanceAppWidget() {
 
     companion object {
         private val COMPACT_SIZE = DpSize(110.dp, 110.dp)
+        private val COMPACT_TALL_SIZE = DpSize(110.dp, 190.dp)
         private val DETAIL_SIZE = DpSize(210.dp, 110.dp)
     }
 }
@@ -137,19 +138,20 @@ private fun MonevWidgetContent(
 ) {
     val size = LocalSize.current
     val isCompact = size.width < 190.dp
+    val palette = widgetPaletteFor(appearance.state)
 
     val containerModifier = GlanceModifier
         .fillMaxSize()
-        .cornerRadius(20.dp)
-        .background(Color(appearance.statusColorArgb))
+        .cornerRadius(24.dp)
+        .background(dayNight(palette.container, palette.containerNight))
         .clickable(actionStartActivity<MainActivity>())
 
     if (isCompact) {
         CompactWidgetLayout(
-            modifier = containerModifier.padding(12.dp),
+            modifier = containerModifier.padding(10.dp),
             appearance = appearance,
             snapshot = snapshot,
-            syncText = syncText,
+            palette = palette,
         )
     } else {
         DetailWidgetLayout(
@@ -157,19 +159,27 @@ private fun MonevWidgetContent(
             appearance = appearance,
             snapshot = snapshot,
             syncText = syncText,
+            palette = palette,
         )
     }
 }
 
+/** 2x2: the cat, the state in two words, and how far along the internship is. Nothing else competes for space. */
 @Composable
 private fun CompactWidgetLayout(
     modifier: GlanceModifier,
     appearance: WidgetAppearance,
     snapshot: DashboardSnapshot?,
-    syncText: String,
+    palette: WidgetPalette,
 ) {
     val progressPercent = (snapshot?.progressPercent ?: 0f).coerceIn(0f, 100f)
     val progressFraction = (progressPercent / 100f).coerceIn(0f, 1f)
+    val content = dayNight(palette.content, palette.contentNight)
+
+    // A 2x2 cell is tight; a taller placement (the COMPACT_TALL_SIZE bucket) gets a bigger cat and a second line
+    // instead of empty space. Responsive reports the nearest declared size, so the sizes here are fixed on purpose.
+    val roomy = LocalSize.current.height >= 150.dp
+    val mascotSize = if (roomy) 72.dp else 48.dp
 
     Column(
         modifier = modifier,
@@ -180,26 +190,37 @@ private fun CompactWidgetLayout(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
-            Box(
-                modifier = GlanceModifier
-                    .defaultWeight()
-                    .cornerRadius(8.dp)
-                    .background(Color(0x33000000))
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    text = appearance.badgeLabel,
-                    style = TextStyle(
-                        color = ColorProvider(Color.White),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    maxLines = 1,
-                )
-            }
-            Spacer(modifier = GlanceModifier.width(6.dp))
-            RefreshIconButton()
+            Image(
+                provider = ImageProvider(appearance.mascotDrawableRes),
+                contentDescription = appearance.headline,
+                modifier = GlanceModifier.size(mascotSize),
+                contentScale = ContentScale.Fit,
+            )
+            Spacer(modifier = GlanceModifier.defaultWeight())
+            RefreshIconButton(palette)
+        }
+
+        Spacer(modifier = GlanceModifier.height(if (roomy) 6.dp else 2.dp))
+
+        Text(
+            text = appearance.headline,
+            style = TextStyle(
+                color = content,
+                fontSize = if (roomy) 18.sp else 14.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+            maxLines = 1,
+        )
+        if (roomy && snapshot != null) {
+            Text(
+                text = "${snapshot.remainingDays} hari lagi · streak ${snapshot.currentStreak}",
+                style = TextStyle(
+                    color = content,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
+                ),
+                maxLines = 1,
+            )
         }
 
         Spacer(modifier = GlanceModifier.defaultWeight())
@@ -208,89 +229,41 @@ private fun CompactWidgetLayout(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
-            Box(
+            LinearProgressIndicator(
+                progress = progressFraction,
                 modifier = GlanceModifier
-                    .size(44.dp)
-                    .cornerRadius(12.dp)
-                    .background(Color(0xF2FFFFFF))
-                    .padding(4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    provider = ImageProvider(appearance.mascotDrawableRes),
-                    contentDescription = appearance.headline,
-                    modifier = GlanceModifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
-                )
-            }
-
-            Spacer(modifier = GlanceModifier.width(8.dp))
-
-            Column(
-                modifier = GlanceModifier.defaultWeight(),
-                horizontalAlignment = Alignment.Horizontal.Start,
-            ) {
-                Text(
-                    text = if (snapshot != null) "${progressPercent.roundToInt()}%" else "--",
-                    style = TextStyle(
-                        color = ColorProvider(Color.White),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    maxLines = 1,
-                )
-                Text(
-                    text = appearance.headline,
-                    style = TextStyle(
-                        color = ColorProvider(Color(0xF2FFFFFF)),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    maxLines = 1,
-                )
-            }
+                    .defaultWeight()
+                    .height(6.dp)
+                    .cornerRadius(3.dp),
+                color = content,
+                backgroundColor = dayNight(palette.chip, palette.chipNight),
+            )
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            Text(
+                text = if (snapshot != null) "${progressPercent.roundToInt()}%" else "--",
+                style = TextStyle(
+                    color = content,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                maxLines = 1,
+            )
         }
-
-        Spacer(modifier = GlanceModifier.defaultWeight())
-
-        LinearProgressIndicator(
-            progress = progressFraction,
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .cornerRadius(3.dp),
-            color = ColorProvider(Color.White),
-            backgroundColor = ColorProvider(Color(0x4DFFFFFF)),
-        )
-
-        Spacer(modifier = GlanceModifier.height(4.dp))
-
-        val compactFooter = if (snapshot != null) {
-            "${snapshot.remainingDays}h sisa • ${snapshot.currentStreak}d streak"
-        } else {
-            syncText
-        }
-        Text(
-            text = compactFooter,
-            style = TextStyle(
-                color = ColorProvider(Color(0xE6FFFFFF)),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Normal,
-            ),
-            maxLines = 1,
-        )
     }
 }
 
+/** 4x2: the cat on the left; state, progress and three small numbers on the right. */
 @Composable
 private fun DetailWidgetLayout(
     modifier: GlanceModifier,
     appearance: WidgetAppearance,
     snapshot: DashboardSnapshot?,
     syncText: String,
+    palette: WidgetPalette,
 ) {
     val progressPercent = (snapshot?.progressPercent ?: 0f).coerceIn(0f, 100f)
     val progressFraction = (progressPercent / 100f).coerceIn(0f, 1f)
+    val content = dayNight(palette.content, palette.contentNight)
 
     Row(
         modifier = modifier,
@@ -299,31 +272,21 @@ private fun DetailWidgetLayout(
         Column(
             modifier = GlanceModifier
                 .fillMaxHeight()
-                .width(74.dp),
+                .width(76.dp),
             verticalAlignment = Alignment.Vertical.CenterVertically,
             horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
         ) {
-            Box(
-                modifier = GlanceModifier
-                    .size(64.dp)
-                    .cornerRadius(16.dp)
-                    .background(Color(0xF5FFFFFF))
-                    .padding(5.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    provider = ImageProvider(appearance.mascotDrawableRes),
-                    contentDescription = appearance.headline,
-                    modifier = GlanceModifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
-                )
-            }
-            Spacer(modifier = GlanceModifier.height(4.dp))
+            Image(
+                provider = ImageProvider(appearance.mascotDrawableRes),
+                contentDescription = appearance.headline,
+                modifier = GlanceModifier.size(68.dp),
+                contentScale = ContentScale.Fit,
+            )
             Text(
                 text = if (snapshot?.isFromCache == true) "Offline" else appearance.themeName,
                 style = TextStyle(
-                    color = ColorProvider(Color(0xE6FFFFFF)),
-                    fontSize = 9.sp,
+                    color = content,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                 ),
                 maxLines = 1,
@@ -350,8 +313,8 @@ private fun DetailWidgetLayout(
                     Text(
                         text = appearance.headline,
                         style = TextStyle(
-                            color = ColorProvider(Color.White),
-                            fontSize = 15.sp,
+                            color = content,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                         ),
                         maxLines = 1,
@@ -359,15 +322,15 @@ private fun DetailWidgetLayout(
                     Text(
                         text = appearance.subtext,
                         style = TextStyle(
-                            color = ColorProvider(Color(0xEBFFFFFF)),
-                            fontSize = 11.sp,
+                            color = content,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Normal,
                         ),
                         maxLines = 1,
                     )
                 }
                 Spacer(modifier = GlanceModifier.width(6.dp))
-                RefreshIconButton()
+                RefreshIconButton(palette)
             }
 
             Spacer(modifier = GlanceModifier.defaultWeight())
@@ -382,8 +345,8 @@ private fun DetailWidgetLayout(
                         .defaultWeight()
                         .height(7.dp)
                         .cornerRadius(4.dp),
-                    color = ColorProvider(Color.White),
-                    backgroundColor = ColorProvider(Color(0x4DFFFFFF)),
+                    color = content,
+                    backgroundColor = dayNight(palette.chip, palette.chipNight),
                 )
                 Spacer(modifier = GlanceModifier.width(8.dp))
                 Text(
@@ -393,7 +356,7 @@ private fun DetailWidgetLayout(
                         "--"
                     },
                     style = TextStyle(
-                        color = ColorProvider(Color.White),
+                        color = content,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                     ),
@@ -406,24 +369,27 @@ private fun DetailWidgetLayout(
             Row(
                 modifier = GlanceModifier
                     .fillMaxWidth()
-                    .cornerRadius(10.dp)
-                    .background(Color(0x2E000000))
+                    .cornerRadius(12.dp)
+                    .background(dayNight(palette.chip, palette.chipNight))
                     .padding(horizontal = 8.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.Vertical.CenterVertically,
             ) {
                 MetricChip(
                     label = "Sisa",
                     value = if (snapshot != null) "${snapshot.remainingDays} hari" else "-",
+                    palette = palette,
                     modifier = GlanceModifier.defaultWeight(),
                 )
                 MetricChip(
                     label = "Streak",
                     value = if (snapshot != null) "${snapshot.currentStreak} hari" else "-",
+                    palette = palette,
                     modifier = GlanceModifier.defaultWeight(),
                 )
                 MetricChip(
                     label = "Sync",
                     value = syncText,
+                    palette = palette,
                     modifier = GlanceModifier.defaultWeight(),
                 )
             }
@@ -435,8 +401,10 @@ private fun DetailWidgetLayout(
 private fun MetricChip(
     label: String,
     value: String,
+    palette: WidgetPalette,
     modifier: GlanceModifier = GlanceModifier,
 ) {
+    val content = dayNight(palette.content, palette.contentNight)
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.Horizontal.Start,
@@ -444,8 +412,8 @@ private fun MetricChip(
         Text(
             text = label,
             style = TextStyle(
-                color = ColorProvider(Color(0xCCFFFFFF)),
-                fontSize = 9.sp,
+                color = content,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Normal,
             ),
             maxLines = 1,
@@ -453,8 +421,8 @@ private fun MetricChip(
         Text(
             text = value,
             style = TextStyle(
-                color = ColorProvider(Color.White),
-                fontSize = 10.sp,
+                color = content,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
             ),
             maxLines = 1,
@@ -463,21 +431,21 @@ private fun MetricChip(
 }
 
 @Composable
-private fun RefreshIconButton() {
+private fun RefreshIconButton(palette: WidgetPalette) {
     Box(
         modifier = GlanceModifier
-            .size(28.dp)
-            .cornerRadius(14.dp)
-            .background(Color(0x33000000))
+            .size(32.dp)
+            .cornerRadius(16.dp)
+            .background(dayNight(palette.chip, palette.chipNight))
             .clickable(actionRunCallback<RefreshWidgetActionCallback>())
-            .padding(5.dp),
+            .padding(6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Image(
             provider = ImageProvider(R.drawable.widget_ic_refresh),
             contentDescription = "Refresh widget",
             modifier = GlanceModifier.fillMaxSize(),
-            colorFilter = ColorFilter.tint(ColorProvider(Color.White)),
+            colorFilter = ColorFilter.tint(dayNight(palette.content, palette.contentNight)),
         )
     }
 }

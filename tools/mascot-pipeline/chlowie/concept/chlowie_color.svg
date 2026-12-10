@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<radialGradient id="fur" cx="42%" cy="30%" r="80%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.55" stop-color="#FFF6EC"/><stop offset="1" stop-color="#E4D2BC"/></radialGradient>
+<radialGradient id="limb" cx="45%" cy="30%" r="80%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.6" stop-color="#FFF3E4"/><stop offset="1" stop-color="#E0CDB6"/></radialGradient>
+<radialGradient id="ear" cx="50%" cy="68%" r="85%"><stop offset="0" stop-color="#FFF6EC"/><stop offset="0.7" stop-color="#F1E1CC"/><stop offset="1" stop-color="#DCC7AE"/></radialGradient>
+<linearGradient id="belly" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9B49B" stop-opacity="0"/><stop offset="1" stop-color="#C9B49B" stop-opacity="0.4"/></linearGradient>
+<clipPath id="headClip"><circle cx="512" cy="400" r="172"/></clipPath>
+<clipPath id="bodyClip"><ellipse cx="512" cy="660" rx="148" ry="195"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="#D9DDE3"/>
+<g transform="translate(-95,-13)" stroke-linejoin="round" stroke-linecap="round">
+<path d="M615 805 C790 850 910 720 862 548 C838 466 782 444 750 480" fill="none" stroke="#B9722A" stroke-width="56"/>
+<path d="M615 805 C790 850 910 720 862 548 C838 466 782 444 750 480" fill="none" stroke="#F2A24B" stroke-width="38"/>
+<path d="M345 330 L380 168 L475 258 Z" fill="url(#ear)" stroke="url(#ear)" stroke-width="40"/>
+<path d="M679 330 L644 168 L549 258 Z" fill="#2A2D3E" stroke="#2A2D3E" stroke-width="40"/>
+<path d="M382 296 L395 215 L452 262 Z" fill="#F6B8C6" stroke="#F6B8C6" stroke-width="14"/>
+<path d="M642 296 L629 215 L572 262 Z" fill="#F6B8C6" stroke="#F6B8C6" stroke-width="14"/>
+<ellipse cx="400" cy="838" rx="56" ry="38" fill="url(#limb)"/>
+<ellipse cx="624" cy="838" rx="56" ry="38" fill="url(#limb)"/>
+<ellipse cx="512" cy="660" rx="148" ry="195" fill="url(#fur)"/>
+<ellipse cx="512" cy="660" rx="148" ry="195" fill="url(#belly)"/>
+<g clip-path="url(#bodyClip)">
+<ellipse cx="440" cy="770" rx="95" ry="115" fill="#F2A24B"/>
+<ellipse cx="610" cy="690" rx="52" ry="85" fill="#2A2D3E"/>
+</g>
+<circle cx="512" cy="400" r="172" fill="url(#fur)"/>
+<g clip-path="url(#headClip)">
+<ellipse cx="430" cy="318" rx="100" ry="82" fill="#F2A24B"/>
+<ellipse cx="612" cy="330" rx="86" ry="84" fill="#2A2D3E"/>
+</g>
+<ellipse cx="448" cy="866" rx="62" ry="40" fill="url(#limb)"/>
+<ellipse cx="576" cy="866" rx="62" ry="40" fill="url(#limb)"/>
+<path d="M512 590 L428 545 L428 637 Z" fill="#9B7FE0" stroke="#6F55B8" stroke-width="5"/>
+<path d="M512 590 L596 545 L596 637 Z" fill="#9B7FE0" stroke="#6F55B8" stroke-width="5"/>
+<circle cx="512" cy="590" r="19" fill="#9B7FE0" stroke="#6F55B8" stroke-width="5"/>
+<ellipse cx="400" cy="462" rx="36" ry="24" fill="#F9B4C4" opacity="0.85"/>
+<ellipse cx="624" cy="462" rx="36" ry="24" fill="#F9B4C4" opacity="0.85"/>
+<ellipse cx="456" cy="412" rx="24" ry="36" fill="#3A2E3F"/>
+<ellipse cx="568" cy="412" rx="24" ry="36" fill="#3A2E3F"/>
+<circle cx="464" cy="397" r="9" fill="#FFFFFF"/><circle cx="576" cy="397" r="9" fill="#FFFFFF"/>
+<path d="M492 470 Q502 486 512 470 Q522 486 532 470" fill="none" stroke="#3A2E3F" stroke-width="8"/>
+</g>
+</svg>

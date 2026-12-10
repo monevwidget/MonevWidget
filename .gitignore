@@ -27,8 +27,16 @@ cookies/
 node_modules/
 .wrangler/
 
+# Mascot pipeline: raw AI output (signed URLs, large meshes) and Blender work files stay local
+tools/mascot-pipeline/_raw/
+tools/mascot-pipeline/_work/
+
 # OS & misc
 .DS_Store
 Thumbs.db
 *.log
 *.hprof
+
+# Python bytecode
+__pycache__/
+*.pyc

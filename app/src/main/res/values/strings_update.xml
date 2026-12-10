@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- About screen card -->
+    <string name="update_title">Pembaruan aplikasi</string>
+    <string name="update_installed">Versi terpasang: %1$s</string>
+    <string name="update_check">Cek pembaruan</string>
+    <string name="update_check_again">Cek lagi</string>
+    <string name="update_checking">Memeriksa GitHub…</string>
+    <string name="update_up_to_date">Kamu sudah memakai versi terbaru.</string>
+    <string name="update_available">Versi %1$s sudah tersedia (%2$s).</string>
+    <string name="update_notes_label">Yang baru</string>
+    <string name="update_notes_open">Baca catatan rilis</string>
+    <string name="update_download">Unduh</string>
+    <string name="update_downloading">Mengunduh… %1$s dari %2$s</string>
+    <string name="update_downloading_unknown">Mengunduh… %1$s</string>
+    <string name="update_cancel">Batal</string>
+    <string name="update_ready">Sudah terunduh dan diperiksa: paketnya sama dengan aplikasi ini dan ditandatangani oleh pembuat yang sama.</string>
+    <string name="update_install">Pasang sekarang</string>
+    <string name="update_install_permission_hint">Android akan meminta izin “pasang aplikasi dari sumber ini” sekali. Nyalakan, lalu kembali ke sini.</string>
+    <string name="update_install_failed">Pemasang Android tidak bisa dibuka di HP ini. Unduh APK-nya dari GitHub Releases lalu pasang manual.</string>
+    <string name="update_retry">Coba lagi</string>
+
+    <!-- Why a check or a download stopped -->
+    <string name="update_failure_offline">Tidak ada koneksi internet.</string>
+    <string name="update_failure_rate_limited">GitHub sedang membatasi permintaan. Coba lagi beberapa menit lagi.</string>
+    <string name="update_failure_server">Jawaban GitHub tidak terbaca. Coba lagi nanti.</string>
+    <string name="update_failure_untrusted_url">Alamat unduhan bukan dari repositori resmi, jadi ditolak.</string>
+    <string name="update_failure_download">Unduhan gagal. Coba lagi.</string>
+    <string name="update_failure_disk_full">Penyimpanan HP penuh. Kosongkan ruang lalu coba lagi.</string>
+    <string name="update_failure_corrupt">File yang terunduh rusak atau tidak sama dengan yang dirilis, jadi dibuang.</string>
+    <string name="update_failure_wrong_app">File ini bukan aplikasi MonevWidget, jadi dibuang.</string>
+    <string name="update_failure_wrong_signer">File ini ditandatangani pembuat lain, jadi tidak dipasang. Jangan pasang APK ini.</string>
+    <string name="update_failure_not_newer">File ini tidak lebih baru dari versi yang terpasang, jadi dibuang.</string>
+
+    <!-- Automatic check -->
+    <string name="update_auto_title">Cek otomatis tiap hari</string>
+    <string name="update_auto_body">Aplikasi menanyakan GitHub paling sering sekali sehari. Yang terlihat GitHub hanya alamat internetmu; tidak ada data akunmu yang dikirim.</string>
+
+    <!-- Dashboard card -->
+    <string name="update_banner_available">Versi %1$s sudah tersedia</string>
+    <string name="update_banner_ready">Versi %1$s siap dipasang</string>
+    <string name="update_banner_open">Lihat</string>
+    <string name="update_banner_dismiss">Sembunyikan pemberitahuan versi ini</string>
+</resources>

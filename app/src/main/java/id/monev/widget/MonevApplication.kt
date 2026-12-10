@@ -14,6 +14,11 @@ import id.monev.widget.data.local.SessionStore
 import id.monev.widget.data.remote.BuddyApiClient
 import id.monev.widget.data.remote.DonationApiClient
 import id.monev.widget.data.remote.MonevApiClient
+import id.monev.widget.data.update.ApkDownloader
+import id.monev.widget.data.update.ApkInstaller
+import id.monev.widget.data.update.GitHubReleaseSource
+import id.monev.widget.data.update.PackageArchiveInspector
+import id.monev.widget.data.update.SharedPrefsUpdateStore
 import id.monev.widget.data.repository.AutoSubmitRunner
 import id.monev.widget.data.repository.BuddyAwareMonevRepository
 import id.monev.widget.data.repository.BuddyRepositoryImpl
@@ -30,6 +35,7 @@ import id.monev.widget.domain.repository.MonevRepository
 import id.monev.widget.domain.repository.ThemePreferenceRepository
 import id.monev.widget.domain.scheduler.ReminderScheduler
 import id.monev.widget.domain.scheduler.WidgetUpdater
+import id.monev.widget.domain.update.UpdateManager
 import id.monev.widget.domain.usecase.MonevStatsCalculator
 import id.monev.widget.ui.MonevUiDependencies
 import id.monev.widget.widget.GlanceWidgetUpdater
@@ -119,6 +125,17 @@ class MonevApplication : Application() {
         )
     }
 
+    val updateManager: UpdateManager by lazy {
+        UpdateManager(
+            source = GitHubReleaseSource(okHttpClient = okHttpClient),
+            fetcher = ApkDownloader(directory = ApkInstaller.directory(this)),
+            inspector = PackageArchiveInspector(this),
+            store = SharedPrefsUpdateStore(this),
+            installed = PackageArchiveInspector.installedApp(this, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toLong()),
+            scope = applicationScope,
+        )
+    }
+
     val autoSubmitStore: AutoSubmitStore by lazy {
         AutoSubmitPrefsStore(this)
     }
@@ -180,6 +197,7 @@ class MonevApplication : Application() {
             autoSubmitScheduler = autoSubmitScheduler,
             reminderScheduler = reminderScheduler,
             widgetUpdater = widgetUpdater,
+            updateManager = updateManager,
             ed25519PublicKeyConfigured = licenseVerifier.isKeyConfigured(),
         )
 }
