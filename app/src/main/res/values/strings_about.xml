@@ -10,7 +10,7 @@
 
     <!-- Integrity check -->
     <string name="about_integrity_title">Cek keaslian APK</string>
-    <string name="about_integrity_what">Ini sidik jari SHA-256 dari sertifikat yang menandatangani aplikasi ini. Kalau sama dengan catatan di GitHub Releases, aplikasi ini memang ditandatangani pembuat aslinya. Kalau beda, jangan gunakan APK ini.</string>
+    <string name="about_integrity_what">Kalau sama dengan catatan di GitHub Releases, APK ini memang ditandatangani pembuat aslinya. Kalau beda, jangan gunakan APK ini.</string>
     <string name="about_hash_label">SHA-256 sertifikat penanda tangan</string>
     <string name="about_hash_unavailable">Sidik jari sertifikat tidak tersedia.</string>
     <string name="about_copy">Salin SHA-256</string>

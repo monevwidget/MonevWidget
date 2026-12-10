@@ -32,7 +32,7 @@ class AboutScreenshotTest {
 
     /** Large system font: the hash keeps its byte-aligned lines and every button label wraps instead of clipping. */
     @Test
-    @Config(sdk = [35], qualifiers = "w360dp-h1100dp-xxhdpi", fontScale = 1.5f)
+    @Config(sdk = [35], qualifiers = "w360dp-h1450dp-xxhdpi", fontScale = 1.5f)
     fun aboutLargeFont() = capture(darkTheme = false)
 
     @Test
