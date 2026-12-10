@@ -83,7 +83,7 @@ object ReadinessEvaluator {
                 ReadinessItem(
                     id = ReadinessId.EXACT_ALARMS,
                     title = "Alarm tepat waktu",
-                    why = "Supaya pengingat berbunyi tepat jam 17:00, bukan tertunda sistem. Auto-Input juga memerlukannya.",
+                    why = "Supaya alarm bisa dijadwalkan pada menit yang diminta. Auto-Input juga memerlukannya.",
                     done = platform.exactAlarmsAllowed,
                 ),
             )

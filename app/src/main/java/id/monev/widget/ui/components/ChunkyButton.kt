@@ -32,12 +32,14 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.monev.widget.ui.theme.MonevSpacing
 
-enum class ChunkyButtonStyle { Primary, Tonal, Outline }
+enum class ChunkyButtonStyle { Primary, Tonal, Outline, Danger }
 
 private val LipHeight = 4.dp
 
@@ -53,6 +55,7 @@ fun ChunkyButton(
     style: ChunkyButtonStyle = ChunkyButtonStyle.Primary,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    contentDescription: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
@@ -78,6 +81,11 @@ fun ChunkyButton(
             lipColor = lerp(scheme.primary, Color.Black, 0.28f)
             content = scheme.onPrimary
         }
+        style == ChunkyButtonStyle.Danger -> {
+            face = scheme.surface
+            lipColor = scheme.error.copy(alpha = 0.35f).compositeOver(scheme.background)
+            content = scheme.error
+        }
         style == ChunkyButtonStyle.Tonal -> {
             face = scheme.primaryContainer
             lipColor = scheme.primary.copy(alpha = 0.35f).compositeOver(scheme.background)
@@ -93,6 +101,7 @@ fun ChunkyButton(
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = MonevSpacing.TouchTarget + LipHeight)
+            .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -117,8 +126,8 @@ fun ChunkyButton(
                 .clip(shape)
                 .background(face)
                 .then(
-                    if (style == ChunkyButtonStyle.Outline && enabled) {
-                        Modifier.border(BorderStroke(1.5.dp, scheme.outline), shape)
+                    if ((style == ChunkyButtonStyle.Outline || style == ChunkyButtonStyle.Danger) && enabled) {
+                        Modifier.border(BorderStroke(1.5.dp, if (style == ChunkyButtonStyle.Danger) scheme.error else scheme.outline), shape)
                     } else {
                         Modifier
                     },
