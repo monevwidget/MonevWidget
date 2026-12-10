@@ -17,7 +17,7 @@ MAYAR_CUSTOMER_MOBILE = "08000000000"
 PAYMENT_TTL_SECONDS = "3600"
 # Public half of the license key (NOT secret; same value as MONEV_ED25519_PUBLIC_KEY_B64 in the app build).
 # Lets /api/buddy recognise supporters for the 50-friend cap. While it is unset everyone gets the free cap of 5.
-# ED25519_PUBLIC_KEY = "<RAW_32B_OR_SPKI_BASE64 from npm run keygen>"
+ED25519_PUBLIC_KEY = "rIhVHDS__H7aSyy2ruhBbVa5yu4Pf2MVHeVEsZe6gSs"
 
 # Create the KV namespace with:
 #   npx wrangler kv namespace create DONATIONS_KV
