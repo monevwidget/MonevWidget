@@ -1057,5 +1057,89 @@
    244,
    232
   ]
+ },
+ "layers": {
+  "order": [
+   "tail",
+   "body",
+   "head"
+  ],
+  "pivot_bone": {
+   "head": "head"
+  },
+  "membership": [
+   {
+    "layer": "body",
+    "kind": "ellipse_xz",
+    "x": -0.084,
+    "z": 0.051,
+    "rx": 0.075,
+    "rz": 0.055,
+    "y_lt": 0.0
+   },
+   {
+    "layer": "body",
+    "kind": "ellipse_xz",
+    "x": 0.084,
+    "z": 0.051,
+    "rx": 0.075,
+    "rz": 0.055,
+    "y_lt": 0.0
+   },
+   {
+    "layer": "body",
+    "kind": "ellipse_xz",
+    "x": -0.146,
+    "z": 0.088,
+    "rx": 0.075,
+    "rz": 0.055,
+    "y_lt": 0.0
+   },
+   {
+    "layer": "body",
+    "kind": "ellipse_xz",
+    "x": 0.146,
+    "z": 0.088,
+    "rx": 0.075,
+    "rz": 0.055,
+    "y_lt": 0.0
+   },
+   {
+    "layer": "tail",
+    "kind": "outside",
+    "ellipsoid": "body",
+    "margin": 0.04,
+    "side": "R",
+    "x_gt": 0.12,
+    "z_lt": 0.45,
+    "y_gt": -0.02
+   },
+   {
+    "layer": "tail",
+    "kind": "all",
+    "x_gt": 0.26
+   },
+   {
+    "layer": "head",
+    "kind": "inside",
+    "ellipsoid": "head",
+    "r": 1.06
+   },
+   {
+    "layer": "head",
+    "kind": "inside",
+    "ellipsoid": "head",
+    "r": 1.22,
+    "z_gt": 0.47,
+    "y_lt": -0.08
+   },
+   {
+    "layer": "head",
+    "kind": "outside",
+    "ellipsoid": "head",
+    "margin": 0.0,
+    "z_gt": 0.6
+   }
+  ]
  }
 }
