@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import id.monev.widget.widget.WidgetMascotState
 import id.monev.widget.widget.WidgetThemeAssets
 
+private val LARGE_MASCOT_MIN_SIZE = 96.dp
+
 /** How the mascot moves while it waits, per state. A state without motion simply stays still. */
 internal data class MascotMotion(
     val bobDp: Float,
@@ -61,7 +63,12 @@ fun MascotView(
     animate: Boolean = true,
     contentDescription: String? = null,
 ) {
-    @DrawableRes val resId = WidgetThemeAssets.getMascotDrawable(themeId, state)
+    // Roomy spots (the dashboard hero) get the large art; small tiles keep the light 256 px one.
+    @DrawableRes val resId = if (size >= LARGE_MASCOT_MIN_SIZE) {
+        WidgetThemeAssets.getLargeMascotDrawable(themeId, state)
+    } else {
+        WidgetThemeAssets.getMascotDrawable(themeId, state)
+    }
     val motion = if (animate && !rememberReduceMotion()) mascotMotionFor(state) else null
     if (motion == null) {
         Image(

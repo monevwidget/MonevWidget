@@ -61,6 +61,16 @@ object ThemeCatalog {
             lottieAssetName = "themes/kawaii_blob.json",
             accentColorHex = "#18A05E",
         ),
+        // First of the new cat set: bitmap poses (no Lottie file), see tools/mascot-pipeline.
+        ThemePack(
+            id = "moci",
+            name = "Moci",
+            description = "Kucing mochi yang manja dan maunya tidur terus, tapi selalu menunggu kamu absen.",
+            tier = SUPPORTER_TIER,
+            isUnlocked = false,
+            lottieAssetName = null,
+            accentColorHex = "#F29AB0",
+        ),
     )
 
     fun findById(themeId: String): ThemePack? =

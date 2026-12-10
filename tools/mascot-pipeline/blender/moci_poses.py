@@ -35,4 +35,18 @@ POSES = {
         "earR": ((0, 0, 0), (0, 0, -32), (1, 1, 1)),
         "tail": ((0, 0, 0), (0, 0, -35), (1, 1, 1)),
     },
+    # Perlu perbaikan: head-tilt (whole body rolls a little), one ear down and one up, unsure
+    "revision": {
+        "body": ((0, 0, 0), (0, 0, 7), (1.0, 0.99, 1.0)),
+        "earL": ((0, 0, 0), (0, 0, 30), (1, 1, 1)),
+        "earR": ((0, 0, 0), (0, 0, 10), (1, 1, 1)),
+        "tail": ((0, 0, 0), (0, 0, -12), (1, 1, 1)),
+    },
+    # Sesi habis: worn out, slumped, ears down, tail down (the sprite is also desaturated in compose)
+    "expired": {
+        "body": ((0, 0, 0), (0, 0, 0), (1.06, 0.90, 1.04)),
+        "earL": ((0, 0, 0), (0, 0, 24), (1, 1, 1)),
+        "earR": ((0, 0, 0), (0, 0, -24), (1, 1, 1)),
+        "tail": ((0, 0, 0), (0, 0, -30), (1, 1, 1)),
+    },
 }
