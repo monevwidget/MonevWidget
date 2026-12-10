@@ -1,0 +1,31 @@
+{
+ "name": "moci",
+ "side": 866,
+ "order": [
+  "tail",
+  "body"
+ ],
+ "faces": [
+  "alert",
+  "happy",
+  "sleep",
+  "revision",
+  "expired"
+ ],
+ "pivots": {
+  "tail": [
+   0.7818006072086566,
+   0.6082713528556971
+  ]
+ },
+ "ranges": {
+  "tail": 25
+ },
+ "parents": {
+  "tail": "body",
+  "head": "body",
+  "arm": "body",
+  "face": "head"
+ },
+ "note": "draw in order; the layers with a pivot rotate about it; the face layer follows the head; bodyfront never moves"
+}

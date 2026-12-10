@@ -69,6 +69,12 @@ internal object LayeredMascots {
     /** Themes that have layers; the others keep their still poses. */
     fun forTheme(themeId: String): LayeredMascotSpec? = when (themeId) {
         "chlowie" -> CHLOWIE
+        "moci" -> MOCI
+        "mbul" -> MBUL
+        "cimol" -> CIMOL
+        "supri" -> SUPRI
+        "bejo" -> BEJO
+        "bleki" -> BLEKI
         else -> null
     }
 
@@ -90,6 +96,69 @@ internal object LayeredMascots {
         headPivot = Offset(0.3643f, 0.5631f),
     )
 
+    private val MOCI = LayeredMascotSpec(
+        tail = R.drawable.moci_layer_tail,
+        body = R.drawable.moci_layer_body,
+        head = null,
+        faces = catFaces(R.drawable.moci_face_alert, R.drawable.moci_face_happy, R.drawable.moci_face_sleep, R.drawable.moci_face_revision, R.drawable.moci_face_expired),
+        blinkFace = R.drawable.moci_face_sleep,
+        tailPivot = Offset(0.7785f, 0.5902f),
+        breath = 0.03f,
+    )
+
+    private val MBUL = LayeredMascotSpec(
+        tail = R.drawable.mbul_layer_tail,
+        body = R.drawable.mbul_layer_body,
+        head = R.drawable.mbul_layer_head,
+        faces = catFaces(R.drawable.mbul_face_alert, R.drawable.mbul_face_happy, R.drawable.mbul_face_sleep, R.drawable.mbul_face_revision, R.drawable.mbul_face_expired),
+        blinkFace = R.drawable.mbul_face_sleep,
+        tailPivot = Offset(0.8311f, 0.8198f),
+        headPivot = Offset(0.4540f, 0.5904f),
+        tailScale = 0.5f,
+        headScale = 0.7f,
+    )
+
+    private val CIMOL = LayeredMascotSpec(
+        tail = R.drawable.cimol_layer_tail,
+        body = R.drawable.cimol_layer_body,
+        head = R.drawable.cimol_layer_head,
+        faces = catFaces(R.drawable.cimol_face_alert, R.drawable.cimol_face_happy, R.drawable.cimol_face_sleep, R.drawable.cimol_face_revision, R.drawable.cimol_face_expired),
+        blinkFace = R.drawable.cimol_face_sleep,
+        tailPivot = Offset(0.5699f, 0.8000f),
+        headPivot = Offset(0.4342f, 0.6145f),
+    )
+
+    private val SUPRI = LayeredMascotSpec(
+        tail = R.drawable.supri_layer_tail,
+        body = R.drawable.supri_layer_body,
+        head = R.drawable.supri_layer_head,
+        faces = catFaces(R.drawable.supri_face_alert, R.drawable.supri_face_happy, R.drawable.supri_face_sleep, R.drawable.supri_face_revision, R.drawable.supri_face_expired),
+        blinkFace = R.drawable.supri_face_sleep,
+        tailPivot = Offset(0.5640f, 0.8016f),
+        headPivot = Offset(0.4531f, 0.5328f),
+    )
+
+    private val BEJO = LayeredMascotSpec(
+        tail = R.drawable.bejo_layer_tail,
+        body = R.drawable.bejo_layer_body,
+        head = R.drawable.bejo_layer_head,
+        faces = catFaces(R.drawable.bejo_face_alert, R.drawable.bejo_face_happy, R.drawable.bejo_face_sleep, R.drawable.bejo_face_revision, R.drawable.bejo_face_expired),
+        blinkFace = R.drawable.bejo_face_sleep,
+        tailPivot = Offset(0.3090f, 0.7857f),
+        headPivot = Offset(0.4939f, 0.5016f),
+        arm = R.drawable.bejo_layer_arm,
+        armPivot = Offset(0.7170f, 0.6388f),
+    )
+
+    private val BLEKI = LayeredMascotSpec(
+        tail = R.drawable.bleki_layer_tail,
+        body = R.drawable.bleki_layer_body,
+        head = R.drawable.bleki_layer_head,
+        faces = catFaces(R.drawable.bleki_face_alert, R.drawable.bleki_face_happy, R.drawable.bleki_face_sleep, R.drawable.bleki_face_revision, R.drawable.bleki_face_expired),
+        blinkFace = R.drawable.bleki_face_sleep,
+        tailPivot = Offset(0.5228f, 0.7968f),
+        headPivot = Offset(0.4196f, 0.5300f),
+    )
 }
 
 /** How a state moves: swing sizes in degrees, durations of one swing in milliseconds, a hop in dp, and whether it blinks. */

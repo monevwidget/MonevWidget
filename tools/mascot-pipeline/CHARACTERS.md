@@ -98,6 +98,23 @@ sendiri dengan putaran sekitar 150 derajat untuk terkulai; ekor di sisi kiri mem
 Ketujuh kucing sudah punya aset. Yang belum: pengecekan akhir pemilik, penyelarasan backend `tiers.ts`, build rilis. Chlowie (ekor panjang) dan Supri (dasi) bentuknya lebih rumit
 untuk gambar-ke-3D dan mungkin perlu lebih dari satu percobaan.
 
+## Gerak berlapis (2026-12-10)
+
+Ketujuh kucing punya lapisan yang digerakkan sendiri-sendiri di aplikasi (`layers_run.py <nama>`, rincian di `README.md`). Bentuk tiap kucing:
+
+| Kucing | Lapisan (belakang ke depan) | Catatan |
+|---|---|---|
+| Chlowie | ekor, badan, kepala | kepala di leher ramping; semua telinga ikut kepala |
+| Mbul | ekor, badan, kepala | ekor hanya tonjolan pendek; kepala seperti kubah di atas badan roti, jadi ayunannya dibatasi |
+| Cimol | ekor, badan, kepala | ekor keriting memutar sebagai satu bagian; pangkalnya tersembunyi di belakang badan |
+| Supri | ekor, badan, kepala | dasi ikut badan; ujung simpul dasi di bawah dagu tertutup kepala |
+| Bleki | ekor, badan, kepala | ekor tanda tanya, pangkal di belakang badan |
+| Bejo | ekor (kiri), lengan kanan, badan, kepala | lengan yang melambai berputar di bahu (tulang `armR`) dan digambar di belakang badan |
+| Moci | ekor, badan | tidak ada kepala terpisah (bola dengan telinga): wajah menempel di badan, dan badan "bernapas" (ditekan sedikit) di aplikasi |
+
+Aturan keanggotaan ditulis tangan per kucing dari ukuran mesh (`layers_grid.py`, `blender/xz_depth.py`). Pangkal bagian yang berputar
+dibuat dari salinan permukaan badan di belakang badan (`"copy": true`) supaya tidak ada celah saat ekor atau lengan berayun.
+
 ## Yang belum diputuskan
 
 - Konsep Moci sudah disetujui dan digambar sendiri sebagai SVG (tanpa alat gambar pihak ketiga). Tinggal peninjauan

@@ -946,5 +946,102 @@
    244,
    232
   ]
+ },
+ "layers": {
+  "order": [
+   "tail",
+   "body",
+   "head"
+  ],
+  "joints": {
+   "tail": "contact:body",
+   "head": "bone:head"
+  },
+  "ranges": {
+   "tail": 25,
+   "head": 15
+  },
+  "reference": {
+   "head": {
+    "bone": "head",
+    "axis": [
+     0,
+     0,
+     1
+    ]
+   },
+   "tail": {
+    "bone": "tail",
+    "axis": [
+     1,
+     0,
+     0
+    ]
+   }
+  },
+  "membership": [
+   {
+    "layer": "tail",
+    "kind": "polygon_xz",
+    "points": [
+     [
+      0.37,
+      -0.05
+     ],
+     [
+      0.405,
+      0.1
+     ],
+     [
+      0.44,
+      0.18
+     ],
+     [
+      0.62,
+      0.18
+     ],
+     [
+      0.62,
+      -0.05
+     ]
+    ]
+   },
+   {
+    "layer": "tail",
+    "kind": "polygon_xz",
+    "points": [
+     [
+      0.335,
+      -0.05
+     ],
+     [
+      0.37,
+      0.1
+     ],
+     [
+      0.39,
+      0.125
+     ],
+     [
+      0.415,
+      0.125
+     ],
+     [
+      0.405,
+      0.1
+     ],
+     [
+      0.37,
+      -0.05
+     ]
+    ],
+    "copy": true
+   },
+   {
+    "layer": "head",
+    "kind": "all",
+    "z_gt": 0.355
+   }
+  ]
  }
 }

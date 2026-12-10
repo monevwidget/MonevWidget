@@ -1080,5 +1080,242 @@
    244,
    232
   ]
+ },
+ "layers": {
+  "no_depth_lines": [
+   "tail",
+   "arm"
+  ],
+  "order": [
+   "tail",
+   "arm",
+   "body",
+   "head"
+  ],
+  "joints": {
+   "tail": "contact:body",
+   "arm": "bone:armR",
+   "head": "bone:head"
+  },
+  "ranges": {
+   "tail": 25,
+   "head": 15,
+   "arm": 20
+  },
+  "reference": {
+   "head": {
+    "bone": "head",
+    "axis": [
+     0,
+     0,
+     1
+    ]
+   },
+   "tail": {
+    "bone": "tail",
+    "axis": [
+     1,
+     0,
+     0
+    ]
+   },
+   "arm": {
+    "bone": "armR",
+    "axis": [
+     0,
+     0,
+     1
+    ]
+   }
+  },
+  "membership": [
+   {
+    "layer": "body",
+    "kind": "ellipse_xz",
+    "x": -0.124,
+    "z": 0.06,
+    "rx": 0.11,
+    "rz": 0.07,
+    "y_lt": 0.0
+   },
+   {
+    "layer": "body",
+    "kind": "ellipse_xz",
+    "x": 0.124,
+    "z": 0.06,
+    "rx": 0.11,
+    "rz": 0.07,
+    "y_lt": 0.0
+   },
+   {
+    "layer": "head",
+    "kind": "inside",
+    "ellipsoid": "head",
+    "r": 1.06
+   },
+   {
+    "layer": "head",
+    "kind": "outside",
+    "ellipsoid": "head",
+    "margin": 0.0,
+    "z_gt": 0.78
+   },
+   {
+    "layer": "head",
+    "kind": "inside",
+    "ellipsoid": "head",
+    "r": 1.2,
+    "z_gt": 0.575
+   },
+   {
+    "layer": "arm",
+    "kind": "polygon_xz",
+    "points": [
+     [
+      0.265,
+      0.27
+     ],
+     [
+      0.265,
+      0.5
+     ],
+     [
+      0.36,
+      0.74
+     ],
+     [
+      0.4,
+      0.82
+     ],
+     [
+      0.58,
+      0.82
+     ],
+     [
+      0.58,
+      0.55
+     ],
+     [
+      0.45,
+      0.52
+     ],
+     [
+      0.31,
+      0.26
+     ]
+    ]
+   },
+   {
+    "layer": "arm",
+    "kind": "polygon_xz",
+    "points": [
+     [
+      0.2643,
+      0.3
+     ],
+     [
+      0.2659,
+      0.34
+     ],
+     [
+      0.2628,
+      0.38
+     ],
+     [
+      0.2547,
+      0.42
+     ],
+     [
+      0.2411,
+      0.46
+     ],
+     [
+      0.2209,
+      0.5
+     ],
+     [
+      0.1619,
+      0.5
+     ],
+     [
+      0.1821,
+      0.46
+     ],
+     [
+      0.1957,
+      0.42
+     ],
+     [
+      0.2038,
+      0.38
+     ],
+     [
+      0.2069,
+      0.34
+     ],
+     [
+      0.2053,
+      0.3
+     ]
+    ],
+    "copy": true
+   },
+   {
+    "layer": "tail",
+    "kind": "all",
+    "x_lt": -0.34,
+    "z_lt": 0.7,
+    "z_gt": 0.08
+   },
+   {
+    "layer": "tail",
+    "kind": "outside",
+    "ellipsoid": "body",
+    "margin": 0.03,
+    "side": "L",
+    "x_lt": -0.33,
+    "z_lt": 0.6,
+    "z_gt": 0.09
+   },
+   {
+    "layer": "tail",
+    "kind": "polygon_xz",
+    "points": [
+     [
+      -0.2019,
+      0.14
+     ],
+     [
+      -0.2312,
+      0.1867
+     ],
+     [
+      -0.2504,
+      0.2333
+     ],
+     [
+      -0.2616,
+      0.28
+     ],
+     [
+      -0.2076,
+      0.28
+     ],
+     [
+      -0.1964,
+      0.2333
+     ],
+     [
+      -0.1772,
+      0.1867
+     ],
+     [
+      -0.1479,
+      0.14
+     ]
+    ],
+    "copy": true
+   }
+  ]
  }
 }

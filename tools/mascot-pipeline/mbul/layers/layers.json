@@ -1,0 +1,37 @@
+{
+ "name": "mbul",
+ "side": 798,
+ "order": [
+  "tail",
+  "body",
+  "head"
+ ],
+ "faces": [
+  "alert",
+  "happy",
+  "sleep",
+  "revision",
+  "expired"
+ ],
+ "pivots": {
+  "tail": [
+   0.8310991988551721,
+   0.8198241313111171
+  ],
+  "head": [
+   0.45398286893138484,
+   0.5904421025489456
+  ]
+ },
+ "ranges": {
+  "tail": 25,
+  "head": 15
+ },
+ "parents": {
+  "tail": "body",
+  "head": "body",
+  "arm": "body",
+  "face": "head"
+ },
+ "note": "draw in order; the layers with a pivot rotate about it; the face layer follows the head; bodyfront never moves"
+}
