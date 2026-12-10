@@ -10,6 +10,7 @@ the anchors written here, which is what lets one mesh have several expressions.
 Config keys used: name, palette {ramps, base, thresholds, light_dir}, paint [regions], anchors, camera, poses.
 With --layers after the out_dir (and a "layers" section in the config) it also renders each layer of the rest pose on its own,
 with every other surface and all back faces transparent, so hidden bases of ears and tail are included (see layers_build.py).
+--layers-only skips every pose except "rest" (quick tuning of the membership rules; layers_run.py passes it for `render-fast`).
 """
 import json
 import math
@@ -266,6 +267,8 @@ ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
 anchors_out["_rest"] = {k: project(ev, vi) for k, vi in ANCHORS.items()}
 
 for pose_name, bones in POSES.items():
+    if "--layers-only" in cfg["_args"][1:] and pose_name != "rest":  # quick membership tuning: the rest pose and the layers
+        continue
     apply_pose(bones)
 
     set_material(toon)
@@ -298,7 +301,9 @@ if "--layers" in cfg["_args"][1:]:
         return np.sqrt((((rest - np.array(e["c"])) / np.array(e["a"])) ** 2).sum(axis=1))
 
     # Layer membership is geometric and crisp (not skin weights, which are made to blend): first matching rule wins,
-    # anything unmatched is "body". One-hot attributes are interpolated and thresholded at 0.5 in the shader.
+    # anything unmatched is "body". A rule with "copy": true adds its vertices to its layer without taking them from the layer
+    # that owns them (rules that come after it still see them as free): the hidden base of a part that turns under its neighbour.
+    # One-hot attributes are interpolated and thresholded at 0.5 in the shader.
     assigned = np.zeros(len(rest), bool)
     member = {n: np.zeros(len(rest), bool) for n in lcfg["order"]}
     for rule in lcfg["membership"]:
@@ -311,6 +316,17 @@ if "--layers" in cfg["_args"][1:]:
             cond = (((lx - rule["x"]) / rule["rx"]) ** 2 + ((lz - rule["z"]) / rule["rz"]) ** 2) < 1.0
         elif kind == "all":
             cond = np.ones(len(rest), bool)
+        elif kind == "sphere":  # a ball in rest coordinates: c [x, y, z], r
+            cond = np.linalg.norm(rest - np.array(rule["c"]), axis=1) < rule["r"]
+        elif kind == "polygon_xz":  # inside a polygon of [x, z] points (even-odd rule), any depth
+            cond = np.zeros(len(rest), bool)
+            pts = rule["points"]
+            for i in range(len(pts)):
+                (ax, az), (bx, bz) = pts[i], pts[(i + 1) % len(pts)]
+                crosses = (az > lz) != (bz > lz)
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    x_at = ax + (lz - az) * (bx - ax) / (bz - az)
+                cond ^= crosses & (lx < x_at)
         else:
             raise ValueError(f"unknown membership kind {kind}")
         if rule.get("side") == "L":
@@ -319,6 +335,8 @@ if "--layers" in cfg["_args"][1:]:
             cond = cond & (lx >= 0)
         if "x_gt" in rule:
             cond = cond & (lx > rule["x_gt"])
+        if "x_lt" in rule:
+            cond = cond & (lx < rule["x_lt"])
         if "z_gt" in rule:
             cond = cond & (lz > rule["z_gt"])
         if "z_lt" in rule:
@@ -327,6 +345,9 @@ if "--layers" in cfg["_args"][1:]:
             cond = cond & (ly > rule["y_gt"])
         if "y_lt" in rule:
             cond = cond & (ly < rule["y_lt"])
+        if rule.get("copy"):  # also drawn in this layer, but stays in the layer that owns it: a hidden base under a neighbour
+            member[rule["layer"]] |= cond
+            continue
         take = cond & ~assigned
         member[rule["layer"]] |= take
         assigned |= take

@@ -40,13 +40,32 @@ Concept drawings: `concept_tools.py` centres the silhouette and renders both ver
 background tasks (not a subshell with `&`, which dies when the call ends) but not more than three, and resend a job that fails with
 `InnerError`.
 
-Layered export (spike, Chlowie): for motion that moves the tail and the head on their own, `render_character.py ... --layers`
+Layered export (all seven cats): for motion that moves the tail, the head or an arm on their own, `render_character.py ... --layers`
 renders each layer of the rest pose separately (membership rules in the config `layers` section: geometric, not skin weights, with
 all other surfaces and back faces transparent so hidden bases are included), `layers_check.py` verifies the layers add up to the
-cat and holds up under rotation, `layers_build.py` plugs the neck, splits the body pixels in front of the head, adds outlines and
-faces through `compose_character.py` and writes `layers.json` (order, pivots as 0..1 of the sprite square), and
-`layers_preview.py` composites rotated parts (premultiplied alpha) into stills and a GIF. Ears stay with the head: the ear plates
-are flush with the head surface, so any cut shows. Results and limits are in memory and in the commit message.
+cat and holds up under rotation, `layers_build.py` plugs the neck, adds outlines and faces through `compose_character.py` and
+writes `layers.json` (order, pivots as 0..1 of the sprite square), and `layers_preview.py` composites rotated parts (premultiplied
+alpha) into stills and a GIF. Ears stay with the head: the ear plates are flush with the head surface, so any cut shows.
+
+`layers_run.py <name> [render|render-fast] [check] [build] [preview] [export]` runs the lot for one cat into `_work/layers_<name>/`
+(`render-fast` renders only the rest pose and the layers, enough to tune membership). It frames the cat like the still poses, takes
+the line weight of the stills, adds the reference poses the check compares against, and `export` copies the finished sprites to
+`<name>/layers/` and into `app/src/main/res/drawable-nodpi`. Helpers for tuning: `layers_grid.py` (the rest render under a metre grid,
+to read polygon points in mesh coordinates), `layers_montage.py` (layers tinted so overlaps and gaps show), `layers_probe.py` (the cat
+at any angles, to see how a joint holds up beyond the checked range) and `blender/xz_depth.py` (front and back surface per cell,
+to see what is in front of what).
+
+The `layers` config section: `order` (back to front), `membership` (first rule wins, anything unmatched is body; kinds `inside`,
+`outside`, `ellipse_xz`, `polygon_xz`, `sphere`, `all`, filtered by `side`, `x_gt`, `x_lt`, `y_gt`, `y_lt`, `z_gt`, `z_lt`; a rule with
+`"copy": true` also draws its vertices in that layer without taking them from the layer that owns them, which is how a part gets a
+hidden base under its neighbour: a narrow strip just inside the body's silhouette edge, wide enough for the cut edge to sweep),
+`joints` (`contact:<layer>` = centroid of where the layer touches its parent, `bone:<name>` = a bone head), `ranges` and `reference`
+(the swing to test and the bone rotation that makes it in 3D), `plug` (false when no head sits on a body surface), `stroke`, `pad`.
+Kinds of cat so far: head, body and tail (Chlowie, Mbul, Cimol, Supri, Bleki); with an arm layer that turns about the shoulder (Bejo);
+without a head (Moci: a ball, so the face rides on the body and the app squashes the body a little to make it breathe).
 
 Regression check: Moci regenerates bit-identical from `characters/moci.json` (legacy stroke mode, pinned camera and face
 numbers). Run steps 5 to 7 for Moci into a scratch folder and compare the decoded WebP pixels after any script change.
+`python regress.py` does that for Moci's 15 still sprites and also regenerates Chlowie's shipped layers (the way they were first made:
+rest-only camera, `--no-front`) and compares them; both must say IDENTICAL after any change to `render_character.py`,
+`compose_character.py` or `layers_build.py`. All config keys the layer scripts gained are optional with the old behaviour as default.
