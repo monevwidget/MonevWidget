@@ -9,10 +9,10 @@ import org.junit.Test
 
 class LayeredMascotTest {
     private val layeredCats = listOf("chlowie", "moci", "mbul", "cimol", "supri", "bejo", "bleki")
-    private val stillThemes = listOf("default_cat", "pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob")
+    private val stillThemes = listOf("default_cat")
 
     @Test
-    fun `every cat of the new set has layers and the older themes keep their still poses`() {
+    fun `every cat of the new set has layers and the default cat keeps its still poses`() {
         for (id in layeredCats) assertNotNull("$id has layers", LayeredMascots.forTheme(id))
         for (id in stillThemes) assertNull("$id has no layers", LayeredMascots.forTheme(id))
     }

@@ -20,7 +20,7 @@ internal object ThemeStoreFixtures {
     /** After the unlock: every theme is listed and one of the paid ones is in use. */
     val unlocked = ThemeStoreUiState(
         themes = ThemeCatalog.resolveWithUnlocked(emptySet(), isSupporter = true),
-        activeThemeId = "pixel_cat",
+        activeThemeId = "moci",
         isPublicKeyConfigured = true,
         isSupporter = true,
     )
@@ -31,7 +31,7 @@ internal object ThemeStoreFixtures {
         activeThemeId = ThemeCatalog.DEFAULT_THEME_ID,
     )
 
-    val previewPack: ThemePack = ThemeCatalog.findById("pixel_cat")!!
+    val previewPack: ThemePack = ThemeCatalog.findById("moci")!!
 
     /** A made-up payload: it only has to produce a QR of realistic density, nothing scans it. */
     const val QR_PAYLOAD =

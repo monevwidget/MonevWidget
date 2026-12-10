@@ -56,7 +56,7 @@ class SupporterGrandfatherTest {
         ThemeCatalog.resolveWithUnlocked(prefs)
             .filter { it.id != ThemeCatalog.DEFAULT_THEME_ID }
             .forEach { assertFalse("${it.id} should be locked", it.isUnlocked) }
-        assertTrue(themeRepository.selectTheme("kawaii_blob").isFailure)
+        assertTrue(themeRepository.selectTheme("cimol").isFailure)
     }
 
     @Test
@@ -68,7 +68,7 @@ class SupporterGrandfatherTest {
         val prefs = themeRepository.getPreferences()
         assertTrue(prefs.isSupporter)
         assertEquals(setOf(ThemeCatalog.DEFAULT_THEME_ID) + ThemeCatalog.paidThemeIds, prefs.unlockedThemeIds)
-        assertTrue(themeRepository.selectTheme("cyber_shiba").isSuccess)
+        assertTrue(themeRepository.selectTheme("mbul").isSuccess)
     }
 
     @Test
@@ -82,21 +82,22 @@ class SupporterGrandfatherTest {
         val prefs = snapshotStore.themePreferencesFlow.first()
         assertTrue(prefs.isSupporter)
         assertEquals(setOf(ThemeCatalog.DEFAULT_THEME_ID) + ThemeCatalog.paidThemeIds, prefs.unlockedThemeIds)
-        assertEquals("pixel_cat", prefs.activeThemeId)
+        // Pixel Cat was removed from the app, so a donor who had it active gets the default cat back, not a blank hero.
+        assertEquals(ThemeCatalog.DEFAULT_THEME_ID, prefs.activeThemeId)
 
-        assertTrue(themeRepository.selectTheme("kawaii_blob").isSuccess)
-        assertEquals("kawaii_blob", themeRepository.getPreferences().activeThemeId)
+        assertTrue(themeRepository.selectTheme("cimol").isSuccess)
+        assertEquals("cimol", themeRepository.getPreferences().activeThemeId)
     }
 
     @Test
     fun `widget resolves the active theme for a supporter even when the unlocked set is stale`() {
         val stale = ThemePreferences(
-            activeThemeId = "kawaii_blob",
+            activeThemeId = "cimol",
             unlockedThemeIds = setOf("default_cat", "pixel_cat"),
             licenseToken = "payload.sig",
             licensedUserHash = userHash,
         )
-        assertEquals("kawaii_blob", WidgetThemeAssets.resolveUnlockedThemeId(stale))
+        assertEquals("cimol", WidgetThemeAssets.resolveUnlockedThemeId(stale))
 
         val withoutLicense = stale.copy(licenseToken = null, licensedUserHash = null)
         assertEquals(ThemeCatalog.DEFAULT_THEME_ID, WidgetThemeAssets.resolveUnlockedThemeId(withoutLicense))
@@ -110,6 +111,6 @@ class SupporterGrandfatherTest {
         assertTrue(themeRepository.verifyAndSaveLicense(token, otherHash).isFailure)
 
         assertFalse(themeRepository.getPreferences().isSupporter)
-        assertTrue(themeRepository.selectTheme("pixel_cat").isFailure)
+        assertTrue(themeRepository.selectTheme("moci").isFailure)
     }
 }
