@@ -40,5 +40,13 @@ Concept drawings: `concept_tools.py` centres the silhouette and renders both ver
 background tasks (not a subshell with `&`, which dies when the call ends) but not more than three, and resend a job that fails with
 `InnerError`.
 
+Layered export (spike, Chlowie): for motion that moves the tail and the head on their own, `render_character.py ... --layers`
+renders each layer of the rest pose separately (membership rules in the config `layers` section: geometric, not skin weights, with
+all other surfaces and back faces transparent so hidden bases are included), `layers_check.py` verifies the layers add up to the
+cat and holds up under rotation, `layers_build.py` plugs the neck, splits the body pixels in front of the head, adds outlines and
+faces through `compose_character.py` and writes `layers.json` (order, pivots as 0..1 of the sprite square), and
+`layers_preview.py` composites rotated parts (premultiplied alpha) into stills and a GIF. Ears stay with the head: the ear plates
+are flush with the head surface, so any cut shows. Results and limits are in memory and in the commit message.
+
 Regression check: Moci regenerates bit-identical from `characters/moci.json` (legacy stroke mode, pinned camera and face
 numbers). Run steps 5 to 7 for Moci into a scratch folder and compare the decoded WebP pixels after any script change.

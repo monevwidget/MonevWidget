@@ -94,10 +94,12 @@ for p, (rgba, _) in renders.items():
     if a[0].any() or a[-1].any() or a[:, 0].any() or a[:, -1].any():
         raise SystemExit(f"pose {p} touches the render border: widen the camera")
 
-boxes0 = [Image.fromarray(rgba[:, :, 3]).point(lambda v: 255 if v > 127 else 0).getbbox() for rgba, _ in renders.values()]
+boxes0 = [b for b in (Image.fromarray(rgba[:, :, 3]).point(lambda v: 255 if v > 127 else 0).getbbox() for rgba, _ in renders.values()) if b]
 extent = max(max(b[2] for b in boxes0) - min(b[0] for b in boxes0), max(b[3] for b in boxes0) - min(b[1] for b in boxes0))
 if LEGACY:
     STROKE_SCALE = 1.0
+elif STROKE.get("mode") == "fixed":
+    STROKE_SCALE = float(STROKE["scale"])
 else:
     STROKE_SCALE = extent / float(STROKE["reference_extent"])
 print(f"extent {extent}px, stroke scale {STROKE_SCALE:.3f}, face gap {REST_EYE_GAP:.1f} eye-mouth {REST_EYE_MOUTH:.1f}")
@@ -129,6 +131,9 @@ def outline_layer(color_rgba, depth, boost=1.0):
 
 def draw_face(pose, pts, boost=1.0):
     """Draw eyes and mouth on a 2x layer, then shrink to SIDE for clean edges. boost thickens strokes."""
+    pose = cfg.get("pose_expression", {}).get(pose, pose)  # a frame of a loop can borrow another pose's face
+    if pose == "none":  # a body part layer carries no face
+        return Image.new("RGBA", (SIDE, SIDE), (0, 0, 0, 0))
     k = 2
     layer = Image.new("RGBA", (SIDE * k, SIDE * k), (0, 0, 0, 0))
     g = ImageDraw.Draw(layer)
@@ -210,6 +215,8 @@ def draw_face(pose, pts, boost=1.0):
 def compose(pose, boost=1.0):
     color_rgba, depth_n = renders[pose]
     ring, jump = outline_layer(color_rgba, depth_n, boost)
+    if pose in cfg.get("no_outline", []):  # a layer that only repeats pixels of another one (see layers_build.py)
+        ring, jump = np.zeros_like(ring), np.zeros_like(jump)
     base = Image.fromarray(color_rgba)
 
     sheet = Image.new("RGBA", (SIDE, SIDE), (0, 0, 0, 0))
@@ -238,6 +245,7 @@ box = (max(0, x0 - pad), max(0, y0 - pad), min(SIDE, x1 + pad), min(SIDE, y1 + p
 w, h = box[2] - box[0], box[3] - box[1]
 side = max(w, h)
 print(f"crop box {box}, square side {side}")
+json.dump({"box": list(box), "w": w, "h": h, "side": side}, open(os.path.join(out_dir, "layout.json"), "w", encoding="utf-8"))
 
 
 def squares(images):

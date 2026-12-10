@@ -8,6 +8,8 @@ of the rest position, so they follow the posing. Eyes and mouth are not 3D: comp
 the anchors written here, which is what lets one mesh have several expressions.
 
 Config keys used: name, palette {ramps, base, thresholds, light_dir}, paint [regions], anchors, camera, poses.
+With --layers after the out_dir (and a "layers" section in the config) it also renders each layer of the rest pose on its own,
+with every other surface and all back faces transparent, so hidden bases of ears and tail are included (see layers_build.py).
 """
 import json
 import math
@@ -198,6 +200,8 @@ else:
     cx, cz = (xmin + xmax) / 2, (zmin + zmax) / 2
     ortho = max((xmax - xmin) * 1.35, (zmax - zmin) * 1.2)
     print(f"RESULT camera auto center=({cx:.3f},{cz:.3f}) ortho={ortho:.3f}")
+with open(os.path.join(out_dir, "camera.json"), "w", encoding="utf-8") as fh:
+    json.dump({"center": [float(cx), float(cz)], "ortho": float(ortho), "size": SIZE}, fh)
 cam_data = bpy.data.cameras.new("cam")
 cam_data.type = "ORTHO"
 cam_data.ortho_scale = ortho
@@ -283,3 +287,90 @@ for pose_name, bones in POSES.items():
 with open(os.path.join(out_dir, "anchors.json"), "w", encoding="utf-8") as fh:
     json.dump(anchors_out, fh, indent=1)
 print("RESULT done")
+
+
+if "--layers" in cfg["_args"][1:]:
+    lcfg = cfg["layers"]
+    lx, ly, lz = rest[:, 0], rest[:, 1], rest[:, 2]
+
+    def ell_r(ename):
+        e = cfg["ellipsoids"][ename]
+        return np.sqrt((((rest - np.array(e["c"])) / np.array(e["a"])) ** 2).sum(axis=1))
+
+    # Layer membership is geometric and crisp (not skin weights, which are made to blend): first matching rule wins,
+    # anything unmatched is "body". One-hot attributes are interpolated and thresholded at 0.5 in the shader.
+    assigned = np.zeros(len(rest), bool)
+    member = {n: np.zeros(len(rest), bool) for n in lcfg["order"]}
+    for rule in lcfg["membership"]:
+        kind = rule["kind"]
+        if kind == "outside":
+            cond = ell_r(rule["ellipsoid"]) - 1.0 > rule["margin"]
+        elif kind == "inside":
+            cond = ell_r(rule["ellipsoid"]) < rule["r"]
+        elif kind == "ellipse_xz":
+            cond = (((lx - rule["x"]) / rule["rx"]) ** 2 + ((lz - rule["z"]) / rule["rz"]) ** 2) < 1.0
+        elif kind == "all":
+            cond = np.ones(len(rest), bool)
+        else:
+            raise ValueError(f"unknown membership kind {kind}")
+        if rule.get("side") == "L":
+            cond = cond & (lx < 0)
+        elif rule.get("side") == "R":
+            cond = cond & (lx >= 0)
+        if "x_gt" in rule:
+            cond = cond & (lx > rule["x_gt"])
+        if "z_gt" in rule:
+            cond = cond & (lz > rule["z_gt"])
+        if "z_lt" in rule:
+            cond = cond & (lz < rule["z_lt"])
+        if "y_gt" in rule:
+            cond = cond & (ly > rule["y_gt"])
+        if "y_lt" in rule:
+            cond = cond & (ly < rule["y_lt"])
+        take = cond & ~assigned
+        member[rule["layer"]] |= take
+        assigned |= take
+    member["body"] |= ~assigned
+    for n in lcfg["order"]:
+        if f"m_{n}" in me.attributes:
+            me.attributes.remove(me.attributes[f"m_{n}"])
+        a = me.attributes.new(name=f"m_{n}", type="FLOAT", domain="POINT")
+        a.data.foreach_set("value", member[n].astype(np.float32))
+        print(f"RESULT layer {n}: {int(member[n].sum())} verts")
+
+    def layered(base_mat, layer):
+        m = base_mat.copy()
+        m.name = f"{base_mat.name}_{layer}"
+        nt = m.node_tree
+        nodes_, links_ = nt.nodes, nt.links
+        out_node = [n for n in nodes_ if n.type == "OUTPUT_MATERIAL"][0]
+        emit_node = [n for n in nodes_ if n.type == "EMISSION"][0]
+        attr_node = nodes_.new("ShaderNodeAttribute")
+        attr_node.attribute_type = "GEOMETRY"
+        attr_node.attribute_name = f"m_{layer}"
+        geo_node = nodes_.new("ShaderNodeNewGeometry")
+        keep = vmath(nodes_, links_, "GREATER_THAN", attr_node.outputs["Fac"], 0.5)
+        front = vmath(nodes_, links_, "SUBTRACT", 1.0, geo_node.outputs["Backfacing"])
+        visible = vmath(nodes_, links_, "MULTIPLY", keep, front)
+        clear = nodes_.new("ShaderNodeBsdfTransparent")
+        mix_node = nodes_.new("ShaderNodeMixShader")
+        links_.new(visible, mix_node.inputs[0])
+        links_.new(clear.outputs[0], mix_node.inputs[1])
+        links_.new(emit_node.outputs[0], mix_node.inputs[2])
+        links_.new(mix_node.outputs[0], out_node.inputs[0])
+        return m
+
+    scene.cycles.transparent_max_bounces = 32
+    apply_pose({})
+    for n in lcfg["order"]:
+        set_material(layered(toon, n))
+        scene.view_settings.view_transform = "Standard"
+        scene.render.image_settings.color_depth = "8"
+        scene.render.filepath = os.path.join(out_dir, f"layer_{n}_color.png")
+        bpy.ops.render.render(write_still=True)
+        set_material(layered(depth_mat, n))
+        scene.view_settings.view_transform = "Raw"
+        scene.render.image_settings.color_depth = "16"
+        scene.render.filepath = os.path.join(out_dir, f"layer_{n}_depth.png")
+        bpy.ops.render.render(write_still=True)
+    print("RESULT layers done")
