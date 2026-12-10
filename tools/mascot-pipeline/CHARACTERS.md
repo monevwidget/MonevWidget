@@ -1,0 +1,85 @@
+# Kitab karakter: kucing pendamping MonevWidget (draf untuk persetujuan)
+
+Konsep: kucing pendamping yang tidur sampai pengguna absen, lalu ikut senang. Pola dari Finch yang dipakai hanya
+prinsipnya (hewan peliharaan bereaksi pada tindakanmu); tidak ada aset, siluet, atau nama Finch di sini.
+Nama dan sifat berasal dari pemilik aplikasi; rupa dan palet adalah usulan.
+
+## Tujuh kucing
+
+Aksen (`accentColorHex`) masih usulan; kontras teks di atasnya diuji sebelum dipakai.
+
+| Nama | Jenis | Sifat | Siluet (terbaca di 48dp) | Bulu | Aksen | Kalimat khas |
+|---|---|---|---|---|---|---|
+| **Moci** | cewek | manja, pemalu, maunya tidur | bola gepeng hampir tanpa leher, telinga bulat kecil, ekor pom-pom | putih krim `#FFF6EC`, pipi merah muda | `#F29AB0` | "Mmm... lima menit lagi, ya?" |
+| **Chlowie** | cewek | centil, sok diva, tapi rajin | ramping, ekor panjang melengkung, pita kecil di leher | kaliko putih, jingga, hitam | `#9B7FE0` | "Absen dulu dong, darling." |
+| **Cimol** | cewek | ceria, selalu lapar | mungil bulat, kepala besar, ekor keriting | krem keemasan `#F4D58D` | `#F2A93B` | "Absen dulu, baru jajan!" |
+| **Mbul** | cowok | gembul, santai, suka menunda | paling lebar dan pendek, pipi tembem | abu-abu belang | `#6C8EAD` | "Santai... eh, sudah absen belum?" |
+| **Supri** | cowok | karyawan teladan, lugu, gampang panik | tegak dan tinggi, telinga besar, dasi kecil | tuksedo hitam-putih | `#2F4B7C` | "Siap! Eh, absennya sudah, kan?" |
+| **Bejo** | cowok | beruntung, percaya diri | duduk tegak, satu tangan melambai | jingga belang kuning | `#E0A526` | "Hoki hari ini: tinggal klik absen!" |
+| **Bleki** | cowok | sok misterius, sebenarnya penakut | ramping, ekor tegak berbentuk tanda tanya | hitam kebiruan `#1E2230`, mata kuning besar | `#4FB3A5` | "Aku tidak takut. Cuma... ayo absen cepat." |
+
+Catatan keterbacaan: Bleki gelap, jadi di tema gelap butuh garis tepi terang tipis dan cakram latar sendiri (seperti
+cakram maskot di widget sekarang). Chlowie dan Cimol bisa tertukar kalau hanya dilihat dari warna; siluet ekor
+(panjang melengkung lawan keriting) membedakannya.
+
+Jadi satu keluarga: semua kucing memakai bentuk mata yang sama (dua oval besar dengan pantulan), garis tepi yang
+sama, dan dua nada bayangan, supaya satu pasang animasi bisa dipakai bersama.
+
+## Aturan konsep gambar (kunci agar 3D-nya bagus)
+
+Keluaran Hunyuan dalam mode Geometry itu tanah liat polos tanpa wajah. Mata, mulut, dan kumis tidak ikut jadi
+geometri; semuanya digambar sendiri sebagai lapisan 2D di Blender. Jadi gambar konsep adalah acuan gaya dan bentuk
+badan, bukan sumber wajah.
+
+- Satu tampak depan, seluruh badan, di tengah, latar polos terang. Tanpa bayangan lantai, tanpa tekstur bulu.
+- Tanpa kumis di gambar masukan (menjadi geometri sampah). Kumis digambar belakangan sebagai garis 2D.
+- Ekor terpisah jelas dari badan atau melingkar yang terbaca. Ekor yang menyatu ke badan membuat pemasangan tulang gagal.
+- Kaki dan lengan tidak menempel ke badan; sisakan celah supaya bisa digerakkan.
+- Pilot memakai satu tampak depan. Multi-view belum teruji di TokenHub; ditambah hanya kalau sisi sampingnya gepeng.
+
+## Pilot: Moci
+
+Mengapa Moci: bentuk bola membulat adalah yang paling mudah buat model gambar-ke-3D, dan gerak utamanya (menggepeng,
+memantul, bernapas) cocok dengan rencana pose still ditambah gerak Compose.
+
+- Badan: bola gepeng, lebar kira-kira 1,15 kali tinggi, kepala menyatu dengan badan, empat kaki mungil terpisah.
+- Telinga: dua segitiga membulat kecil. Ekor: pendek, ujungnya pom-pom, terpisah dari badan.
+- Bahan akhir: putih krim datar dengan dua nada bayangan, pipi merah muda, garis tepi gelap tipis.
+- Wajah (lapisan 2D): mata oval besar berpantulan, mulut kecil "w", pipi merah muda.
+
+Pose pilot (tiga dulu): `belum absen` (duduk tegak, mata lebar, tanda seru), `sudah absen` (memantul riang, mata
+melengkung), `libur` (meringkuk tidur). Dua status lain (`revisi`, `kedaluwarsa`) menyusul setelah gerbang ukuran.
+Gerak yang digarap di Compose: napas, kedip, memantul, menggepeng.
+
+## Gerbang ukuran (hasil pilot Moci, 2026-12-10)
+
+Anggaran: sekitar 600 KB per karakter di APK dan APK total sekitar 5 MB (sekarang sekitar 2,9 MB).
+
+| Aset | 512 px WebP | 256 px WebP |
+|---|---|---|
+| satu pose | 25 sampai 28 KB | 11 sampai 12 KB |
+| tiga pose pilot | 80 KB | 35 KB |
+| lima status (perkiraan) | sekitar 135 KB | sekitar 58 KB |
+| tujuh karakter x lima status | sekitar 0,95 MB | sekitar 0,4 MB |
+
+Keputusan yang disarankan: **F1, pose still di APK**, tidak perlu unduh setelah beli. Tujuh karakter dua ukuran
+(512 untuk aplikasi, 256 untuk widget) menambah sekitar 1,35 MB, jadi APK sekitar 4,3 MB, di bawah batas 5 MB.
+Anggaran 600 KB per karakter masih lega sekitar 4 kali. Angka APK adalah perkiraan dari ukuran berkas; `assembleRelease` belum dijalankan. Loop WebP beranimasi (F2) tidak perlu: napas, memantul, dan
+menggepeng dikerjakan Compose pada pose still.
+
+Ukuran kecil: sprite 256 px (widget, tampil sekitar 130 sampai 200 px) memakai goresan wajah dan siluet 1,6 kali lebih
+tebal, bukan sekadar perkecilan dari 512, supaya mata tidur dan alis tetap terbaca (`moci/small_sizes.png`).
+
+Catatan: wajah (mata, mulut) menyatu di tiap pose. Kalau nanti ingin kedip dan lirikan yang mulus, wajah dipisah
+jadi lapisan kecil yang dipasang di titik jangkar yang sudah diukur Blender (`anchors.json`); biayanya hanya beberapa KB
+per ekspresi.
+
+Risiko yang tersisa: satu karakter diukur, bukan tujuh. Chlowie (ekor panjang) dan Supri (dasi) bentuknya lebih rumit
+untuk gambar-ke-3D dan mungkin perlu lebih dari satu percobaan.
+
+## Yang belum diputuskan
+
+- Konsep Moci sudah disetujui dan digambar sendiri sebagai SVG (tanpa alat gambar pihak ketiga). Tinggal peninjauan
+  akhir pemilik atas tiga pose jadi (`moci/contact_light.png`, `moci/contact_dark.png`).
+- Empat karakter lama tetap sebagai koleksi "Klasik" (asumsi sejauh ini, belum dikonfirmasi).
+- Selisih saldo kredit TokenHub untuk job pilot (API tidak melaporkan kredit), untuk mengisi log di `assets-provenance.md`.

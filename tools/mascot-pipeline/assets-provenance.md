@@ -13,14 +13,26 @@ what produced it, and what it cost. This protects the paid theme bundle if anyon
 - Never write API keys, signed result URLs (`q-ak=`, `q-signature=`) or key file contents here.
 - Credits: run `--dry-run` first, log every real call, and report to the owner at each ~500 credits.
 
+## Liveness checks (no credits)
+
+| Date | Check | Result |
+|---|---|---|
+| 2026-12-10 | TokenHub `POST /v1/api/3d/query` with a job id that cannot exist (client `hy3d_generate.py`, key never printed) | HTTP 200, `status: failed`, `FailedOperation.JobNotFound`: endpoint reachable and the key is accepted. `--dry-run` never contacts the server, so this is the only real check so far. |
+
+Not yet verified on TokenHub 3.6: that `generate_type: Geometry` is honoured (read the job result for mode and credits),
+and the multi-view field shape. The pilot uses a single front view.
+
+Raw output goes to `tools/mascot-pipeline/_raw/` and Blender work files to `_work/`; both are gitignored because the
+job result holds signed URLs and the meshes are large.
+
 ## Credit log
 
 | Date | Job id | Model and mode | Credits | Purpose | Result file |
 |---|---|---|---|---|---|
-| (none yet) | | | | | |
+| 2026-12-10 | 1522463050131628032 | `hy-3d-3.6`, `Geometry`, no PBR, single front view | not reported by the API (the job result has no credit field); owner to read it from the TokenHub console. Pro-API price list says about 15 for Geometry | Pilot mesh for Moci | `_raw/moci/moci_1.glb` (local only, 36 MB, about 2M faces); finished in about 2 minutes |
 
 ## Asset log
 
 | Asset | Created | Tool chain | Source references | Licence note | Reviewer |
 |---|---|---|---|---|---|
-| (none yet) | | | | | |
+| Moci, poses alert, happy, sleep (`moci/sprites/`) | 2026-12-10 | Drawn as SVG by the assistant (`moci/concept/moci_front.svg`), rendered to PNG with headless Chrome, Hunyuan3D `hy-3d-3.6` Geometry (job above), Blender 5.2.3 headless (decimate, bone weights, toon emission shader, posing), Python/OpenCV/Pillow (outline, 2D face, WebP) | None. Original drawing; no other app's character or art used. Roster names and personalities from the app owner | Hunyuan output may not be unique (see Rules); the face, outline and expressions are drawn by us, the body shape is the model's. No image-generation tool with its own terms was used. | pending the owner's review |

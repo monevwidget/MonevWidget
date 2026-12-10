@@ -1,0 +1,188 @@
+"""Turn Blender's toon colour and depth renders into finished 2D sprites: outline, 2D face, sizes, contact sheet.
+
+Run (system Python with numpy, Pillow, opencv): python compose_moci.py <render_dir> <out_dir>
+
+Outline = silhouette ring + lines where depth jumps (feet over body, ears behind head). The face is drawn here, not
+modelled, at anchors that Blender measured on the posed mesh, so each pose can have its own expression.
+"""
+import json
+import os
+import sys
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw
+
+render_dir, out_dir = sys.argv[1], sys.argv[2]
+os.makedirs(out_dir, exist_ok=True)
+
+INK = (58, 46, 63, 255)
+PINK_MOUTH = (217, 86, 107, 255)
+WHITE = (255, 255, 255, 255)
+SIDE = 1024
+REST_EYE_GAP = 208.0  # px between eye anchors on the unscaled body
+REST_EYE_MOUTH = 63.0  # px from the eye line to the mouth anchor on the unscaled body
+SIL_PX = 9  # silhouette outline width at 1024
+LINE_PX = 3  # interior line width at 1024
+DEPTH_JUMP = 0.007  # normalised depth difference that counts as an edge (0.01 = 1 cm)
+SMALL_BOOST = 1.6  # the 256 px export is shown at about 130 to 200 px (widget), so strokes are thickened to stay visible
+
+anchors = json.load(open(os.path.join(render_dir, "anchors.json"), encoding="utf-8"))
+
+
+def kernel(px):
+    return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * px + 1, 2 * px + 1))
+
+
+def outline_layer(color_rgba, depth, boost=1.0):
+    sil = int(round(SIL_PX * boost))
+    line = max(1, int(round(LINE_PX * boost)))
+    alpha = color_rgba[:, :, 3]
+    inside = (alpha > 127).astype(np.uint8)
+    ring = cv2.dilate(inside, kernel(sil)) - inside
+
+    # depth jumps between neighbouring covered pixels, away from the silhouette where the ring already draws
+    d = depth.astype(np.float32)
+    jump = np.zeros_like(inside)
+    for dx, dy in ((1, 0), (0, 1), (1, 1), (1, -1)):
+        shifted = np.roll(np.roll(d, dy, axis=0), dx, axis=1)
+        covered = np.roll(np.roll(inside, dy, axis=0), dx, axis=1) & inside
+        jump |= ((np.abs(d - shifted) > DEPTH_JUMP) & (covered > 0)).astype(np.uint8)
+    core = cv2.erode(inside, kernel(sil // 2 + 2))
+    jump = jump & core
+    # drop specks: real contour lines are long, noise is a few pixels
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(jump, connectivity=8)
+    keep = np.zeros(n, dtype=bool)
+    keep[1:] = stats[1:, cv2.CC_STAT_AREA] >= 60
+    jump = cv2.dilate(keep[lab].astype(np.uint8), kernel(line // 2))
+    return ring, jump
+
+
+def draw_face(pose, pts, boost=1.0):
+    """Draw eyes and mouth on a 2x layer, then shrink to SIDE for clean edges. boost thickens strokes."""
+    k = 2
+    layer = Image.new("RGBA", (SIDE * k, SIDE * k), (0, 0, 0, 0))
+    g = ImageDraw.Draw(layer)
+    eL, eR, mo = pts["eyeL"], pts["eyeR"], pts["mouth"]
+    sx = (eR[0] - eL[0]) / REST_EYE_GAP
+    sy = ((mo[1] - (eL[1] + eR[1]) / 2) / REST_EYE_MOUTH)
+    rot_dy = (eR[1] - eL[1])  # tiny tilt, ignored
+
+    def P(x, y):
+        return (x * k, y * k)
+
+    def dot(cx, cy, rx, ry, fill):
+        g.ellipse([P(cx - rx * sx, cy - ry * sy), P(cx + rx * sx, cy + ry * sy)], fill=fill)
+
+    def stroke_arc(cx, cy, w, h, start, end, width):
+        bbox = [P(cx - w * sx, cy - h * sy), P(cx + w * sx, cy + h * sy)]
+        g.arc(bbox, start, end, fill=INK, width=int(width * boost * k * (sx + sy) / 2))
+
+    def cap(cx, cy, r):
+        r = r * boost
+        g.ellipse([P(cx - r, cy - r), P(cx + r, cy + r)], fill=INK)
+
+    if pose == "alert":
+        for cx, cy in (eL, eR):
+            dot(cx, cy, 25, 38, INK)
+            dot(cx + 8 * sx, cy - 14 * sy, 9, 9, WHITE)
+            dot(cx - 8 * sx, cy + 13 * sy, 4, 4, WHITE)
+        # worried brows, slanting up toward the middle
+        for cx, cy, s in ((eL[0], eL[1], 1), (eR[0], eR[1], -1)):
+            x0, y0 = cx - s * 34 * sx, cy - 58 * sy
+            x1, y1 = cx + s * 16 * sx, cy - 70 * sy
+            g.line([P(x0, y0), P(x1, y1)], fill=INK, width=int(8 * boost * k * sx))
+        dot(mo[0], mo[1] + 6 * sy, 8, 11, INK)
+    elif pose == "happy":
+        for cx, cy in (eL, eR):
+            stroke_arc(cx, cy + 14 * sy, 30, 26, 200, 340, 10)
+            cap(cx - 28 * sx, cy + 8 * sy, 5 * sx)
+            cap(cx + 28 * sx, cy + 8 * sy, 5 * sx)
+        g.pieslice([P(mo[0] - 24 * sx, mo[1] - 22 * sy), P(mo[0] + 24 * sx, mo[1] + 22 * sy)], 0, 180, fill=PINK_MOUTH)
+        stroke_arc(mo[0], mo[1], 24, 22, 0, 180, 7)
+        g.line([P(mo[0] - 24 * sx, mo[1]), P(mo[0] + 24 * sx, mo[1])], fill=INK, width=int(7 * boost * k * sx))
+    else:  # sleep
+        for cx, cy in (eL, eR):
+            stroke_arc(cx, cy - 6 * sy, 30, 22, 25, 155, 9)
+            cap(cx - 27 * sx, cy + 2 * sy, 4.5 * sx)
+            cap(cx + 27 * sx, cy + 2 * sy, 4.5 * sx)
+        stroke_arc(mo[0] - 6 * sx, mo[1], 7, 6, 10, 170, 6)
+        stroke_arc(mo[0] + 6 * sx, mo[1], 7, 6, 10, 170, 6)
+    return layer.resize((SIDE, SIDE), Image.LANCZOS)
+
+
+def compose(pose, boost=1.0):
+    color = cv2.imread(os.path.join(render_dir, f"{pose}_color.png"), cv2.IMREAD_UNCHANGED)
+    depth = cv2.imread(os.path.join(render_dir, f"{pose}_depth.png"), cv2.IMREAD_UNCHANGED)
+    color_rgba = cv2.cvtColor(color, cv2.COLOR_BGRA2RGBA)
+    depth_n = depth[:, :, 2].astype(np.float32) / 65535.0  # BGRA: channel 2 is red
+
+    ring, jump = outline_layer(color_rgba, depth_n, boost)
+    base = Image.fromarray(color_rgba)
+
+    sheet = Image.new("RGBA", (SIDE, SIDE), (0, 0, 0, 0))
+    ring_img = np.zeros((SIDE, SIDE, 4), np.uint8)
+    ring_img[ring > 0] = INK
+    sheet.alpha_composite(Image.fromarray(ring_img))
+    sheet.alpha_composite(base)
+    line_img = np.zeros((SIDE, SIDE, 4), np.uint8)
+    line_img[jump > 0] = INK
+    sheet.alpha_composite(Image.fromarray(line_img))
+    sheet.alpha_composite(draw_face(pose, anchors[pose], boost))
+    return sheet
+
+
+poses = list(anchors.keys())
+full = {p: compose(p) for p in poses}
+full_small = {p: compose(p, SMALL_BOOST) for p in poses}
+
+# Same crop for every pose so sprites line up when the app swaps them.
+boxes = [im.getbbox() for im in full.values()]
+x0 = min(b[0] for b in boxes)
+y0 = min(b[1] for b in boxes)
+x1 = max(b[2] for b in boxes)
+y1 = max(b[3] for b in boxes)
+pad = 12
+box = (max(0, x0 - pad), max(0, y0 - pad), min(SIDE, x1 + pad), min(SIDE, y1 + pad))
+w, h = box[2] - box[0], box[3] - box[1]
+side = max(w, h)
+print(f"crop box {box}, square side {side}")
+
+
+
+def squares(images):
+    out = {}
+    for p, im in images.items():
+        sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        sq.alpha_composite(im.crop(box), ((side - w) // 2, (side - h) // 2))
+        out[p] = sq
+    return out
+
+
+# Both exports use the crop measured on the normal-weight art, so the two sizes frame the cat identically.
+sprites = squares(full)
+sprites_small = squares(full_small)
+
+sizes = {}
+for p in poses:
+    for px_size, source in ((512, sprites), (256, sprites_small)):
+        im = source[p].resize((px_size, px_size), Image.LANCZOS)
+        png_path = os.path.join(out_dir, f"moci_{p}_{px_size}.png")
+        webp_path = os.path.join(out_dir, f"moci_{p}_{px_size}.webp")
+        im.save(png_path, optimize=True)
+        im.save(webp_path, "WEBP", quality=90, method=6)
+        sizes[f"{p}_{px_size}"] = (os.path.getsize(png_path), os.path.getsize(webp_path))
+
+print("bytes png / webp per sprite:")
+for k, (a, b) in sizes.items():
+    print(f"  {k}: {a:7d} / {b:7d}")
+total512 = sum(b for k, (a, b) in sizes.items() if k.endswith("512"))
+total256 = sum(b for k, (a, b) in sizes.items() if k.endswith("256"))
+print(f"WebP total, {len(poses)} poses: 512px {total512 / 1024:.1f} KB, 256px {total256 / 1024:.1f} KB")
+
+# Contact sheet on light and dark backgrounds
+for name, bg in (("light", (251, 244, 232, 255)), ("dark", (28, 24, 32, 255))):
+    sheet = Image.new("RGBA", (512 * len(poses), 512), bg)
+    for i, p in enumerate(poses):
+        sheet.alpha_composite(sprites[p].resize((512, 512), Image.LANCZOS), (i * 512, 0))
+    sheet.convert("RGB").save(os.path.join(out_dir, f"contact_{name}.png"))
