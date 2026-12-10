@@ -16,10 +16,10 @@ import org.junit.Test
 class WidgetThemeAssetsTest {
 
     @Test
-    fun `all 8 themes and 5 states map cleanly to 40 distinct mascot assets`() {
+    fun `all 12 themes and 5 states map cleanly to 60 distinct mascot assets`() {
         val themeIds = ThemeCatalog.allThemes.map { it.id }
         assertEquals(
-            listOf("default_cat", "pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci", "chlowie", "mbul"),
+            listOf("default_cat", "pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci", "chlowie", "mbul", "cimol", "supri", "bejo", "bleki"),
             themeIds,
         )
 
@@ -64,6 +64,26 @@ class WidgetThemeAssetsTest {
             ("mbul" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_mbul_holiday,
             ("mbul" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_mbul_revision,
             ("mbul" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_mbul_expired,
+            ("cimol" to WidgetMascotState.ALERT_RED) to R.drawable.widget_cimol_alert,
+            ("cimol" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_cimol_happy,
+            ("cimol" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_cimol_holiday,
+            ("cimol" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_cimol_revision,
+            ("cimol" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_cimol_expired,
+            ("supri" to WidgetMascotState.ALERT_RED) to R.drawable.widget_supri_alert,
+            ("supri" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_supri_happy,
+            ("supri" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_supri_holiday,
+            ("supri" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_supri_revision,
+            ("supri" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_supri_expired,
+            ("bejo" to WidgetMascotState.ALERT_RED) to R.drawable.widget_bejo_alert,
+            ("bejo" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_bejo_happy,
+            ("bejo" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_bejo_holiday,
+            ("bejo" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_bejo_revision,
+            ("bejo" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_bejo_expired,
+            ("bleki" to WidgetMascotState.ALERT_RED) to R.drawable.widget_bleki_alert,
+            ("bleki" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_bleki_happy,
+            ("bleki" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_bleki_holiday,
+            ("bleki" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_bleki_revision,
+            ("bleki" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_bleki_expired,
         )
 
         val resolvedNames = mutableListOf<String>()
@@ -81,16 +101,16 @@ class WidgetThemeAssetsTest {
             }
         }
 
-        assertEquals(40, resolvedNames.size)
-        assertEquals(40, resolvedNames.distinct().size)
+        assertEquals(60, resolvedNames.size)
+        assertEquals(60, resolvedNames.distinct().size)
         if (resolvedDrawables.any { it != 0 }) {
-            assertEquals(40, resolvedDrawables.distinct().size)
+            assertEquals(60, resolvedDrawables.distinct().size)
         }
     }
 
     @Test
     fun `large mascot art exists for the bitmap themes and the other themes reuse the widget drawable`() {
-        val bitmapThemes = listOf("moci", "chlowie", "mbul")
+        val bitmapThemes = listOf("moci", "chlowie", "mbul", "cimol", "supri", "bejo", "bleki")
         val allLarge = mutableListOf<Int>()
         for (themeId in bitmapThemes) {
             val large = WidgetMascotState.entries.map { WidgetThemeAssets.getLargeMascotDrawable(themeId, it) }

@@ -148,6 +148,34 @@ object WidgetThemeAssets {
             WidgetMascotState.FIX_REVISION -> R.drawable.widget_mbul_revision
             WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_mbul_expired
         }
+        "cimol" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_cimol_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_cimol_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_cimol_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_cimol_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_cimol_expired
+        }
+        "supri" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_supri_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_supri_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_supri_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_supri_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_supri_expired
+        }
+        "bejo" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_bejo_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_bejo_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_bejo_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_bejo_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_bejo_expired
+        }
+        "bleki" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_bleki_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_bleki_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_bleki_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_bleki_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_bleki_expired
+        }
         else -> when (state) {
             WidgetMascotState.ALERT_RED -> R.drawable.widget_default_cat_alert
             WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_default_cat_happy
@@ -186,6 +214,34 @@ object WidgetThemeAssets {
             WidgetMascotState.CHILL_HOLIDAY -> R.drawable.mbul_holiday
             WidgetMascotState.FIX_REVISION -> R.drawable.mbul_revision
             WidgetMascotState.EXPIRED_GRAY -> R.drawable.mbul_expired
+        }
+        "cimol" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.cimol_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.cimol_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.cimol_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.cimol_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.cimol_expired
+        }
+        "supri" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.supri_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.supri_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.supri_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.supri_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.supri_expired
+        }
+        "bejo" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.bejo_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.bejo_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.bejo_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.bejo_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.bejo_expired
+        }
+        "bleki" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.bleki_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.bleki_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.bleki_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.bleki_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.bleki_expired
         }
         else -> getMascotDrawable(themeId, state)
     }

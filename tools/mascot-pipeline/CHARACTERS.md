@@ -87,7 +87,15 @@ daripada yang diprediksi dari tinggi gambar), jadi elipsoid dan posisi dicocokka
 konversi piksel; badan berbentuk roti dengan alas datar lebih lebar pada sumbu y daripada elipsoidnya, jadi aturan
 bobot ekor diberi `x_gate` supaya tepi alas tidak ikut terseret.
 
-Risiko yang tersisa: tiga karakter diukur, bukan tujuh. Chlowie (ekor panjang) dan Supri (dasi) bentuknya lebih rumit
+Keempat karakter terakhir (2026-12-10): Cimol 137 KB, Supri 103 KB, Bejo 154 KB, Bleki 131 KB untuk lima pose 512 px;
+versi widget dengan cakram 34, 26, 39, dan 29 KB. Jumlah ketujuh karakter (512 px ditambah widget) kira-kira 1,15 MB, jadi
+APK sekitar 4,1 MB, masih di bawah batas 5 MB (perkiraan; build rilis belum diukur). Pelajaran: Hunyuan membatasi sekitar tiga
+job serentak (job keempat ditolak, tidak memotong kredit) dan job yang gagal dengan `InnerError` cukup dikirim ulang; kucing
+gelap butuh garis tepi dan garis wajah yang lebih terang dan mata berwarna (config `ink`, `face.line`, `face.eye_fill`,
+`face.pupil`); mulut bisa berwarna lain dari garis mata (`face.mouth`) untuk moncong putih; lengan yang melambai adalah tulang
+sendiri dengan putaran sekitar 150 derajat untuk terkulai; ekor di sisi kiri memakai `x_gate_neg`.
+
+Ketujuh kucing sudah punya aset. Yang belum: pengecekan akhir pemilik, penyelarasan backend `tiers.ts`, build rilis. Chlowie (ekor panjang) dan Supri (dasi) bentuknya lebih rumit
 untuk gambar-ke-3D dan mungkin perlu lebih dari satu percobaan.
 
 ## Yang belum diputuskan

@@ -53,7 +53,7 @@ class ThemeStoreScreenshotTest {
     }
 
     @Test
-    @Config(sdk = [35], qualifiers = "w360dp-h1760dp-xxhdpi")
+    @Config(sdk = [35], qualifiers = "w360dp-h2600dp-xxhdpi")
     fun unlockedLight() = captureStore(ThemeStoreFixtures.unlocked, darkTheme = false)
 
     @Test
