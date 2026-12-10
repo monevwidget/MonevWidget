@@ -16,10 +16,10 @@ import org.junit.Test
 class WidgetThemeAssetsTest {
 
     @Test
-    fun `all 5 themes and 5 states map cleanly to 25 distinct mascot assets`() {
+    fun `all 8 themes and 5 states map cleanly to 40 distinct mascot assets`() {
         val themeIds = ThemeCatalog.allThemes.map { it.id }
         assertEquals(
-            listOf("default_cat", "pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob"),
+            listOf("default_cat", "moci", "chlowie", "mbul", "cimol", "supri", "bejo", "bleki"),
             themeIds,
         )
 
@@ -29,26 +29,41 @@ class WidgetThemeAssetsTest {
             ("default_cat" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_default_cat_holiday,
             ("default_cat" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_default_cat_revision,
             ("default_cat" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_default_cat_expired,
-            ("pixel_cat" to WidgetMascotState.ALERT_RED) to R.drawable.widget_pixel_cat_alert,
-            ("pixel_cat" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_pixel_cat_happy,
-            ("pixel_cat" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_pixel_cat_holiday,
-            ("pixel_cat" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_pixel_cat_revision,
-            ("pixel_cat" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_pixel_cat_expired,
-            ("retro_bot" to WidgetMascotState.ALERT_RED) to R.drawable.widget_retro_bot_alert,
-            ("retro_bot" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_retro_bot_happy,
-            ("retro_bot" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_retro_bot_holiday,
-            ("retro_bot" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_retro_bot_revision,
-            ("retro_bot" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_retro_bot_expired,
-            ("cyber_shiba" to WidgetMascotState.ALERT_RED) to R.drawable.widget_cyber_shiba_alert,
-            ("cyber_shiba" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_cyber_shiba_happy,
-            ("cyber_shiba" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_cyber_shiba_holiday,
-            ("cyber_shiba" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_cyber_shiba_revision,
-            ("cyber_shiba" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_cyber_shiba_expired,
-            ("kawaii_blob" to WidgetMascotState.ALERT_RED) to R.drawable.widget_kawaii_blob_alert,
-            ("kawaii_blob" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_kawaii_blob_happy,
-            ("kawaii_blob" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_kawaii_blob_holiday,
-            ("kawaii_blob" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_kawaii_blob_revision,
-            ("kawaii_blob" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_kawaii_blob_expired,
+            ("moci" to WidgetMascotState.ALERT_RED) to R.drawable.widget_moci_alert,
+            ("moci" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_moci_happy,
+            ("moci" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_moci_holiday,
+            ("moci" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_moci_revision,
+            ("moci" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_moci_expired,
+            ("chlowie" to WidgetMascotState.ALERT_RED) to R.drawable.widget_chlowie_alert,
+            ("chlowie" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_chlowie_happy,
+            ("chlowie" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_chlowie_holiday,
+            ("chlowie" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_chlowie_revision,
+            ("chlowie" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_chlowie_expired,
+            ("mbul" to WidgetMascotState.ALERT_RED) to R.drawable.widget_mbul_alert,
+            ("mbul" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_mbul_happy,
+            ("mbul" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_mbul_holiday,
+            ("mbul" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_mbul_revision,
+            ("mbul" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_mbul_expired,
+            ("cimol" to WidgetMascotState.ALERT_RED) to R.drawable.widget_cimol_alert,
+            ("cimol" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_cimol_happy,
+            ("cimol" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_cimol_holiday,
+            ("cimol" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_cimol_revision,
+            ("cimol" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_cimol_expired,
+            ("supri" to WidgetMascotState.ALERT_RED) to R.drawable.widget_supri_alert,
+            ("supri" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_supri_happy,
+            ("supri" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_supri_holiday,
+            ("supri" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_supri_revision,
+            ("supri" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_supri_expired,
+            ("bejo" to WidgetMascotState.ALERT_RED) to R.drawable.widget_bejo_alert,
+            ("bejo" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_bejo_happy,
+            ("bejo" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_bejo_holiday,
+            ("bejo" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_bejo_revision,
+            ("bejo" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_bejo_expired,
+            ("bleki" to WidgetMascotState.ALERT_RED) to R.drawable.widget_bleki_alert,
+            ("bleki" to WidgetMascotState.HAPPY_GREEN) to R.drawable.widget_bleki_happy,
+            ("bleki" to WidgetMascotState.CHILL_HOLIDAY) to R.drawable.widget_bleki_holiday,
+            ("bleki" to WidgetMascotState.FIX_REVISION) to R.drawable.widget_bleki_revision,
+            ("bleki" to WidgetMascotState.EXPIRED_GRAY) to R.drawable.widget_bleki_expired,
         )
 
         val resolvedNames = mutableListOf<String>()
@@ -66,10 +81,32 @@ class WidgetThemeAssetsTest {
             }
         }
 
-        assertEquals(25, resolvedNames.size)
-        assertEquals(25, resolvedNames.distinct().size)
+        assertEquals(40, resolvedNames.size)
+        assertEquals(40, resolvedNames.distinct().size)
         if (resolvedDrawables.any { it != 0 }) {
-            assertEquals(25, resolvedDrawables.distinct().size)
+            assertEquals(40, resolvedDrawables.distinct().size)
+        }
+    }
+
+    @Test
+    fun `large mascot art exists for the bitmap themes and the other themes reuse the widget drawable`() {
+        val bitmapThemes = listOf("moci", "chlowie", "mbul", "cimol", "supri", "bejo", "bleki")
+        val allLarge = mutableListOf<Int>()
+        for (themeId in bitmapThemes) {
+            val large = WidgetMascotState.entries.map { WidgetThemeAssets.getLargeMascotDrawable(themeId, it) }
+            val small = WidgetMascotState.entries.map { WidgetThemeAssets.getMascotDrawable(themeId, it) }
+            assertEquals(5, large.distinct().size)
+            assertTrue("large and widget art must be different files", large.intersect(small.toSet()).isEmpty())
+            allLarge += large
+        }
+        assertEquals("every bitmap theme has its own large art", allLarge.size, allLarge.distinct().size)
+        for (themeId in ThemeCatalog.allThemes.map { it.id }.filter { it !in bitmapThemes }) {
+            for (state in WidgetMascotState.entries) {
+                assertEquals(
+                    WidgetThemeAssets.getMascotDrawable(themeId, state),
+                    WidgetThemeAssets.getLargeMascotDrawable(themeId, state),
+                )
+            }
         }
     }
 
@@ -77,16 +114,27 @@ class WidgetThemeAssetsTest {
     fun `unknown or locked theme falls back safely to default_cat`() {
         assertEquals(ThemeCatalog.DEFAULT_THEME_ID, WidgetThemeAssets.resolveThemeId(null))
         assertEquals(ThemeCatalog.DEFAULT_THEME_ID, WidgetThemeAssets.resolveThemeId("nonexistent"))
-        assertEquals("pixel_cat", WidgetThemeAssets.resolveThemeId(" pixel_cat "))
+        assertEquals("moci", WidgetThemeAssets.resolveThemeId(" moci "))
+        // Themes dropped from the app: whatever an older version stored resolves to the default cat.
+        for (removed in listOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob")) {
+            assertEquals(ThemeCatalog.DEFAULT_THEME_ID, WidgetThemeAssets.resolveThemeId(removed))
+            val supporter = ThemePreferences(
+                activeThemeId = removed,
+                unlockedThemeIds = setOf("default_cat", removed),
+                licenseToken = "payload.sig",
+                licensedUserHash = "a".repeat(64),
+            )
+            assertEquals(ThemeCatalog.DEFAULT_THEME_ID, WidgetThemeAssets.resolveUnlockedThemeId(supporter))
+        }
 
         val lockedPrefs = ThemePreferences(
-            activeThemeId = "cyber_shiba",
-            unlockedThemeIds = setOf("default_cat", "pixel_cat"),
+            activeThemeId = "mbul",
+            unlockedThemeIds = setOf("default_cat", "moci"),
         )
         assertEquals(ThemeCatalog.DEFAULT_THEME_ID, WidgetThemeAssets.resolveUnlockedThemeId(lockedPrefs))
 
-        val unlockedPrefs = lockedPrefs.copy(unlockedThemeIds = setOf("cyber_shiba"))
-        assertEquals("cyber_shiba", WidgetThemeAssets.resolveUnlockedThemeId(unlockedPrefs))
+        val unlockedPrefs = lockedPrefs.copy(unlockedThemeIds = setOf("mbul"))
+        assertEquals("mbul", WidgetThemeAssets.resolveUnlockedThemeId(unlockedPrefs))
     }
 
     @Test

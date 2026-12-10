@@ -1,0 +1,32 @@
+{
+ "name": "chlowie",
+ "side": 896,
+ "order": [
+  "tail",
+  "body",
+  "head"
+ ],
+ "faces": [
+  "alert",
+  "happy",
+  "sleep",
+  "revision",
+  "expired"
+ ],
+ "pivots": {
+  "tail": [
+   0.5229489167826221,
+   0.9191603132730365
+  ],
+  "head": [
+   0.36433468200658836,
+   0.5630785686648361
+  ]
+ },
+ "parents": {
+  "tail": "body",
+  "head": "body",
+  "face": "head"
+ },
+ "note": "draw in order; tail and head rotate about their pivot; the face layer follows the head; bodyfront never moves"
+}

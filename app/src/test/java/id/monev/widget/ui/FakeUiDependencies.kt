@@ -80,7 +80,7 @@ internal class FakeThemePreferenceRepository(
         val payload = LicensePayload(
             userHash = expectedUserHash,
             tier = "esteh_5k",
-            unlockedThemes = listOf("pixel_cat"),
+            unlockedThemes = listOf("moci"),
             issuedAt = "2026-12-08T13:45:00Z",
         )
         _preferencesFlow.value = _preferencesFlow.value.copy(

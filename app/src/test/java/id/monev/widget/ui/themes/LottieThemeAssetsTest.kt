@@ -8,6 +8,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -24,6 +25,10 @@ class LottieThemeAssetsTest {
 
         ThemeCatalog.allThemes.forEach { pack ->
             val assetRelPath = pack.lottieAssetName
+            if (pack.id in BITMAP_ONLY_THEMES) {
+                assertNull("Bitmap-only theme ${pack.id} must not point at a Lottie file", assetRelPath)
+                return@forEach
+            }
             assertNotNull("Theme ${pack.id} missing lottieAssetName", assetRelPath)
 
             val file = File(assetsRoot, assetRelPath!!)
@@ -39,5 +44,10 @@ class LottieThemeAssetsTest {
             assertTrue((jsonObj["layers"]?.jsonArray?.size ?: 0) >= 1)
             assertFalse(jsonObj["w"] == null || jsonObj["h"] == null)
         }
+    }
+
+    private companion object {
+        /** Themes made of bitmap poses (tools/mascot-pipeline) instead of a Lottie animation. */
+        val BITMAP_ONLY_THEMES = setOf("moci", "chlowie", "mbul", "cimol", "supri", "bejo", "bleki")
     }
 }

@@ -1,0 +1,5 @@
+<resources>
+    <!-- Widget picker preview (Android 12 and newer) -->
+    <string name="widget_preview_headline">Sudah Absen</string>
+    <string name="widget_preview_percent">16%</string>
+</resources>

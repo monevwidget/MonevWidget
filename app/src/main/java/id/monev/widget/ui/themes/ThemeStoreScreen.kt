@@ -1,67 +1,108 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package id.monev.widget.ui.themes
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
+import id.monev.widget.R
 import id.monev.widget.domain.model.ThemePack
 import id.monev.widget.domain.model.ThemeTier
-import id.monev.widget.ui.theme.LocalMonevStatusPalette
+import id.monev.widget.domain.repository.ThemeCatalog
+import id.monev.widget.ui.components.ChunkyButton
+import id.monev.widget.ui.components.ChunkyButtonStyle
+import id.monev.widget.ui.components.MascotView
+import id.monev.widget.ui.components.MonevCard
+import id.monev.widget.ui.components.MonevTone
+import id.monev.widget.ui.components.SectionHeader
+import id.monev.widget.ui.components.StatusChip
+import id.monev.widget.ui.components.colors
+import id.monev.widget.ui.theme.MonevSpacing
+import id.monev.widget.widget.WidgetMascotState
+import java.text.NumberFormat
+import java.util.Locale
 
-/** Screen displaying all built-in and donation-unlocked widget/app themes with Lottie previews. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** "Rp10.000": the one price format used by the store and the payment sheet. */
+internal fun formatRupiah(amount: Int): String =
+    "Rp" + NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID")).format(amount)
+
+/** The cat shown on tiles and rows: the happy pose is the friendliest face of every theme. */
+private val StorePose = WidgetMascotState.HAPPY_GREEN
+
+/** All five expressions, in the order a buyer sees them in the preview. */
+private val PreviewPoses = listOf(
+    WidgetMascotState.HAPPY_GREEN,
+    WidgetMascotState.ALERT_RED,
+    WidgetMascotState.CHILL_HOLIDAY,
+    WidgetMascotState.FIX_REVISION,
+    WidgetMascotState.EXPIRED_GRAY,
+)
+
+/** Mascot theme store: one bundle that unlocks every theme, previews of each one, and the list to pick from. */
 @Composable
 fun ThemeStoreScreen(
     viewModel: ThemeStoreViewModel,
@@ -80,93 +121,15 @@ fun ThemeStoreScreen(
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Tema & Dukungan",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali",
-                        )
-                    }
-                },
-            )
-        },
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (!uiState.isPublicKeyConfigured) {
-                item(key = "key_warning") {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Warning,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                            )
-                            Text(
-                                text = "Build ini belum dikonfigurasi dengan public key Ed25519; pembayaran QRIS dinonaktifkan sementara.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (uiState.isSupporter) {
-                item(key = "donation_cta") {
-                    SupportBannerCard(
-                        isSupporter = true,
-                        onOpenDonation = viewModel::openDonationSheet,
-                    )
-                }
-            } else {
-                item(key = "bundle") {
-                    BundleCard(
-                        themes = uiState.bundleThemes,
-                        onPreview = { previewTheme = it },
-                        onOpenDonation = viewModel::openDonationSheet,
-                    )
-                }
-            }
-
-            items(uiState.visibleThemes, key = { it.id }) { pack ->
-                ThemePackCard(
-                    pack = pack,
-                    isActive = pack.id == uiState.activeThemeId,
-                    isSelecting = uiState.isSelectingTheme,
-                    onSelectTheme = { viewModel.selectTheme(pack.id) },
-                    onUnlockTheme = viewModel::openDonationSheet,
-                )
-            }
-        }
-    }
+    ThemeStoreContent(
+        uiState = uiState,
+        snackbarHostState = snackbarHostState,
+        onNavigateBack = onNavigateBack,
+        onPreviewTheme = { previewTheme = it },
+        onOpenDonation = viewModel::openDonationSheet,
+        onSelectTheme = viewModel::selectTheme,
+        modifier = modifier,
+    )
 
     previewTheme?.let { pack ->
         ThemePreviewDialog(
@@ -190,6 +153,116 @@ fun ThemeStoreScreen(
     }
 }
 
+/** The store without a view model, so screenshot tests can render any state. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ThemeStoreContent(
+    uiState: ThemeStoreUiState,
+    snackbarHostState: SnackbarHostState,
+    onNavigateBack: () -> Unit,
+    onPreviewTheme: (ThemePack) -> Unit,
+    onOpenDonation: () -> Unit,
+    onSelectTheme: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                title = {
+                    Text(
+                        text = stringResource(R.string.store_title),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.store_back),
+                        )
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = MonevSpacing.Lg, vertical = MonevSpacing.Md),
+            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+        ) {
+            if (!uiState.isPublicKeyConfigured) {
+                item(key = "key_warning") { PaymentOffBanner() }
+            }
+
+            if (uiState.isSupporter) {
+                item(key = "supporter_thanks") { SupporterThanksCard(themeId = uiState.activeThemeId) }
+            } else {
+                item(key = "bundle") {
+                    BundleCard(
+                        themes = uiState.bundleThemes,
+                        onPreview = onPreviewTheme,
+                        onOpenDonation = onOpenDonation,
+                    )
+                }
+            }
+
+            item(key = "themes_header") {
+                SectionHeader(title = stringResource(R.string.store_section_themes))
+            }
+            items(uiState.visibleThemes, key = { it.id }) { pack ->
+                ThemeRowCard(
+                    pack = pack,
+                    isActive = pack.id == uiState.activeThemeId,
+                    isSelecting = uiState.isSelectingTheme,
+                    onSelectTheme = { onSelectTheme(pack.id) },
+                    onUnlockTheme = onOpenDonation,
+                )
+            }
+        }
+    }
+}
+
+/** A calm notice for builds without the licence key: nothing is broken for the user, payment is just off. */
+@Composable
+private fun PaymentOffBanner() {
+    val tone = MonevTone.Info.colors()
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        color = tone.container,
+    ) {
+        Row(
+            modifier = Modifier.padding(MonevSpacing.Md),
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Info,
+                contentDescription = null,
+                tint = tone.content,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
+                Text(
+                    text = stringResource(R.string.store_nokey_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = tone.content,
+                )
+                Text(
+                    text = stringResource(R.string.store_nokey_message),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tone.content,
+                )
+            }
+        }
+    }
+}
+
 /** One card for the whole paid set: previews of every theme, one price, one button. */
 @Composable
 private fun BundleCard(
@@ -197,343 +270,470 @@ private fun BundleCard(
     onPreview: (ThemePack) -> Unit,
     onOpenDonation: () -> Unit,
 ) {
-    Card(
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val price = formatRupiah(ThemeCatalog.SUPPORTER_TIER.priceIdr)
+    val ink = MaterialTheme.colorScheme.onPrimaryContainer
+
+    MonevCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        border = null,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Favorite,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = "Paket Semua Tema",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-            Text(
-                text = "Rp10.000, sekali bayar untuk ${themes.size} tema animasi. Ketuk tema untuk melihat pratinjaunya.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            Icon(
+                imageVector = Icons.Filled.Favorite,
+                contentDescription = null,
+                tint = ink,
+                modifier = Modifier.size(20.dp),
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                themes.forEach { pack ->
-                    BundlePreviewTile(
-                        pack = pack,
-                        onClick = { onPreview(pack) },
-                        modifier = Modifier.weight(1f),
-                    )
+            Text(
+                text = stringResource(R.string.store_bundle_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = ink,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        Text(
+            text = stringResource(R.string.store_bundle_summary, price, themes.size),
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink,
+            modifier = Modifier.padding(top = MonevSpacing.Xs),
+        )
+
+        Column(
+            modifier = Modifier.padding(top = MonevSpacing.Md),
+            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+        ) {
+            themes.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+                ) {
+                    pair.forEach { pack ->
+                        BundleTile(
+                            pack = pack,
+                            onClick = { onPreview(pack) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                    }
+                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
                 }
             }
-            Button(onClick = onOpenDonation, modifier = Modifier.fillMaxWidth()) {
-                Text("Traktir Kopi Rp10.000, buka semua tema")
-            }
+        }
+        Text(
+            text = stringResource(R.string.store_bundle_hint),
+            style = MaterialTheme.typography.labelMedium,
+            color = ink,
+            modifier = Modifier.padding(top = MonevSpacing.Sm),
+        )
+
+        ChunkyButton(
+            text = stringResource(R.string.store_bundle_cta, price),
+            onClick = onOpenDonation,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Md),
+        )
+
+        TextButton(
+            onClick = { expanded = !expanded },
+            colors = ButtonDefaults.textButtonColors(contentColor = ink),
+            // No side padding, so "Pelajari" lines up with the text above it; the touch target stays 48dp tall.
+            contentPadding = PaddingValues(vertical = MonevSpacing.Sm),
+            modifier = Modifier.padding(top = MonevSpacing.Xs),
+        ) {
             Text(
-                text = "Setelah dibuka, kamu bebas memilih tema mana pun. Lisensi diverifikasi secara kriptografis (Ed25519) dan tersimpan permanen.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                text = stringResource(if (expanded) R.string.store_learn_less else R.string.store_learn_more),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(start = MonevSpacing.Xs)
+                    .size(18.dp),
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            Text(
+                text = stringResource(R.string.store_bundle_detail),
+                style = MaterialTheme.typography.bodySmall,
+                color = ink,
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** A tappable preview of one locked theme: the cat, its name, and a lock with the word "Terkunci". */
 @Composable
-private fun BundlePreviewTile(
+private fun BundleTile(
     pack: ThemePack,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val composition by rememberLottieComposition(
-        LottieCompositionSpec.Asset(pack.lottieAssetName ?: "themes/default_cat.json"),
-    )
     Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
         modifier = modifier,
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surface,
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    onClickLabel = stringResource(R.string.store_tile_click_label),
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+                .padding(MonevSpacing.Sm),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
         ) {
-            LottieAnimation(
-                composition = composition,
-                iterations = LottieConstants.IterateForever,
-                modifier = Modifier.size(56.dp),
-            )
+            MascotView(themeId = pack.id, state = StorePose, size = 64.dp, animate = false)
             Text(
                 text = pack.name,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 2,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
             )
+            if (!pack.isUnlocked) {
+                LockedLabel(textStyle = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }
 
-/** Try-before-you-buy: a large animated preview. It never opens the payment sheet by itself. */
+/** Lock icon plus the word, so "locked" never depends on colour. */
+@Composable
+private fun LockedLabel(textStyle: androidx.compose.ui.text.TextStyle) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Lock,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text = stringResource(R.string.store_tile_locked),
+            style = textStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Try-before-you-buy: the same cat in all five poses. It never opens the payment sheet by itself. */
 @Composable
 private fun ThemePreviewDialog(
     pack: ThemePack,
     onDismiss: () -> Unit,
     onOpenDonation: () -> Unit,
 ) {
-    val composition by rememberLottieComposition(
-        LottieCompositionSpec.Asset(pack.lottieAssetName ?: "themes/default_cat.json"),
-    )
-    androidx.compose.material3.AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(pack.name) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LottieAnimation(
-                    composition = composition,
-                    iterations = LottieConstants.IterateForever,
-                    modifier = Modifier.size(180.dp),
-                )
-                Text(pack.description, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    "Termasuk dalam Paket Semua Tema (Rp10.000).",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onOpenDonation) { Text("Buka semua tema") }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Tutup") }
-        },
-    )
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        ThemePreviewContent(
+            pack = pack,
+            onOpenDonation = onOpenDonation,
+            onDismiss = onDismiss,
+            modifier = Modifier
+                .padding(MonevSpacing.Xl)
+                .widthIn(max = 480.dp)
+                .fillMaxWidth(),
+        )
+    }
 }
 
+/**
+ * The preview dialog's content: one large cat for the chosen pose and a strip of five small ones to choose from, so
+ * every expression is visible before paying. Only the large cat moves, and only when [animate] is true.
+ */
 @Composable
-private fun SupportBannerCard(
-    isSupporter: Boolean,
+internal fun ThemePreviewContent(
+    pack: ThemePack,
     onOpenDonation: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    animate: Boolean = true,
+    initialPose: WidgetMascotState = StorePose,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    var selected by remember { mutableStateOf(initialPose) }
+    val price = formatRupiah(ThemeCatalog.SUPPORTER_TIER.priceIdr)
+
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(MonevSpacing.Xl),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Text(
+                text = pack.name,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = pack.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = MonevSpacing.Xs),
+            )
+
+            Box(
+                modifier = Modifier
+                    .padding(top = MonevSpacing.Lg)
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(vertical = MonevSpacing.Lg),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Favorite,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = if (isSupporter) "Terima kasih, kamu supporter!" else "Traktir Kopi Rp10.000",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                MascotView(
+                    themeId = pack.id,
+                    state = selected,
+                    size = 160.dp,
+                    animate = animate,
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = if (isSupporter) {
-                    "Semua tema sudah terbuka permanen. Lisensi diverifikasi secara kriptografis (Ed25519) di perangkat ini."
-                } else {
-                    "Sekali bayar via QRIS Mayar.id untuk membuka semua karakter Lottie & sprite widget. Lisensi diverifikasi secara kriptografis (Ed25519) dan tersimpan permanen."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                text = selected.poseLabel(),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = MonevSpacing.Md),
             )
-            if (!isSupporter) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Button(onClick = onOpenDonation) {
-                    Text("Traktir Kopi Rp10.000")
+            Text(
+                text = selected.poseHint(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = MonevSpacing.Xs),
+            )
+
+            FlowRow(
+                modifier = Modifier
+                    .padding(top = MonevSpacing.Lg)
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+            ) {
+                PreviewPoses.forEach { pose ->
+                    PoseThumb(
+                        themeId = pack.id,
+                        pose = pose,
+                        selected = pose == selected,
+                        onClick = { selected = pose },
+                    )
                 }
+            }
+            Text(
+                text = stringResource(R.string.store_preview_poses_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = MonevSpacing.Sm),
+            )
+
+            Text(
+                text = stringResource(R.string.store_preview_included, price),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = MonevSpacing.Lg),
+            )
+            ChunkyButton(
+                text = stringResource(R.string.store_bundle_cta, price),
+                onClick = onOpenDonation,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = MonevSpacing.Md),
+            )
+            ChunkyButton(
+                text = stringResource(R.string.store_preview_close),
+                onClick = onDismiss,
+                style = ChunkyButtonStyle.Outline,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = MonevSpacing.Sm),
+            )
+        }
+    }
+}
+
+/** A 48dp tab for one pose. The selected one gets a heavier border and a filled face, and is announced as selected. */
+@Composable
+private fun PoseThumb(
+    themeId: String,
+    pose: WidgetMascotState,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = MaterialTheme.shapes.small
+    val border = if (selected) {
+        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+    } else {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    }
+    Box(
+        modifier = Modifier
+            .size(MonevSpacing.TouchTarget)
+            .clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+            .border(border, shape)
+            .selectable(selected = selected, onClick = onClick, role = Role.Tab),
+        contentAlignment = Alignment.Center,
+    ) {
+        MascotView(
+            themeId = themeId,
+            state = pose,
+            size = 36.dp,
+            animate = false,
+            contentDescription = pose.poseLabel(),
+        )
+    }
+}
+
+@Composable
+private fun WidgetMascotState.poseLabel(): String = stringResource(
+    when (this) {
+        WidgetMascotState.HAPPY_GREEN -> R.string.store_pose_happy
+        WidgetMascotState.ALERT_RED -> R.string.store_pose_alert
+        WidgetMascotState.CHILL_HOLIDAY -> R.string.store_pose_holiday
+        WidgetMascotState.FIX_REVISION -> R.string.store_pose_revision
+        WidgetMascotState.EXPIRED_GRAY -> R.string.store_pose_expired
+    },
+)
+
+@Composable
+private fun WidgetMascotState.poseHint(): String = stringResource(
+    when (this) {
+        WidgetMascotState.HAPPY_GREEN -> R.string.store_pose_happy_hint
+        WidgetMascotState.ALERT_RED -> R.string.store_pose_alert_hint
+        WidgetMascotState.CHILL_HOLIDAY -> R.string.store_pose_holiday_hint
+        WidgetMascotState.FIX_REVISION -> R.string.store_pose_revision_hint
+        WidgetMascotState.EXPIRED_GRAY -> R.string.store_pose_expired_hint
+    },
+)
+
+/** Shown instead of the bundle once a licence is verified: a thank-you, not another sales card. */
+@Composable
+private fun SupporterThanksCard(themeId: String) {
+    val ink = MaterialTheme.colorScheme.onPrimaryContainer
+    MonevCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        border = null,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+        ) {
+            MascotView(themeId = themeId, state = StorePose, size = 64.dp, animate = false)
+            Column(verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
+                Text(
+                    text = stringResource(R.string.store_thanks_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = ink,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    text = stringResource(R.string.store_thanks_message),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink,
+                )
             }
         }
     }
 }
 
+/** One theme in the list: its cat, what it is, and either "Dipakai", "Pakai" or the way to unlock it. */
 @Composable
-private fun ThemePackCard(
+private fun ThemeRowCard(
     pack: ThemePack,
     isActive: Boolean,
     isSelecting: Boolean,
     onSelectTheme: () -> Unit,
     onUnlockTheme: () -> Unit,
 ) {
-    val palette = LocalMonevStatusPalette.current
-    val accentColor = remember(pack.accentColorHex) {
-        try {
-            Color(android.graphics.Color.parseColor(pack.accentColorHex))
-        } catch (_: Exception) {
-            palette.approved
-        }
+    val border = if (isActive) {
+        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+    } else {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     }
-    val assetName = pack.lottieAssetName ?: "themes/default_cat.json"
-    val composition by rememberLottieComposition(LottieCompositionSpec.Asset(assetName))
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = if (isActive) {
-            BorderStroke(2.dp, palette.approved)
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-        },
-    ) {
+    MonevCard(modifier = Modifier.fillMaxWidth(), border = border) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Lg),
         ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = accentColor.copy(alpha = 0.12f),
-                modifier = Modifier.size(84.dp),
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    LottieAnimation(
-                        composition = composition,
-                        iterations = LottieConstants.IterateForever,
-                        modifier = Modifier.size(72.dp),
-                    )
-                    if (!pack.isUnlocked) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(6.dp)
-                                .size(24.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Filled.Lock,
-                                    contentDescription = "Terkunci",
-                                    modifier = Modifier.size(14.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
+                MascotView(themeId = pack.id, state = StorePose, size = 64.dp, animate = false)
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(accentColor),
-                    )
-                    Text(
-                        text = pack.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    if (isActive) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = "Tema aktif",
-                            tint = palette.approved,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = pack.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(
+                        if (pack.tier == ThemeTier.FREE) R.string.store_row_tier_free else R.string.store_row_tier_supporter,
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(
                     text = pack.description,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = MonevSpacing.Xs),
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                    ) {
-                        // No price on a theme card: the one price lives on the bundle card.
-                        Text(
-                            text = if (pack.tier == ThemeTier.FREE) "Gratis" else "Supporter",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(2.dp))
+                Box(modifier = Modifier.padding(top = MonevSpacing.Md)) {
                     when {
-                        isActive -> {
-                            OutlinedButton(
-                                onClick = {},
-                                enabled = false,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                            ) {
-                                Text("Dipakai")
-                            }
-                        }
+                        isActive -> StatusChip(
+                            text = stringResource(R.string.store_row_active),
+                            tone = MonevTone.Success,
+                            icon = Icons.Filled.Check,
+                        )
 
-                        pack.isUnlocked -> {
-                            FilledTonalButton(
-                                onClick = onSelectTheme,
-                                enabled = !isSelecting,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-                            ) {
-                                Text("Pakai Tema")
-                            }
-                        }
+                        pack.isUnlocked -> ChunkyButton(
+                            text = stringResource(R.string.store_row_use),
+                            onClick = onSelectTheme,
+                            style = ChunkyButtonStyle.Tonal,
+                            enabled = !isSelecting,
+                            contentDescription = stringResource(R.string.store_row_use_desc, pack.name),
+                        )
 
-                        else -> {
-                            Button(
+                        else -> Column(verticalArrangement = Arrangement.spacedBy(MonevSpacing.Sm)) {
+                            LockedLabel(textStyle = MaterialTheme.typography.labelMedium)
+                            ChunkyButton(
+                                text = stringResource(R.string.store_row_unlock),
                                 onClick = onUnlockTheme,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Lock,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Buka Tema")
-                            }
+                                icon = Icons.Filled.Lock,
+                            )
                         }
                     }
                 }

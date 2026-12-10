@@ -1,0 +1,37 @@
+{
+ "name": "bleki",
+ "side": 797,
+ "order": [
+  "tail",
+  "body",
+  "head"
+ ],
+ "faces": [
+  "alert",
+  "happy",
+  "sleep",
+  "revision",
+  "expired"
+ ],
+ "pivots": {
+  "tail": [
+   0.5260812010216633,
+   0.8017491879298845
+  ],
+  "head": [
+   0.4195664976971265,
+   0.5299631841975069
+  ]
+ },
+ "ranges": {
+  "tail": 25,
+  "head": 15
+ },
+ "parents": {
+  "tail": "body",
+  "head": "body",
+  "arm": "body",
+  "face": "head"
+ },
+ "note": "draw in order; the layers with a pivot rotate about it; the face layer follows the head; bodyfront never moves"
+}

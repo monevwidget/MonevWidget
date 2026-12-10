@@ -12,7 +12,8 @@ Aplikasi Android ringan untuk memantau status absensi harian, progres magang, pe
 - **Notifikasi Adaptif (17:00 & 18:00–23:00):** Mengecek status harian pukul 17:00 lokal menggunakan `AlarmManager` + `WorkManager`, mengirim pengingat tiap jam hingga 23:00 jika belum absen, dan berhenti otomatis begitu absensi atau hari libur terdeteksi.
 - **Tracking Teman (opsional, saling setuju):** lihat siapa dari teman magangmu yang sudah absen hari ini dan colek lewat WhatsApp. Server hanya menyimpan nama panggilan, status hari ini, streak, dan tanggal; tidak ada token atau data SIAPkerja. Gratis 5 teman, supporter hingga 50. Lihat `backend/README.md` (batas tulis KV sebelum deploy).
 - **Auto-Input 23:50 (opsional, mati secara default):** jaring pengaman kalau lupa absen. Kamu menulis draft laporan untuk hari itu, diingatkan pukul 23:30, dan draft hanya dikirim pukul 23:50 bila absen masih kosong, bukan hari libur, dan kamu sudah mengaktifkannya. Tidak ada template yang diulang antar hari dan lokasi tidak dikirim. Tombol "Uji coba" menjalankan semua pemeriksaan tanpa mengirim apa pun.
-- **Tema Hybrid & Donasi Mayar.id:** Mendukung tema tambahan (`pixel_cat`, `retro_bot`, `cyber_shiba`, `kawaii_blob`), semuanya terbuka dengan satu paket supporter Rp10.000 (lisensi lama Rp5.000 dan Rp25.000 tetap berlaku penuh), melalui backend Cloudflare Workers + Mayar.id QRIS yang menerbitkan lisensi bertanda tangan **Ed25519** untuk verifikasi offline di perangkat.
+- **Cek pembaruan dari dalam aplikasi:** menu **Tentang Aplikasi** bisa mengecek rilis terbaru di GitHub Releases, mengunduh APK-nya, memeriksa bahwa paketnya MonevWidget dengan penanda tangan yang sama (dan SHA-256 yang dicantumkan GitHub), baru membuka pemasang Android. Pengecekan otomatis (paling sering sekali sehari) bisa dimatikan; yang terlihat GitHub hanya alamat internetmu.
+- **Kucing Pendamping & Donasi Mayar.id:** Kucing bawaan gratis, plus tujuh kucing tambahan (Moci, Chlowie, Mbul, Cimol, Supri, Bejo, Bleki) yang ekor, kepala, dan lengannya bergerak sendiri. Semuanya terbuka dengan satu paket supporter Rp10.000 (lisensi lama Rp5.000 dan Rp25.000 tetap berlaku penuh), melalui backend Cloudflare Workers + Mayar.id QRIS yang menerbitkan lisensi bertanda tangan **Ed25519** untuk verifikasi offline di perangkat.
 
 ---
 
@@ -32,6 +33,17 @@ Untuk memastikan APK yang Anda pasang benar-benar berasal dari repository ini da
    gh attestation verify MonevWidget-*.apk --owner <github-owner>
    ```
    Setiap rilis resmi menghasilkan build provenance attestation melalui `actions/attest-build-provenance` pada workflow `.github/workflows/ci-release.yml`.
+
+---
+
+## Pembaruan dari Dalam Aplikasi
+
+- Aplikasi membaca `releases/latest` milik repository ini lewat API publik GitHub (tanpa akun, tanpa token, tanpa mengirim data pribadi). Rilis draft dan pre-release dilewati.
+- APK yang dipakai adalah aset `MonevWidget-<versi>.apk` (aset `-unsigned` tidak pernah ditawarkan). Alamat unduhannya harus diawali `https://github.com/monevwidget/MonevWidget/releases/download/`; alamat lain ditolak.
+- Sebelum pemasang Android dibuka, file yang terunduh diperiksa: ukuran dan SHA-256 sesuai daftar GitHub, nama paket sama, `versionCode` lebih besar, dan sertifikat penanda tangan sama dengan aplikasi yang sedang berjalan. Kalau ada satu yang gagal, file dibuang.
+- Android tetap meminta persetujuan: sekali untuk izin "pasang aplikasi dari sumber ini", dan setiap kali di layar pemasang. Pembaruan menimpa aplikasi lama, jadi login dan pengaturan tetap ada.
+- Build uji bisa diarahkan ke server lokal dengan `-PMONEV_UPDATE_API_URL=...` dan `-PMONEV_UPDATE_DOWNLOAD_PREFIX=...`; build rilis tidak memakainya.
+- Build lama yang dipasang sebelum fitur ini ada tidak punya pengecek, jadi rilis pertama yang membawanya (v0.1.0) harus dipasang manual sekali. `versionCode` tetap naik terus (5 untuk v0.1.0) supaya Android mau menimpa build lama.
 
 ---
 

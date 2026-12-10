@@ -98,33 +98,55 @@ object WidgetThemeAssets {
         themeId: String,
         state: WidgetMascotState,
     ): Int = when (resolveThemeId(themeId)) {
-        "pixel_cat" -> when (state) {
-            WidgetMascotState.ALERT_RED -> R.drawable.widget_pixel_cat_alert
-            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_pixel_cat_happy
-            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_pixel_cat_holiday
-            WidgetMascotState.FIX_REVISION -> R.drawable.widget_pixel_cat_revision
-            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_pixel_cat_expired
+        // 256 px on its own cream disc: small enough for RemoteViews, and the widget surface is tinted per state.
+        "moci" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_moci_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_moci_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_moci_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_moci_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_moci_expired
         }
-        "retro_bot" -> when (state) {
-            WidgetMascotState.ALERT_RED -> R.drawable.widget_retro_bot_alert
-            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_retro_bot_happy
-            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_retro_bot_holiday
-            WidgetMascotState.FIX_REVISION -> R.drawable.widget_retro_bot_revision
-            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_retro_bot_expired
+        "chlowie" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_chlowie_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_chlowie_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_chlowie_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_chlowie_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_chlowie_expired
         }
-        "cyber_shiba" -> when (state) {
-            WidgetMascotState.ALERT_RED -> R.drawable.widget_cyber_shiba_alert
-            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_cyber_shiba_happy
-            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_cyber_shiba_holiday
-            WidgetMascotState.FIX_REVISION -> R.drawable.widget_cyber_shiba_revision
-            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_cyber_shiba_expired
+        "mbul" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_mbul_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_mbul_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_mbul_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_mbul_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_mbul_expired
         }
-        "kawaii_blob" -> when (state) {
-            WidgetMascotState.ALERT_RED -> R.drawable.widget_kawaii_blob_alert
-            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_kawaii_blob_happy
-            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_kawaii_blob_holiday
-            WidgetMascotState.FIX_REVISION -> R.drawable.widget_kawaii_blob_revision
-            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_kawaii_blob_expired
+        "cimol" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_cimol_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_cimol_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_cimol_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_cimol_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_cimol_expired
+        }
+        "supri" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_supri_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_supri_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_supri_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_supri_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_supri_expired
+        }
+        "bejo" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_bejo_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_bejo_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_bejo_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_bejo_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_bejo_expired
+        }
+        "bleki" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_bleki_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_bleki_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_bleki_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_bleki_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_bleki_expired
         }
         else -> when (state) {
             WidgetMascotState.ALERT_RED -> R.drawable.widget_default_cat_alert
@@ -133,6 +155,67 @@ object WidgetThemeAssets {
             WidgetMascotState.FIX_REVISION -> R.drawable.widget_default_cat_revision
             WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_default_cat_expired
         }
+    }
+
+    /**
+     * Larger art for roomy places such as the dashboard hero (512 px, no disc). Themes that only have one set of
+     * drawables, the vector ones, use the same drawable as the widget.
+     */
+    @DrawableRes
+    fun getLargeMascotDrawable(
+        themeId: String,
+        state: WidgetMascotState,
+    ): Int = when (resolveThemeId(themeId)) {
+        "moci" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.moci_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.moci_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.moci_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.moci_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.moci_expired
+        }
+        "chlowie" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.chlowie_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.chlowie_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.chlowie_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.chlowie_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.chlowie_expired
+        }
+        "mbul" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.mbul_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.mbul_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.mbul_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.mbul_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.mbul_expired
+        }
+        "cimol" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.cimol_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.cimol_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.cimol_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.cimol_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.cimol_expired
+        }
+        "supri" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.supri_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.supri_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.supri_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.supri_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.supri_expired
+        }
+        "bejo" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.bejo_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.bejo_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.bejo_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.bejo_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.bejo_expired
+        }
+        "bleki" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.bleki_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.bleki_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.bleki_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.bleki_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.bleki_expired
+        }
+        else -> getMascotDrawable(themeId, state)
     }
 
     /**

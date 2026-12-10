@@ -3,4 +3,65 @@
     <string name="widget_name">Monev MagangHub</string>
     <string name="widget_description">Pantau status absen harian dan progres magang MagangHub Kemnaker.</string>
     <string name="widget_loading">Memuat status magang...</string>
+
+    <!-- Dashboard: top bar and loading -->
+    <string name="dash_refresh">Sinkronkan data</string>
+    <string name="dash_about">Tentang aplikasi</string>
+    <string name="dash_loading_title">Memuat data magang</string>
+    <string name="boot_checking_session">Memeriksa sesi SIAPkerja...</string>
+    <string name="dash_loading_message">Sebentar ya, kucing lagi mengecek.</string>
+
+    <!-- Dashboard: hero, one block per attendance state -->
+    <string name="dash_hero_default_company">Peserta MagangHub</string>
+    <string name="dash_hero_checked_in_title">Sudah absen hari ini</string>
+    <string name="dash_hero_checked_in_message">Laporan hari ini sudah tercatat. Pengingat malam berhenti.</string>
+    <string name="dash_hero_absent_title">Belum absen hari ini</string>
+    <string name="dash_hero_absent_message">Isi absen dan logbook sebelum 23:59 WIB.</string>
+    <string name="dash_hero_revision_title">Logbook perlu perbaikan</string>
+    <string name="dash_hero_revision_message">Mentor meminta revisi. Perbarui di portal Monev.</string>
+    <string name="dash_hero_holiday_title">Hari ini libur</string>
+    <string name="dash_hero_holiday_named_title">Libur: %1$s</string>
+    <string name="dash_hero_holiday_message">Tidak ada kewajiban absen hari ini. Selamat istirahat.</string>
+    <string name="dash_hero_expired_title">Sesi habis</string>
+    <string name="dash_hero_expired_message">Login ulang supaya widget dan pengingat tetap sinkron.</string>
+    <string name="dash_hero_action_portal">Buka portal Monev</string>
+    <string name="dash_hero_action_relogin">Login ulang SIAPkerja</string>
+
+    <!-- Dashboard: sections and cards -->
+    <string name="dash_section_attention">Perlu dicek</string>
+    <string name="dash_section_progress">Perjalananmu</string>
+    <string name="dash_section_more">Fitur tambahan</string>
+    <string name="dash_section_personal">Personalisasi</string>
+    <string name="dash_last_synced">Diperbarui %1$s</string>
+    <string name="dash_offline_cache">Data cache offline</string>
+    <string name="dash_progress_title">Progres magang</string>
+    <string name="dash_progress_detail">%1$d dari %2$d hari selesai (%3$s s/d %4$s)</string>
+    <string name="dash_metric_remaining">Sisa hari</string>
+    <string name="dash_metric_streak">Streak absen</string>
+    <string name="dash_metric_status">Status</string>
+    <string name="dash_days_value">%1$d hari</string>
+    <string name="dash_status_active">Aktif</string>
+    <string name="dash_status_inactive">Nonaktif</string>
+    <string name="dash_status_upcoming">Belum mulai</string>
+    <string name="dash_history_title">Riwayat 7 hari terakhir</string>
+    <string name="dash_history_empty">Belum ada riwayat absen 7 hari terakhir.</string>
+    <string name="dash_legend_present">Hadir</string>
+    <string name="dash_legend_revision">Revisi</string>
+    <string name="dash_legend_absent">Absen</string>
+    <string name="dash_legend_holiday">Libur</string>
+    <string name="dash_legend_empty">Kosong</string>
+    <string name="dash_error_retry">Muat ulang</string>
+    <string name="dash_error_close">Tutup</string>
+    <string name="dash_readiness_title">Kesiapan pengingat %1$d/%2$d</string>
+    <string name="dash_readiness_message">Masih ada pengaturan HP yang menentukan apakah pengingat berbunyi.</string>
+    <string name="dash_readiness_action">Atur</string>
+    <string name="dash_autosubmit_title">Auto-Input 23:50</string>
+    <string name="dash_autosubmit_message">Jaring pengaman kalau lupa absen. Opsional.</string>
+    <string name="dash_friends_title">Tracking Teman</string>
+    <string name="dash_friends_message">Lihat siapa yang sudah absen. Saling setuju.</string>
+    <string name="dash_theme_label">Tema kucing</string>
+    <string name="dash_theme_action">Ganti tema</string>
+    <string name="dash_widget_action">Pasang widget</string>
+    <string name="dash_widget_fallback_long_press">Tekan lama layar beranda, pilih Widget, lalu pilih Monev MagangHub.</string>
+    <string name="dash_widget_fallback_unsupported">Launcher tidak mendukung pin otomatis. Tambahkan lewat menu Widget di layar beranda.</string>
 </resources>
