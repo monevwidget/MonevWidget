@@ -63,7 +63,7 @@ import kotlinx.coroutines.CancellationException
  */
 class MonevWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(COMPACT_SIZE, DETAIL_SIZE),
+        setOf(COMPACT_SIZE, COMPACT_TALL_SIZE, DETAIL_SIZE),
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -125,6 +125,7 @@ class MonevWidget : GlanceAppWidget() {
 
     companion object {
         private val COMPACT_SIZE = DpSize(110.dp, 110.dp)
+        private val COMPACT_TALL_SIZE = DpSize(110.dp, 190.dp)
         private val DETAIL_SIZE = DpSize(210.dp, 110.dp)
     }
 }
@@ -175,6 +176,11 @@ private fun CompactWidgetLayout(
     val progressFraction = (progressPercent / 100f).coerceIn(0f, 1f)
     val content = dayNight(palette.content, palette.contentNight)
 
+    // A 2x2 cell is tight; a taller placement (the COMPACT_TALL_SIZE bucket) gets a bigger cat and a second line
+    // instead of empty space. Responsive reports the nearest declared size, so the sizes here are fixed on purpose.
+    val roomy = LocalSize.current.height >= 150.dp
+    val mascotSize = if (roomy) 72.dp else 48.dp
+
     Column(
         modifier = modifier,
         verticalAlignment = Alignment.Vertical.Top,
@@ -187,24 +193,35 @@ private fun CompactWidgetLayout(
             Image(
                 provider = ImageProvider(appearance.mascotDrawableRes),
                 contentDescription = appearance.headline,
-                modifier = GlanceModifier.size(48.dp),
+                modifier = GlanceModifier.size(mascotSize),
                 contentScale = ContentScale.Fit,
             )
             Spacer(modifier = GlanceModifier.defaultWeight())
             RefreshIconButton(palette)
         }
 
-        Spacer(modifier = GlanceModifier.height(2.dp))
+        Spacer(modifier = GlanceModifier.height(if (roomy) 6.dp else 2.dp))
 
         Text(
             text = appearance.headline,
             style = TextStyle(
                 color = content,
-                fontSize = 14.sp,
+                fontSize = if (roomy) 18.sp else 14.sp,
                 fontWeight = FontWeight.Bold,
             ),
             maxLines = 1,
         )
+        if (roomy && snapshot != null) {
+            Text(
+                text = "${snapshot.remainingDays} hari lagi · streak ${snapshot.currentStreak}",
+                style = TextStyle(
+                    color = content,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
+                ),
+                maxLines = 1,
+            )
+        }
 
         Spacer(modifier = GlanceModifier.defaultWeight())
 
