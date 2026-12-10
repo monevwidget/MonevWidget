@@ -43,7 +43,7 @@ Untuk memastikan APK yang Anda pasang benar-benar berasal dari repository ini da
 - Sebelum pemasang Android dibuka, file yang terunduh diperiksa: ukuran dan SHA-256 sesuai daftar GitHub, nama paket sama, `versionCode` lebih besar, dan sertifikat penanda tangan sama dengan aplikasi yang sedang berjalan. Kalau ada satu yang gagal, file dibuang.
 - Android tetap meminta persetujuan: sekali untuk izin "pasang aplikasi dari sumber ini", dan setiap kali di layar pemasang. Pembaruan menimpa aplikasi lama, jadi login dan pengaturan tetap ada.
 - Build uji bisa diarahkan ke server lokal dengan `-PMONEV_UPDATE_API_URL=...` dan `-PMONEV_UPDATE_DOWNLOAD_PREFIX=...`; build rilis tidak memakainya.
-- Versi yang dipasang sebelum fitur ini ada (1.0.3 dan lebih lama) tidak punya pengecek, jadi rilis pertama yang membawanya harus dipasang manual sekali.
+- Build lama yang dipasang sebelum fitur ini ada tidak punya pengecek, jadi rilis pertama yang membawanya (v0.1.0) harus dipasang manual sekali. `versionCode` tetap naik terus (5 untuk v0.1.0) supaya Android mau menimpa build lama.
 
 ---
 

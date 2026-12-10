@@ -21,8 +21,10 @@ android {
         applicationId = "id.monev.widget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        // First public release is 0.1.0. versionCode keeps counting up from the earlier 1.0.x builds (4), because
+        // Android refuses to install a lower code over a higher one.
+        versionCode = 5
+        versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
