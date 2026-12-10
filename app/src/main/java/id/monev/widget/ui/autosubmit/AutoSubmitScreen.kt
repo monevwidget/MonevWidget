@@ -1,64 +1,124 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+
 package id.monev.widget.ui.autosubmit
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.monev.widget.R
 import id.monev.widget.domain.repository.AutoSubmitReport
+import id.monev.widget.domain.repository.FailureKind
+import id.monev.widget.domain.repository.ThemeCatalog
 import id.monev.widget.domain.usecase.AutoSubmitGuard
+import id.monev.widget.ui.components.ChunkyButton
+import id.monev.widget.ui.components.ChunkyButtonStyle
+import id.monev.widget.ui.components.MascotView
+import id.monev.widget.ui.components.MonevCard
+import id.monev.widget.ui.components.MonevTone
+import id.monev.widget.ui.components.SectionHeader
+import id.monev.widget.ui.components.StatusChip
+import id.monev.widget.ui.components.colors
+import id.monev.widget.ui.theme.MonevSpacing
+import id.monev.widget.widget.WidgetMascotState
+import kotlinx.coroutines.launch
 
-private const val DECLARATION =
+/** The official wording Monev asks for. It is passed into strings as an argument so it is never reworded. */
+internal const val DECLARATION =
     "Saya menyatakan telah meninjau dan memastikan isian laporan ini sudah benar"
 
+/** Everything the Auto-Input screen can do, so the stateless content renders without a view model. */
+internal data class AutoSubmitActions(
+    val onNavigateBack: () -> Unit = {},
+    val onToggleEnabled: (Boolean) -> Unit = {},
+    val onSkipTodayChange: (Boolean) -> Unit = {},
+    val onFieldChange: (DraftField, String) -> Unit = { _, _ -> },
+    val onSaveDraft: () -> Unit = {},
+    val onDryRun: () -> Unit = {},
+    val onRequestSend: () -> Unit = {},
+    val onConfirmSend: () -> Unit = {},
+    val onDismissSendConfirm: () -> Unit = {},
+    val onConfirmEnable: () -> Unit = {},
+    val onDismissDisclaimer: () -> Unit = {},
+    val onOpenAlarmSettings: () -> Unit = {},
+    val onCopyDetails: (String) -> Unit = {},
+)
+
 /** Opt-in settings and same-day draft editor for the 23:50 safety net. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AutoSubmitScreen(
     viewModel: AutoSubmitViewModel,
@@ -67,6 +127,7 @@ fun AutoSubmitScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPlatform() }
@@ -78,15 +139,67 @@ fun AutoSubmitScreen(
         }
     }
 
+    AutoSubmitContent(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        actions = AutoSubmitActions(
+            onNavigateBack = onNavigateBack,
+            onToggleEnabled = { on -> if (on) viewModel.requestEnable() else viewModel.disable() },
+            onSkipTodayChange = viewModel::setSkipToday,
+            onFieldChange = viewModel::onFieldChange,
+            onSaveDraft = viewModel::saveDraft,
+            onDryRun = viewModel::runDryRun,
+            onRequestSend = viewModel::requestSend,
+            onConfirmSend = viewModel::confirmSend,
+            onDismissSendConfirm = viewModel::dismissSendConfirm,
+            onConfirmEnable = viewModel::confirmEnable,
+            onDismissDisclaimer = viewModel::dismissDisclaimer,
+            onOpenAlarmSettings = { openExactAlarmSettings(context) },
+            onCopyDetails = { text ->
+                copyDetails(context, text)
+                // Android 13 and newer confirm a copy on their own; older versions stay silent.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.autosubmit_result_copied)) }
+                }
+            },
+        ),
+        modifier = modifier,
+    )
+}
+
+/**
+ * The Auto-Input screen without a view model, so previews and screenshot tests can render any state.
+ * Every enabled/disabled rule here is the one the screen always had; only the look changed.
+ */
+@Composable
+internal fun AutoSubmitContent(
+    state: AutoSubmitUiState,
+    snackbarHostState: SnackbarHostState,
+    actions: AutoSubmitActions,
+    modifier: Modifier = Modifier,
+    themeId: String = ThemeCatalog.DEFAULT_THEME_ID,
+    animate: Boolean = true,
+) {
+    val minLength = AutoSubmitGuard.MIN_FIELD_LENGTH
+    val sendHint = when {
+        state.isSending || state.canSendNow -> null
+        !state.settings.enabled -> stringResource(R.string.autosubmit_send_need_enable)
+        !state.draftIsValid -> stringResource(R.string.autosubmit_send_need_valid, minLength)
+        !state.draftSaved -> stringResource(R.string.autosubmit_send_need_saved)
+        else -> null
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Auto-Input 23:50", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                title = { Text(text = stringResource(R.string.autosubmit_title), style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+                    IconButton(onClick = actions.onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.autosubmit_back))
                     }
                 },
             )
@@ -96,242 +209,805 @@ fun AutoSubmitScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = MonevSpacing.Lg, vertical = MonevSpacing.Md),
+            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
         ) {
-            item(key = "intro") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Jaring pengaman kalau lupa absen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(
-                            "Kamu menulis laporan hari ini di sini. Pukul 23:30 kamu diingatkan dan bisa kirim sekarang, edit, atau lewati. " +
-                                "Kalau absen masih kosong pukul 23:50, draft itu dikirim atas namamu. Hanya draft yang kamu tulis untuk hari ini yang pernah dikirim: " +
-                                "tidak ada template yang diulang antar hari. Lokasi tidak dikirim.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
+            item(key = "intro") { SummaryCard(themeId = themeId, animate = animate) }
 
-            item(key = "toggle") {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Aktifkan auto-input", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text(
-                                    if (state.settings.enabled) "Aktif" else "Mati (default)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(
-                                checked = state.settings.enabled,
-                                onCheckedChange = { on -> if (on) viewModel.requestEnable() else viewModel.disable() },
-                            )
-                        }
-                        if (!state.canScheduleExactAlarms && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            Text(
-                                "Alarm tepat waktu belum diizinkan, jadi pengiriman pukul 23:50 tidak bisa dijamin dan tidak akan diaktifkan.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                            OutlinedButton(onClick = {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            }) { Text("Buka pengaturan alarm") }
-                        }
-                        if (state.settings.enabled) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Lewati hari ini (${state.today})", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                Switch(
-                                    checked = state.settings.skipDate == state.today,
-                                    onCheckedChange = viewModel::setSkipToday,
-                                )
-                            }
-                        }
-                        state.settings.lastResultSummary?.let {
-                            Text("Terakhir: $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
+            item(key = "toggle") { SwitchCard(state = state, actions = actions) }
 
+            item(key = "delay_note") { AlarmDelayCard() }
+
+            item(key = "draft_title") { SectionHeader(title = stringResource(R.string.autosubmit_draft_title)) }
             item(key = "draft") {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Draft laporan untuk ${state.today}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        DraftTextField("Uraian aktivitas", state.activityLog) { viewModel.onFieldChange(DraftField.ACTIVITY, it) }
-                        DraftTextField("Pembelajaran yang diperoleh", state.lessonLearned) { viewModel.onFieldChange(DraftField.LESSON, it) }
-                        DraftTextField("Kendala yang dialami", state.obstacles) { viewModel.onFieldChange(DraftField.OBSTACLES, it) }
-                        Text(
-                            if (state.draftSaved) "Tersimpan." else "Belum disimpan.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = viewModel::saveDraft) { Text("Simpan draft") }
-                            OutlinedButton(onClick = viewModel::runDryRun, enabled = !state.isRunningDryRun) {
-                                Text(if (state.isRunningDryRun) "Memeriksa..." else "Uji coba (tidak mengirim)")
-                            }
-                        }
-                        FilledTonalButton(onClick = viewModel::requestSend, enabled = !state.isSending) {
-                            if (state.isSending) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Mengirim...")
-                            } else {
-                                Text("Kirim sekarang (nyata)")
-                            }
-                        }
-                        Text(
-                            "Mengirim absen dan laporan ke Monev saat ini juga, lewat jalur yang sama dengan pengiriman otomatis.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                DraftCard(
+                    state = state,
+                    onFieldChange = actions.onFieldChange,
+                    onSaveDraft = actions.onSaveDraft,
+                )
             }
 
-            state.sendResult?.let { report ->
-                item(key = "send_result") { SendResultCard(report) }
+            item(key = "check_title") { SectionHeader(title = stringResource(R.string.autosubmit_section_check)) }
+            item(key = "dry_run_action") {
+                DryRunActionCard(isRunning = state.isRunningDryRun, onDryRun = actions.onDryRun)
             }
-
+            // Each result sits right under the action that produced it, so it is on screen when it appears.
             state.dryRun?.let { report ->
                 item(key = "dry_run") { DryRunCard(report) }
+            }
+            item(key = "send_action") {
+                RealSendCard(
+                    isSending = state.isSending,
+                    hint = sendHint,
+                    onRequestSend = actions.onRequestSend,
+                )
+            }
+            state.sendResult?.let { report ->
+                item(key = "send_result") { SendResultCard(report = report, onCopyDetails = actions.onCopyDetails) }
             }
         }
     }
 
     if (state.showSendConfirm) {
         AlertDialog(
-            onDismissRequest = viewModel::dismissSendConfirm,
-            title = { Text("Kirim ke Monev sekarang?") },
+            onDismissRequest = actions.onDismissSendConfirm,
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = MaterialTheme.shapes.large,
+            title = { Text(stringResource(R.string.autosubmit_confirm_title)) },
             text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("Ini mengirim absen \"Hadir\" dan laporan untuk ${state.today} SEKARANG. Setelah terkirim, perubahan dilakukan lewat portal.")
-                    Text("Uraian aktivitas:", fontWeight = FontWeight.Bold)
-                    Text(state.activityLog.trim())
-                    Text("Pembelajaran yang diperoleh:", fontWeight = FontWeight.Bold)
-                    Text(state.lessonLearned.trim())
-                    Text("Kendala yang dialami:", fontWeight = FontWeight.Bold)
-                    Text(state.obstacles.trim())
-                    Text("Lokasi tidak dikirim.", style = MaterialTheme.typography.labelMedium)
-                    Text("\"$DECLARATION\" — dengan menekan Kirim, kamu menyatakan hal yang sama.", style = MaterialTheme.typography.labelMedium)
-                }
+                SendConfirmBody(
+                    today = state.today,
+                    activityLog = state.activityLog,
+                    lessonLearned = state.lessonLearned,
+                    obstacles = state.obstacles,
+                )
             },
-            confirmButton = { TextButton(onClick = viewModel::confirmSend) { Text("Kirim sekarang") } },
-            dismissButton = { TextButton(onClick = viewModel::dismissSendConfirm) { Text("Batal") } },
+            confirmButton = {
+                TextButton(onClick = actions.onConfirmSend) { Text(stringResource(R.string.autosubmit_confirm_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = actions.onDismissSendConfirm) { Text(stringResource(R.string.autosubmit_cancel)) }
+            },
         )
     }
 
     if (state.showDisclaimer) {
         AlertDialog(
-            onDismissRequest = viewModel::dismissDisclaimer,
-            title = { Text("Baca dulu sebelum mengaktifkan") },
-            text = {
-                Text(
-                    "Auto-input mengirim absen dan laporan harian atas namamu pukul 23:50 bila kamu lupa, memakai draft yang KAMU tulis untuk hari itu.\n\n" +
-                        "Hanya dikirim jika: absen hari ini belum tercatat, bukan hari libur, draft untuk hari ini dan tiap kolom minimal ${AutoSubmitGuard.MIN_FIELD_LENGTH} karakter, " +
-                        "teksnya berbeda dari laporan terakhir, dan kamu tidak memilih lewati.\n\n" +
-                        "Portal Monev meminta pernyataan: \"$DECLARATION\". Dengan mengaktifkan ini kamu menyatakan hal yang sama untuk draft yang kamu simpan. " +
-                        "Kamu tetap bertanggung jawab penuh atas isinya. Jangan aktifkan bila di hari itu kamu tidak bekerja atau isi draft tidak benar.",
-                )
+            onDismissRequest = actions.onDismissDisclaimer,
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = MaterialTheme.shapes.large,
+            title = { Text(stringResource(R.string.autosubmit_notice_title)) },
+            text = { EnableNoticeBody() },
+            confirmButton = {
+                TextButton(onClick = actions.onConfirmEnable) { Text(stringResource(R.string.autosubmit_notice_action)) }
             },
-            confirmButton = { TextButton(onClick = viewModel::confirmEnable) { Text("Saya mengerti, aktifkan") } },
-            dismissButton = { TextButton(onClick = viewModel::dismissDisclaimer) { Text("Batal") } },
+            dismissButton = {
+                TextButton(onClick = actions.onDismissDisclaimer) { Text(stringResource(R.string.autosubmit_cancel)) }
+            },
         )
     }
 }
 
+/** A tappable "Pelajari" row that reveals detail below it. Kept private here until a shared expander exists. */
+@Composable
+private fun AutoInputLearnMore(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val state = stringResource(if (expanded) R.string.autosubmit_state_expanded else R.string.autosubmit_state_collapsed)
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = MonevSpacing.TouchTarget)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(role = Role.Button, onClick = onToggle)
+                .semantics { stateDescription = state },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
+        ) {
+            Text(
+                text = stringResource(R.string.autosubmit_learn_more),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                modifier = Modifier.padding(bottom = MonevSpacing.Sm),
+                verticalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+private fun autoSubmitFieldColors() = OutlinedTextFieldDefaults.colors(
+    unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
+)
+
+@Composable
+private fun autoSubmitSwitchColors() = SwitchDefaults.colors(
+    checkedTrackColor = MaterialTheme.colorScheme.primary,
+    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+    checkedBorderColor = MaterialTheme.colorScheme.primary,
+    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+/** One sentence about what this does; the rest of the old intro lives behind "Pelajari". */
+@Composable
+private fun SummaryCard(themeId: String, animate: Boolean) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    MonevCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+        ) {
+            MascotView(themeId = themeId, state = WidgetMascotState.HAPPY_GREEN, size = 56.dp, animate = animate)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = stringResource(R.string.autosubmit_summary_title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = stringResource(R.string.autosubmit_summary_text),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        AutoInputLearnMore(
+            expanded = expanded,
+            onToggle = { expanded = !expanded },
+            modifier = Modifier.padding(top = MonevSpacing.Xs),
+        ) {
+            listOf(
+                R.string.autosubmit_summary_reminder,
+                R.string.autosubmit_summary_today_only,
+                R.string.autosubmit_summary_location,
+            ).forEach { res ->
+                Text(
+                    text = stringResource(res),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** A labelled switch whose whole row is the touch target. [onCheckedChange] is called with the wanted new value. */
+@Composable
+private fun SwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = MonevSpacing.TouchTarget)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
+            Text(text = title, style = MaterialTheme.typography.titleSmall)
+            subtitle?.invoke()
+        }
+        Switch(checked = checked, onCheckedChange = null, colors = autoSubmitSwitchColors())
+    }
+}
+
+@Composable
+private fun SwitchCard(state: AutoSubmitUiState, actions: AutoSubmitActions) {
+    val showExactAlarmWarning = !state.canScheduleExactAlarms && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    MonevCard(modifier = Modifier.fillMaxWidth()) {
+        SwitchRow(
+            title = stringResource(R.string.autosubmit_toggle_title),
+            checked = state.settings.enabled,
+            onCheckedChange = actions.onToggleEnabled,
+            subtitle = {
+                if (state.settings.enabled) {
+                    StatusChip(text = stringResource(R.string.autosubmit_state_on), tone = MonevTone.Success)
+                } else {
+                    StatusChip(text = stringResource(R.string.autosubmit_state_off), tone = MonevTone.Neutral)
+                }
+            },
+        )
+        if (showExactAlarmWarning) {
+            val colors = MonevTone.Alert.colors()
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = colors.container,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = MonevSpacing.Md),
+            ) {
+                Column(modifier = Modifier.padding(MonevSpacing.Md)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm)) {
+                        Icon(
+                            imageVector = Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = colors.content,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.autosubmit_exact_alarm_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.content,
+                        )
+                    }
+                    ChunkyButton(
+                        text = stringResource(R.string.autosubmit_exact_alarm_action),
+                        onClick = actions.onOpenAlarmSettings,
+                        style = ChunkyButtonStyle.Outline,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = MonevSpacing.Md),
+                    )
+                }
+            }
+        }
+        if (state.settings.enabled) {
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(vertical = MonevSpacing.Xs),
+            )
+            SwitchRow(
+                title = stringResource(R.string.autosubmit_skip_today, state.today),
+                checked = state.settings.skipDate == state.today,
+                onCheckedChange = actions.onSkipTodayChange,
+            )
+        }
+        state.settings.lastResultSummary?.let {
+            Text(
+                text = stringResource(R.string.autosubmit_last_result, it),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = MonevSpacing.Sm),
+            )
+        }
+    }
+}
+
+/** Honest about the phone: some devices hold these alarms, so Auto-Input is never the only safety net. */
+@Composable
+private fun AlarmDelayCard() {
+    val colors = MonevTone.Warning.colors()
+    MonevCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = colors.container,
+        border = null,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md)) {
+            Icon(imageVector = Icons.Filled.Warning, contentDescription = null, tint = colors.content)
+            Column(verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
+                Text(
+                    text = stringResource(R.string.autosubmit_delay_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.content,
+                )
+                Text(
+                    text = stringResource(R.string.autosubmit_delay_text),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.content,
+                )
+                Text(
+                    text = stringResource(R.string.autosubmit_delay_advice),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.content,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DraftCard(
+    state: AutoSubmitUiState,
+    onFieldChange: (DraftField, String) -> Unit,
+    onSaveDraft: () -> Unit,
+) {
+    MonevCard(modifier = Modifier.fillMaxWidth()) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.draftSaved) {
+                StatusChip(text = stringResource(R.string.autosubmit_draft_saved), tone = MonevTone.Success)
+            } else {
+                StatusChip(
+                    text = stringResource(R.string.autosubmit_draft_unsaved),
+                    tone = MonevTone.Warning,
+                    icon = Icons.Filled.Warning,
+                )
+            }
+            if (state.today.isNotBlank()) {
+                Text(
+                    text = stringResource(R.string.autosubmit_draft_for, state.today),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Column(
+            modifier = Modifier.padding(top = MonevSpacing.Md),
+            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+        ) {
+            DraftTextField(stringResource(R.string.autosubmit_field_activity), state.activityLog) {
+                onFieldChange(DraftField.ACTIVITY, it)
+            }
+            DraftTextField(stringResource(R.string.autosubmit_field_lesson), state.lessonLearned) {
+                onFieldChange(DraftField.LESSON, it)
+            }
+            DraftTextField(stringResource(R.string.autosubmit_field_obstacles), state.obstacles) {
+                onFieldChange(DraftField.OBSTACLES, it)
+            }
+        }
+        ChunkyButton(
+            text = stringResource(R.string.autosubmit_save),
+            onClick = onSaveDraft,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Md),
+        )
+    }
+}
+
+/** A labelled field with a live counter against the 100-character minimum; the words say it too, not only the colour. */
 @Composable
 private fun DraftTextField(label: String, value: String, onChange: (String) -> Unit) {
+    val count = value.trim().length
+    val minimum = AutoSubmitGuard.MIN_FIELD_LENGTH
+    val enough = count >= minimum
+    val counterColor = if (enough) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    val counterDescription = stringResource(R.string.autosubmit_counter_description, count, minimum)
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         supportingText = {
-            val count = value.trim().length
-            Text(
-                "$count/${AutoSubmitGuard.MIN_FIELD_LENGTH} karakter minimal",
-                color = if (count >= AutoSubmitGuard.MIN_FIELD_LENGTH) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) { contentDescription = counterDescription },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
+                ) {
+                    if (enough) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = counterColor,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(text = stringResource(R.string.autosubmit_counter_ok), color = counterColor)
+                    } else {
+                        Text(text = stringResource(R.string.autosubmit_counter_short, minimum - count), color = counterColor)
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.autosubmit_counter, count, minimum),
+                    color = counterColor,
+                    modifier = Modifier.padding(start = MonevSpacing.Sm),
+                )
+            }
         },
         minLines = 3,
+        colors = autoSubmitFieldColors(),
         modifier = Modifier.fillMaxWidth(),
     )
 }
 
-/** Outcome of a real send. A failure shows everything needed to report it: HTTP status, server message, request id. */
+/** The safe action: runs every check and builds the request, sends nothing. Same enabled rule as before. */
 @Composable
-private fun SendResultCard(report: AutoSubmitReport) {
-    val container = when (report) {
-        is AutoSubmitReport.Submitted -> MaterialTheme.colorScheme.primaryContainer
-        is AutoSubmitReport.Failed -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.surfaceVariant
+private fun DryRunActionCard(isRunning: Boolean, onDryRun: () -> Unit) {
+    MonevCard(modifier = Modifier.fillMaxWidth()) {
+        Text(text = stringResource(R.string.autosubmit_dry_title), style = MaterialTheme.typography.titleSmall)
+        Text(
+            text = stringResource(R.string.autosubmit_dry_text),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ChunkyButton(
+            text = stringResource(if (isRunning) R.string.autosubmit_dry_running else R.string.autosubmit_dry_action),
+            onClick = onDryRun,
+            style = ChunkyButtonStyle.Tonal,
+            enabled = !isRunning,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Md),
+        )
+        if (isRunning) {
+            LinearProgressIndicator(modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Sm))
+        }
     }
-    Card(
+}
+
+/**
+ * The real send, set apart in a warning panel and drawn as an outlined button with a send icon, so it never looks like
+ * the next harmless step. It stays enabled whenever nothing is sending: tapping it while the draft is not ready makes the
+ * view model explain why, and [hint] says the same without a tap.
+ */
+@Composable
+private fun RealSendCard(isSending: Boolean, hint: String?, onRequestSend: () -> Unit) {
+    val colors = MonevTone.Warning.colors()
+    MonevCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = container),
+        containerColor = colors.container,
+        border = null,
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            when (report) {
-                is AutoSubmitReport.Submitted -> {
-                    Text("Berhasil dikirim", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Absen dan laporan ${report.date} tercatat di Monev" + if (report.verified) " (dipastikan dengan membaca ulang)." else ".",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                is AutoSubmitReport.Failed -> {
-                    Text("GAGAL", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(report.message, style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        "Jenis: ${report.kind.name}. Sisa waktu hari ini: ${report.secondsLeft / 60} menit.",
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-                is AutoSubmitReport.Skipped -> {
-                    Text("Tidak dikirim", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(report.reason.message, style = MaterialTheme.typography.bodySmall)
-                }
-                is AutoSubmitReport.DryRun -> Text("Uji coba selesai, tidak ada yang dikirim.", style = MaterialTheme.typography.bodySmall)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Send,
+                contentDescription = null,
+                tint = colors.content,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = stringResource(R.string.autosubmit_send_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.content,
+            )
+        }
+        Text(
+            text = stringResource(R.string.autosubmit_send_text),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.content,
+            modifier = Modifier.padding(top = MonevSpacing.Xs),
+        )
+        if (hint != null) {
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.content,
+                modifier = Modifier.padding(top = MonevSpacing.Sm),
+            )
+        }
+        ChunkyButton(
+            text = stringResource(if (isSending) R.string.autosubmit_send_running else R.string.autosubmit_send_action),
+            onClick = onRequestSend,
+            style = ChunkyButtonStyle.Outline,
+            enabled = !isSending,
+            icon = Icons.AutoMirrored.Filled.Send,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Md),
+        )
+        if (isSending) {
+            LinearProgressIndicator(modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Sm))
+        }
+    }
+}
+
+/** A result in a tinted card with an icon and a title, so the outcome never depends on colour alone. */
+@Composable
+private fun ResultCard(
+    tone: MonevTone,
+    icon: ImageVector,
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.(Color) -> Unit = {},
+) {
+    val colors = tone.colors()
+    MonevCard(
+        modifier = modifier.fillMaxWidth(),
+        containerColor = colors.container,
+        border = null,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md)) {
+            Icon(imageVector = icon, contentDescription = null, tint = colors.content)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
+                Text(text = title, style = MaterialTheme.typography.titleSmall, color = colors.content)
+                content(colors.content)
             }
         }
     }
 }
 
 @Composable
-private fun DryRunCard(report: AutoSubmitReport) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            when (report) {
-                is AutoSubmitReport.DryRun -> {
-                    Text("Uji coba lolos. Tidak ada yang dikirim.", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    report.checks.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-                    Text("Yang akan dikirim:", style = MaterialTheme.typography.labelMedium)
-                    Text(report.requestBody, style = MaterialTheme.typography.bodySmall)
+private fun failureKindLabel(kind: FailureKind): String = stringResource(
+    when (kind) {
+        FailureKind.SESSION_EXPIRED -> R.string.autosubmit_kind_session_expired
+        FailureKind.PREFLIGHT_UNAVAILABLE -> R.string.autosubmit_kind_preflight
+        FailureKind.TOO_LATE -> R.string.autosubmit_kind_too_late
+        FailureKind.REJECTED -> R.string.autosubmit_kind_rejected
+        FailureKind.UNKNOWN_OUTCOME -> R.string.autosubmit_kind_unknown
+    },
+)
+
+/** Outcome of a real send. A failure shows everything needed to report it: HTTP status, server message, request id. */
+@Composable
+internal fun SendResultCard(report: AutoSubmitReport, onCopyDetails: (String) -> Unit) {
+    when (report) {
+        is AutoSubmitReport.Submitted -> ResultCard(
+            tone = MonevTone.Success,
+            icon = Icons.Filled.Check,
+            title = stringResource(R.string.autosubmit_result_ok_title),
+        ) { content ->
+            Text(
+                text = stringResource(
+                    if (report.verified) R.string.autosubmit_result_ok_verified else R.string.autosubmit_result_ok_text,
+                    report.date,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = content,
+            )
+        }
+        is AutoSubmitReport.Failed -> {
+            val kindLine = stringResource(R.string.autosubmit_result_failed_kind, failureKindLabel(report.kind), report.kind.name)
+            ResultCard(
+                tone = MonevTone.Alert,
+                icon = Icons.Filled.Warning,
+                title = stringResource(R.string.autosubmit_result_failed_title),
+            ) { content ->
+                SelectionContainer {
+                    Column(verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
+                        Text(text = report.message, style = MaterialTheme.typography.bodySmall, color = content)
+                        Text(text = kindLine, style = MaterialTheme.typography.labelMedium, color = content)
+                    }
                 }
-                is AutoSubmitReport.Skipped -> {
-                    Text("Tidak akan dikirim", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(report.reason.message, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    text = stringResource(R.string.autosubmit_result_failed_left, report.secondsLeft / 60),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = content,
+                )
+                if (report.secondsLeft > 0) {
+                    Text(
+                        text = stringResource(R.string.autosubmit_result_failed_portal),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = content,
+                    )
                 }
-                is AutoSubmitReport.Failed -> {
-                    Text("Pemeriksaan gagal", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(report.message, style = MaterialTheme.typography.bodySmall)
+                TextButton(
+                    onClick = { onCopyDetails("${report.message}\n$kindLine") },
+                    contentPadding = PaddingValues(vertical = MonevSpacing.Sm),
+                    modifier = Modifier.heightIn(min = MonevSpacing.TouchTarget),
+                ) {
+                    Text(text = stringResource(R.string.autosubmit_result_failed_copy), color = content)
                 }
-                is AutoSubmitReport.Submitted -> Text("Terkirim.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        is AutoSubmitReport.Skipped -> ResultCard(
+            tone = MonevTone.Neutral,
+            icon = Icons.Filled.Info,
+            title = stringResource(R.string.autosubmit_result_skipped_title),
+        ) { content ->
+            Text(text = report.reason.message, style = MaterialTheme.typography.bodySmall, color = content)
+        }
+        is AutoSubmitReport.DryRun -> ResultCard(
+            tone = MonevTone.Neutral,
+            icon = Icons.Filled.Info,
+            title = stringResource(R.string.autosubmit_result_dry_done),
+        )
+    }
+}
+
+@Composable
+internal fun DryRunCard(report: AutoSubmitReport) {
+    when (report) {
+        is AutoSubmitReport.DryRun -> ResultCard(
+            tone = MonevTone.Success,
+            icon = Icons.Filled.Check,
+            title = stringResource(R.string.autosubmit_dry_pass),
+        ) { content ->
+            report.checks.forEach { check ->
+                Row(horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm)) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = content,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(text = check, style = MaterialTheme.typography.bodySmall, color = content)
+                }
+            }
+            Text(
+                text = stringResource(R.string.autosubmit_dry_will_send),
+                style = MaterialTheme.typography.labelMedium,
+                color = content,
+                modifier = Modifier.padding(top = MonevSpacing.Sm),
+            )
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface) {
+                SelectionContainer {
+                    Text(
+                        text = report.requestBody,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(MonevSpacing.Md),
+                    )
+                }
+            }
+        }
+        is AutoSubmitReport.Skipped -> ResultCard(
+            tone = MonevTone.Neutral,
+            icon = Icons.Filled.Info,
+            title = stringResource(R.string.autosubmit_dry_skip_title),
+        ) { content ->
+            Text(text = report.reason.message, style = MaterialTheme.typography.bodySmall, color = content)
+        }
+        is AutoSubmitReport.Failed -> ResultCard(
+            tone = MonevTone.Alert,
+            icon = Icons.Filled.Warning,
+            title = stringResource(R.string.autosubmit_dry_failed_title),
+        ) { content ->
+            Text(text = report.message, style = MaterialTheme.typography.bodySmall, color = content)
+        }
+        is AutoSubmitReport.Submitted -> ResultCard(
+            tone = MonevTone.Neutral,
+            icon = Icons.Filled.Info,
+            title = stringResource(R.string.autosubmit_dry_submitted),
+        )
+    }
+}
+
+/** The text of the "Kirim ke Monev sekarang?" dialog: exactly what will be sent, so the user can check it. */
+@Composable
+internal fun SendConfirmBody(
+    today: String,
+    activityLog: String,
+    lessonLearned: String,
+    obstacles: String,
+    modifier: Modifier = Modifier,
+) {
+    val warning = MonevTone.Warning.colors()
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+    ) {
+        Surface(shape = MaterialTheme.shapes.small, color = warning.container) {
+            Text(
+                text = stringResource(R.string.autosubmit_confirm_intro, today),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                color = warning.content,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(MonevSpacing.Md),
+            )
+        }
+        ConfirmField(stringResource(R.string.autosubmit_field_activity), activityLog)
+        ConfirmField(stringResource(R.string.autosubmit_field_lesson), lessonLearned)
+        ConfirmField(stringResource(R.string.autosubmit_field_obstacles), obstacles)
+        Text(
+            text = stringResource(R.string.autosubmit_confirm_location),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(R.string.autosubmit_confirm_declaration, DECLARATION),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ConfirmField(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
+        Text(text = label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant) {
+            Text(
+                text = value.trim(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(MonevSpacing.Md),
+            )
+        }
+    }
+}
+
+/** The text of the notice shown before turning Auto-Input on. Everything stays visible; it scrolls on small screens. */
+@Composable
+internal fun EnableNoticeBody(modifier: Modifier = Modifier) {
+    val warning = MonevTone.Warning.colors()
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+    ) {
+        Text(
+            text = stringResource(R.string.autosubmit_notice_lead),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
+            Text(
+                text = stringResource(R.string.autosubmit_notice_conditions_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            NoticeBullet(stringResource(R.string.autosubmit_notice_cond_no_attendance))
+            NoticeBullet(stringResource(R.string.autosubmit_notice_cond_workday))
+            NoticeBullet(stringResource(R.string.autosubmit_notice_cond_draft, AutoSubmitGuard.MIN_FIELD_LENGTH))
+            NoticeBullet(stringResource(R.string.autosubmit_notice_cond_new_text))
+            NoticeBullet(stringResource(R.string.autosubmit_notice_cond_not_skipped))
+        }
+        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant) {
+            Text(
+                text = stringResource(R.string.autosubmit_notice_declaration, DECLARATION),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(MonevSpacing.Md),
+            )
+        }
+        Text(
+            text = stringResource(R.string.autosubmit_notice_responsibility),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Surface(shape = MaterialTheme.shapes.small, color = warning.container) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(MonevSpacing.Md),
+                horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Warning,
+                    contentDescription = null,
+                    tint = warning.content,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(R.string.autosubmit_notice_delay),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = warning.content,
+                )
             }
         }
     }
+}
+
+@Composable
+private fun NoticeBullet(text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm)) {
+        Text(text = "•", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+private fun openExactAlarmSettings(context: Context) {
+    // The warning that leads here is only shown on Android 12 and newer, where this screen exists.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        context.startActivity(
+            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
+private fun copyDetails(context: Context, text: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+    val label = context.getString(R.string.autosubmit_result_clip_label)
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
 }

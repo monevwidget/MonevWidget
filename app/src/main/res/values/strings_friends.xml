@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tracking Teman: top bar -->
+    <string name="friends_title">Tracking Teman</string>
+    <string name="friends_back">Kembali</string>
+    <string name="friends_refresh">Perbarui</string>
+
+    <!-- Tracking Teman: expander used by the consent card -->
+    <string name="friends_learn_more">Pelajari</string>
+    <string name="friends_state_expanded">Terbuka</string>
+    <string name="friends_state_collapsed">Tertutup</string>
+
+    <!-- Tracking Teman: consent (feature still off) -->
+    <string name="friends_consent_title">Lihat siapa yang sudah absen</string>
+    <string name="friends_consent_summary">Tambah teman magang, lihat siapa yang sudah absen hari ini, lalu colek yang lupa.</string>
+    <string name="friends_consent_free">Gratis sampai 5 teman</string>
+    <string name="friends_consent_sent">Yang dikirim ke server: nama panggilan, status hari ini (sudah atau belum absen, libur, atau perlu revisi), streak, dan tanggal.</string>
+    <string name="friends_consent_never">Tidak pernah dikirim: token login dan data SIAPkerja kamu.</string>
+    <string name="friends_consent_mutual">Pertemanan harus disetujui kedua pihak. Kamu bisa menghapus teman atau menonaktifkan fitur kapan saja, dan datamu lalu dihapus dari server.</string>
+    <string name="friends_nickname_label">Nama panggilan</string>
+    <string name="friends_nickname_hint">Nama ini yang dilihat temanmu.</string>
+    <string name="friends_enable_action">Aktifkan Tracking Teman</string>
+    <string name="friends_enable_working">Mengaktifkan...</string>
+
+    <!-- Tracking Teman: my invite code -->
+    <string name="friends_invite_label">Kode undanganmu</string>
+    <string name="friends_invite_as">Temanmu melihat kamu sebagai %1$s</string>
+    <string name="friends_invite_share">Bagikan kode</string>
+    <string name="friends_invite_copy">Salin</string>
+    <string name="friends_invite_copied">Kode disalin</string>
+    <string name="friends_invite_clip_label">Kode undangan</string>
+    <string name="friends_invite_chooser">Bagikan kode undangan</string>
+    <string name="friends_count">%1$d/%2$d teman</string>
+    <string name="friends_supporter">Supporter</string>
+
+    <!-- Tracking Teman: pending requests -->
+    <string name="friends_section_pending">Permintaan masuk</string>
+    <string name="friends_pending_message">ingin berteman denganmu</string>
+    <string name="friends_accept">Terima</string>
+    <string name="friends_decline">Tolak</string>
+
+    <!-- Tracking Teman: friends -->
+    <string name="friends_section_friends">Teman</string>
+    <string name="friends_empty_title">Belum ada teman</string>
+    <string name="friends_empty_message">Bagikan kode undanganmu, atau masukkan kode temanmu di bawah.</string>
+    <string name="friends_status_filled">Sudah absen</string>
+    <string name="friends_status_not_filled">Belum absen</string>
+    <string name="friends_status_holiday">Libur</string>
+    <string name="friends_status_revision">Perlu revisi</string>
+    <string name="friends_status_unknown">Belum ada kabar</string>
+    <string name="friends_streak">Streak %1$d hari</string>
+    <string name="friends_updated">Diperbarui %1$s</string>
+    <string name="friends_time_now">baru saja</string>
+    <string name="friends_time_minutes">%1$d menit lalu</string>
+    <string name="friends_time_hours">%1$d jam lalu</string>
+    <string name="friends_time_days">%1$d hari lalu</string>
+    <string name="friends_time_unknown">-</string>
+    <string name="friends_nudge">Colek via WhatsApp</string>
+    <string name="friends_nudge_chooser">Colek teman</string>
+    <string name="friends_remove_description">Hapus %1$s dari daftar teman</string>
+
+    <!-- Tracking Teman: add a friend -->
+    <string name="friends_section_add">Tambah teman</string>
+    <string name="friends_add_label">Kode undangan teman</string>
+    <string name="friends_add_placeholder">MN-XXXX-XXXX</string>
+    <string name="friends_add_action">Kirim permintaan</string>
+
+    <!-- Tracking Teman: leave -->
+    <string name="friends_leave_message">Akunmu dan semua tautan temanmu dihapus dari server.</string>
+    <string name="friends_leave_action">Nonaktifkan &amp; hapus data saya</string>
+
+    <!-- Tracking Teman: confirm dialogs -->
+    <string name="friends_unlink_title">Hapus %1$s?</string>
+    <string name="friends_unlink_message">Kalian tidak akan saling melihat status lagi. Tautan dihapus di kedua sisi.</string>
+    <string name="friends_unlink_confirm">Hapus</string>
+    <string name="friends_disable_title">Nonaktifkan Tracking Teman?</string>
+    <string name="friends_disable_message">Akun dan semua tautan temanmu dihapus dari server. Kamu bisa mengaktifkannya lagi nanti dengan kode baru.</string>
+    <string name="friends_disable_confirm">Nonaktifkan</string>
+    <string name="friends_cancel">Batal</string>
+</resources>

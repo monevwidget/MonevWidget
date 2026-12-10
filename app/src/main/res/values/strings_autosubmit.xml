@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Auto-Input: top bar and expander -->
+    <string name="autosubmit_title">Auto-Input 23:50</string>
+    <string name="autosubmit_back">Kembali</string>
+    <string name="autosubmit_learn_more">Pelajari</string>
+    <string name="autosubmit_state_expanded">Terbuka</string>
+    <string name="autosubmit_state_collapsed">Tertutup</string>
+
+    <!-- Auto-Input: summary card -->
+    <string name="autosubmit_summary_title">Jaring pengaman kalau lupa absen</string>
+    <string name="autosubmit_summary_text">Kalau absen masih kosong pukul 23:50, draft yang kamu tulis hari ini dikirim atas namamu.</string>
+    <string name="autosubmit_summary_reminder">Pukul 23:30 kamu diingatkan dan bisa kirim sekarang, edit, atau lewati.</string>
+    <string name="autosubmit_summary_today_only">Hanya draft yang kamu tulis untuk hari ini yang pernah dikirim. Tidak ada template yang diulang antar hari.</string>
+    <string name="autosubmit_summary_location">Lokasi tidak dikirim.</string>
+
+    <!-- Auto-Input: switch card -->
+    <string name="autosubmit_toggle_title">Aktifkan Auto-Input</string>
+    <string name="autosubmit_state_on">Aktif</string>
+    <string name="autosubmit_state_off">Mati</string>
+    <string name="autosubmit_exact_alarm_warning">Alarm tepat waktu belum diizinkan, jadi pengiriman pukul 23:50 tidak bisa dijamin dan tidak akan diaktifkan.</string>
+    <string name="autosubmit_exact_alarm_action">Buka pengaturan alarm</string>
+    <string name="autosubmit_skip_today">Lewati hari ini (%1$s)</string>
+    <string name="autosubmit_last_result">Terakhir: %1$s</string>
+
+    <!-- Auto-Input: honest note about alarms on some phones -->
+    <string name="autosubmit_delay_title">Alarm bisa tertunda di beberapa HP</string>
+    <string name="autosubmit_delay_text">Di beberapa HP, seperti Tecno, Infinix, dan itel, alarm pukul 23:30 dan 23:50 bisa tertahan sampai aplikasi dibuka atau, kadang, layar menyala.</string>
+    <string name="autosubmit_delay_advice">MonevWidget tidak memantau kedua alarm ini. Jangan jadikan Auto-Input satu-satunya penjagamu: absen sendiri sebelum 23:59 kalau bisa.</string>
+
+    <!-- Auto-Input: draft -->
+    <string name="autosubmit_draft_title">Draft hari ini</string>
+    <string name="autosubmit_draft_saved">Tersimpan</string>
+    <string name="autosubmit_draft_unsaved">Belum disimpan</string>
+    <string name="autosubmit_draft_for">Draft ini hanya dipakai untuk %1$s.</string>
+    <string name="autosubmit_field_activity">Uraian aktivitas</string>
+    <string name="autosubmit_field_lesson">Pembelajaran yang diperoleh</string>
+    <string name="autosubmit_field_obstacles">Kendala yang dialami</string>
+    <string name="autosubmit_counter_ok">Sudah cukup</string>
+    <string name="autosubmit_counter_short">Kurang %1$d karakter</string>
+    <string name="autosubmit_counter">%1$d/%2$d</string>
+    <string name="autosubmit_counter_description">%1$d dari minimal %2$d karakter</string>
+    <string name="autosubmit_save">Simpan draft</string>
+
+    <!-- Auto-Input: dry run and real send -->
+    <string name="autosubmit_section_check">Cek dan kirim</string>
+    <string name="autosubmit_dry_title">Uji coba dulu</string>
+    <string name="autosubmit_dry_text">Memeriksa semuanya dan menyiapkan permintaan, tanpa mengirim apa pun.</string>
+    <string name="autosubmit_dry_action">Uji coba (tidak mengirim)</string>
+    <string name="autosubmit_dry_running">Memeriksa...</string>
+    <string name="autosubmit_send_title">Kirim sungguhan</string>
+    <string name="autosubmit_send_text">Mengirim absen dan laporan ke Monev saat ini juga, lewat jalur yang sama dengan pengiriman otomatis.</string>
+    <string name="autosubmit_send_action">Kirim sekarang (nyata)</string>
+    <string name="autosubmit_send_running">Mengirim...</string>
+    <string name="autosubmit_send_need_enable">Sebelum bisa kirim: aktifkan Auto-Input dulu.</string>
+    <string name="autosubmit_send_need_valid">Sebelum bisa kirim: tiap kolom draft perlu minimal %1$d karakter.</string>
+    <string name="autosubmit_send_need_saved">Sebelum bisa kirim: simpan draft dulu supaya yang dikirim sama dengan yang tampil.</string>
+
+    <!-- Auto-Input: result of a real send -->
+    <string name="autosubmit_result_ok_title">Berhasil dikirim</string>
+    <string name="autosubmit_result_ok_text">Absen dan laporan %1$s tercatat di Monev.</string>
+    <string name="autosubmit_result_ok_verified">Absen dan laporan %1$s tercatat di Monev (dipastikan dengan membaca ulang).</string>
+    <string name="autosubmit_result_failed_title">Gagal dikirim</string>
+    <string name="autosubmit_result_failed_kind">Jenis: %1$s (%2$s).</string>
+    <string name="autosubmit_result_failed_left">Sisa waktu hari ini: %1$d menit.</string>
+    <string name="autosubmit_result_failed_portal">Kalau masih ada waktu, absen lewat portal Monev.</string>
+    <string name="autosubmit_result_failed_copy">Salin detail</string>
+    <string name="autosubmit_result_copied">Detail disalin</string>
+    <string name="autosubmit_result_clip_label">Detail kegagalan Auto-Input</string>
+    <string name="autosubmit_result_skipped_title">Tidak dikirim</string>
+    <string name="autosubmit_result_dry_done">Uji coba selesai, tidak ada yang dikirim.</string>
+    <string name="autosubmit_kind_session_expired">Sesi habis</string>
+    <string name="autosubmit_kind_preflight">Pemeriksaan awal gagal</string>
+    <string name="autosubmit_kind_too_late">Terlambat</string>
+    <string name="autosubmit_kind_rejected">Ditolak Monev</string>
+    <string name="autosubmit_kind_unknown">Hasil tidak pasti</string>
+
+    <!-- Auto-Input: result of a dry run -->
+    <string name="autosubmit_dry_pass">Uji coba lolos. Tidak ada yang dikirim.</string>
+    <string name="autosubmit_dry_will_send">Yang akan dikirim:</string>
+    <string name="autosubmit_dry_skip_title">Tidak akan dikirim</string>
+    <string name="autosubmit_dry_failed_title">Pemeriksaan gagal</string>
+    <string name="autosubmit_dry_submitted">Terkirim.</string>
+
+    <!-- Auto-Input: confirm a real send -->
+    <string name="autosubmit_confirm_title">Kirim ke Monev sekarang?</string>
+    <string name="autosubmit_confirm_intro">Ini mengirim absen \"Hadir\" dan laporan untuk %1$s SEKARANG. Setelah terkirim, perubahan dilakukan lewat portal.</string>
+    <string name="autosubmit_confirm_location">Lokasi tidak dikirim.</string>
+    <string name="autosubmit_confirm_declaration">\"%1$s\" — dengan menekan Kirim sekarang, kamu menyatakan hal yang sama.</string>
+    <string name="autosubmit_confirm_action">Kirim sekarang</string>
+
+    <!-- Auto-Input: notice before turning it on -->
+    <string name="autosubmit_notice_title">Baca dulu sebelum mengaktifkan</string>
+    <string name="autosubmit_notice_lead">Auto-Input mengirim absen dan laporan harian atas namamu pukul 23:50 bila kamu lupa, memakai draft yang KAMU tulis untuk hari itu.</string>
+    <string name="autosubmit_notice_conditions_title">Hanya dikirim jika:</string>
+    <string name="autosubmit_notice_cond_no_attendance">absen hari ini belum tercatat</string>
+    <string name="autosubmit_notice_cond_workday">bukan hari libur</string>
+    <string name="autosubmit_notice_cond_draft">draft untuk hari ini dan tiap kolom minimal %1$d karakter</string>
+    <string name="autosubmit_notice_cond_new_text">teksnya berbeda dari laporan terakhir</string>
+    <string name="autosubmit_notice_cond_not_skipped">kamu tidak memilih lewati</string>
+    <string name="autosubmit_notice_declaration">Portal Monev meminta pernyataan: \"%1$s\". Dengan mengaktifkan ini kamu menyatakan hal yang sama untuk draft yang kamu simpan.</string>
+    <string name="autosubmit_notice_responsibility">Kamu tetap bertanggung jawab penuh atas isinya. Jangan aktifkan bila di hari itu kamu tidak bekerja atau isi draft tidak benar.</string>
+    <string name="autosubmit_notice_delay">Alarm pukul 23:50 bisa tertunda di beberapa HP, jadi jangan jadikan Auto-Input satu-satunya penjagamu.</string>
+    <string name="autosubmit_notice_action">Saya mengerti, aktifkan</string>
+    <string name="autosubmit_cancel">Batal</string>
+</resources>
