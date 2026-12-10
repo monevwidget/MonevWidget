@@ -80,6 +80,15 @@ object ThemeCatalog {
             lottieAssetName = null,
             accentColorHex = "#9B7FE0",
         ),
+        ThemePack(
+            id = "mbul",
+            name = "Mbul",
+            description = "Kucing gembul yang santai dan suka menunda, tapi akhirnya selalu absen.",
+            tier = SUPPORTER_TIER,
+            isUnlocked = false,
+            lottieAssetName = null,
+            accentColorHex = "#6C8EAD",
+        ),
     )
 
     fun findById(themeId: String): ThemePack? =

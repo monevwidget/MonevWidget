@@ -15,6 +15,7 @@ Weight rules (all in mesh units after the shift), each naming a bone:
   gauss_xz           a gaussian blob in x and z (feet)
 weight_mode "normalize": rules combine per bone by max, and if the total passes 1 everything is scaled down.
 weight_mode "priority":  earlier rules win; each rule only takes what is left, so list ears, tail and feet before the head.
+Any rule can also carry z_fade [z0, z1] (fade out above) and x_gate [x0, x1] (only beyond x).
 Whatever is left goes to the bone named "body".
 """
 import os
@@ -66,6 +67,8 @@ def rule_weight(rule, co):
         raise ValueError(f"unknown weight rule type {kind}")
     if "z_fade" in rule:
         w = w * (1.0 - sstep(rule["z_fade"][0], rule["z_fade"][1], z))
+    if "x_gate" in rule:  # any rule can be limited to x beyond a point (a tail stub on a loaf-shaped body)
+        w = w * sstep(rule["x_gate"][0], rule["x_gate"][1], x)
     return w
 
 

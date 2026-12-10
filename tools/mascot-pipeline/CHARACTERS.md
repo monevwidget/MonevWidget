@@ -80,7 +80,14 @@ Hunyuan sebaiknya hanya bayangan (tanpa wajah dan bercak), karena tanda yang dil
 terpisah (kepala, pita, ekor) menjadi geometri yang bisa digerakkan; kepala butuh tulang sendiri supaya pose miring
 berupa kemiringan kepala sungguhan; titik jangkar wajah dipilih sebagai simpul terdepan dalam radius kecil.
 
-Risiko yang tersisa: dua karakter diukur, bukan tujuh. Chlowie (ekor panjang) dan Supri (dasi) bentuknya lebih rumit
+Mbul (kucing ketiga, 2026-12-10): lima pose 512 px = 115 KB, 256 px = 55 KB, versi widget dengan cakram = 34 KB. Tiga
+karakter yang sudah diukur (Moci 128, Chlowie 154, Mbul 115 KB per lima pose di 512 px) menunjukkan angkanya stabil di
+kisaran 115 sampai 155 KB. Pelajaran dari Mbul: skala mesh dari Hunyuan tidak selalu seragam (lebar mesh 24% lebih besar
+daripada yang diprediksi dari tinggi gambar), jadi elipsoid dan posisi dicocokkan dengan data irisan, bukan dengan
+konversi piksel; badan berbentuk roti dengan alas datar lebih lebar pada sumbu y daripada elipsoidnya, jadi aturan
+bobot ekor diberi `x_gate` supaya tepi alas tidak ikut terseret.
+
+Risiko yang tersisa: tiga karakter diukur, bukan tujuh. Chlowie (ekor panjang) dan Supri (dasi) bentuknya lebih rumit
 untuk gambar-ke-3D dan mungkin perlu lebih dari satu percobaan.
 
 ## Yang belum diputuskan

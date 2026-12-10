@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<radialGradient id="fur" cx="42%" cy="30%" r="80%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.55" stop-color="#FFF6EC"/><stop offset="1" stop-color="#E4D2BC"/></radialGradient>
+<radialGradient id="limb" cx="45%" cy="30%" r="80%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.6" stop-color="#FFF3E4"/><stop offset="1" stop-color="#E0CDB6"/></radialGradient>
+<radialGradient id="ear" cx="50%" cy="68%" r="85%"><stop offset="0" stop-color="#FFF6EC"/><stop offset="0.7" stop-color="#F1E1CC"/><stop offset="1" stop-color="#DCC7AE"/></radialGradient>
+<radialGradient id="gfur" cx="42%" cy="30%" r="80%"><stop offset="0" stop-color="#C9CFD6"/><stop offset="0.55" stop-color="#A9B1BA"/><stop offset="1" stop-color="#848C97"/></radialGradient>
+<radialGradient id="glimb" cx="45%" cy="30%" r="80%"><stop offset="0" stop-color="#CDD3DA"/><stop offset="0.6" stop-color="#AEB6BF"/><stop offset="1" stop-color="#8A929C"/></radialGradient>
+<radialGradient id="gear" cx="50%" cy="68%" r="85%"><stop offset="0" stop-color="#B5BCC5"/><stop offset="0.7" stop-color="#9DA5AF"/><stop offset="1" stop-color="#7F8792"/></radialGradient>
+<linearGradient id="belly" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9B49B" stop-opacity="0"/><stop offset="1" stop-color="#C9B49B" stop-opacity="0.4"/></linearGradient>
+<clipPath id="bodyClip"><ellipse cx="512" cy="700" rx="330" ry="190"/></clipPath>
+<clipPath id="headClip"><ellipse cx="512" cy="470" rx="272" ry="202"/></clipPath>
+<clipPath id="tailClip"><ellipse cx="842" cy="765" rx="72" ry="56"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="#D9DDE3"/>
+<g transform="translate(-39,-50)" stroke-linejoin="round" stroke-linecap="round">
+<ellipse cx="842" cy="765" rx="72" ry="56" fill="url(#limb)"/>
+<path d="M300 345 L322 218 L440 300 Z" fill="url(#ear)" stroke="url(#ear)" stroke-width="36"/>
+<path d="M724 345 L702 218 L584 300 Z" fill="url(#ear)" stroke="url(#ear)" stroke-width="36"/>
+<ellipse cx="512" cy="700" rx="330" ry="190" fill="url(#fur)"/>
+<ellipse cx="512" cy="700" rx="330" ry="190" fill="url(#belly)"/>
+<ellipse cx="512" cy="470" rx="272" ry="202" fill="url(#fur)"/>
+<ellipse cx="396" cy="884" rx="88" ry="50" fill="url(#limb)"/>
+<ellipse cx="628" cy="884" rx="88" ry="50" fill="url(#limb)"/>
+</g>
+</svg>

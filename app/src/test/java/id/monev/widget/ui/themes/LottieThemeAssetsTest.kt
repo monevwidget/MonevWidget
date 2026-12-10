@@ -48,6 +48,6 @@ class LottieThemeAssetsTest {
 
     private companion object {
         /** Themes made of bitmap poses (tools/mascot-pipeline) instead of a Lottie animation. */
-        val BITMAP_ONLY_THEMES = setOf("moci", "chlowie")
+        val BITMAP_ONLY_THEMES = setOf("moci", "chlowie", "mbul")
     }
 }
