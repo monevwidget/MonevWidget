@@ -4,6 +4,7 @@ import id.monev.widget.domain.model.ThemeTier
 import id.monev.widget.domain.repository.DonationOrder
 import id.monev.widget.domain.repository.DonationPaymentStatus
 import id.monev.widget.domain.repository.DonationStatusResult
+import id.monev.widget.domain.repository.ThemeCatalog
 import id.monev.widget.domain.repository.ThemePreferences
 import id.monev.widget.ui.FakeDonationRepository
 import id.monev.widget.ui.FakeMonevRepository
@@ -311,7 +312,7 @@ class ThemeStoreViewModelTest {
 
         assertEquals(listOf("default_cat"), state.visibleThemes.map { it.id })
         assertEquals(
-            listOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob"),
+            listOf("pixel_cat", "retro_bot", "cyber_shiba", "kawaii_blob", "moci"),
             state.bundleThemes.map { it.id },
         )
         assertTrue(state.bundleThemes.none { it.isUnlocked })
@@ -332,7 +333,7 @@ class ThemeStoreViewModelTest {
         )
         runCurrent()
 
-        assertEquals(5, viewModel.uiState.value.visibleThemes.size)
+        assertEquals(ThemeCatalog.allThemes.size, viewModel.uiState.value.visibleThemes.size)
         assertTrue(viewModel.uiState.value.visibleThemes.all { it.isUnlocked })
     }
 }

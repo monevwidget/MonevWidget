@@ -6,6 +6,7 @@ Outline = silhouette ring + lines where depth jumps (feet over body, ears behind
 modelled, at anchors that Blender measured on the posed mesh, so each pose can have its own expression.
 """
 import json
+import math
 import os
 import sys
 
@@ -25,6 +26,7 @@ REST_EYE_MOUTH = 63.0  # px from the eye line to the mouth anchor on the unscale
 SIL_PX = 9  # silhouette outline width at 1024
 LINE_PX = 3  # interior line width at 1024
 DEPTH_JUMP = 0.007  # normalised depth difference that counts as an edge (0.01 = 1 cm)
+DESATURATE = {"expired": 0.8}  # pose -> how far toward grey the body goes
 SMALL_BOOST = 1.6  # the 256 px export is shown at about 130 to 200 px (widget), so strokes are thickened to stay visible
 
 anchors = json.load(open(os.path.join(render_dir, "anchors.json"), encoding="utf-8"))
@@ -101,6 +103,26 @@ def draw_face(pose, pts, boost=1.0):
         g.pieslice([P(mo[0] - 24 * sx, mo[1] - 22 * sy), P(mo[0] + 24 * sx, mo[1] + 22 * sy)], 0, 180, fill=PINK_MOUTH)
         stroke_arc(mo[0], mo[1], 24, 22, 0, 180, 7)
         g.line([P(mo[0] - 24 * sx, mo[1]), P(mo[0] + 24 * sx, mo[1])], fill=INK, width=int(7 * boost * k * sx))
+    elif pose == "revision":
+        for cx, cy in (eL, eR):
+            dot(cx, cy, 22, 32, INK)
+            dot(cx + 7 * sx, cy - 12 * sy, 8, 8, WHITE)
+        # one brow low and flat, one raised: unsure
+        bw = int(8 * boost * k * sx)
+        g.line([P(eL[0] - 30 * sx, eL[1] - 52 * sy), P(eL[0] + 16 * sx, eL[1] - 46 * sy)], fill=INK, width=bw)
+        g.line([P(eR[0] - 16 * sx, eR[1] - 74 * sy), P(eR[0] + 30 * sx, eR[1] - 64 * sy)], fill=INK, width=bw)
+        wave = [P(mo[0] - 24 * sx + i * 4 * sx, mo[1] + 6 * sy * math.sin(i * 0.9)) for i in range(13)]
+        g.line(wave, fill=INK, width=int(7 * boost * k * sx), joint="curve")
+        drop = (154, 215, 240, 255)
+        dx, dy = eR[0] + 52 * sx, eR[1] - 34 * sy
+        g.ellipse([P(dx - 9 * sx, dy), P(dx + 9 * sx, dy + 22 * sy)], fill=drop)
+        g.polygon([P(dx, dy - 14 * sy), P(dx - 8 * sx, dy + 6 * sy), P(dx + 8 * sx, dy + 6 * sy)], fill=drop)
+    elif pose == "expired":
+        lw = int(10 * boost * k * sx)
+        # heavy-lidded eyes, the outer end lower
+        g.line([P(eL[0] - 28 * sx, eL[1] + 8 * sy), P(eL[0] + 28 * sx, eL[1] - 2 * sy)], fill=INK, width=lw)
+        g.line([P(eR[0] - 28 * sx, eR[1] - 2 * sy), P(eR[0] + 28 * sx, eR[1] + 8 * sy)], fill=INK, width=lw)
+        g.line([P(mo[0] - 14 * sx, mo[1] + 4 * sy), P(mo[0] + 14 * sx, mo[1] + 4 * sy)], fill=INK, width=int(7 * boost * k * sx))
     else:  # sleep
         for cx, cy in (eL, eR):
             stroke_arc(cx, cy - 6 * sy, 30, 22, 25, 155, 9)
@@ -115,6 +137,11 @@ def compose(pose, boost=1.0):
     color = cv2.imread(os.path.join(render_dir, f"{pose}_color.png"), cv2.IMREAD_UNCHANGED)
     depth = cv2.imread(os.path.join(render_dir, f"{pose}_depth.png"), cv2.IMREAD_UNCHANGED)
     color_rgba = cv2.cvtColor(color, cv2.COLOR_BGRA2RGBA)
+    amount = DESATURATE.get(pose, 0.0)
+    if amount:
+        rgb = color_rgba[:, :, :3].astype(np.float32)
+        grey = (rgb * np.array([0.30, 0.59, 0.11], np.float32)).sum(axis=2, keepdims=True) * np.array([0.97, 0.99, 1.04], np.float32)
+        color_rgba[:, :, :3] = np.clip(rgb * (1 - amount) + grey * amount, 0, 255).astype(np.uint8)
     depth_n = depth[:, :, 2].astype(np.float32) / 65535.0  # BGRA: channel 2 is red
 
     ring, jump = outline_layer(color_rgba, depth_n, boost)
@@ -172,13 +199,21 @@ for p in poses:
         im.save(png_path, optimize=True)
         im.save(webp_path, "WEBP", quality=90, method=6)
         sizes[f"{p}_{px_size}"] = (os.path.getsize(png_path), os.path.getsize(webp_path))
+    # Widget version: the thick-stroke art on a cream disc. The widget tints its own surface, so the cat brings its ground.
+    disc = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    ImageDraw.Draw(disc).ellipse([0, 0, 255, 255], fill=(251, 244, 232, 255))
+    disc.alpha_composite(sprites_small[p].resize((220, 220), Image.LANCZOS), (18, 18))
+    widget_path = os.path.join(out_dir, f"moci_{p}_widget_256.webp")
+    disc.save(widget_path, "WEBP", quality=90, method=6)
+    sizes[f"{p}_widget_256"] = (0, os.path.getsize(widget_path))
 
 print("bytes png / webp per sprite:")
 for k, (a, b) in sizes.items():
     print(f"  {k}: {a:7d} / {b:7d}")
 total512 = sum(b for k, (a, b) in sizes.items() if k.endswith("512"))
-total256 = sum(b for k, (a, b) in sizes.items() if k.endswith("256"))
-print(f"WebP total, {len(poses)} poses: 512px {total512 / 1024:.1f} KB, 256px {total256 / 1024:.1f} KB")
+total256 = sum(b for k, (a, b) in sizes.items() if k.endswith("_256") and "widget" not in k)
+total_widget = sum(b for k, (a, b) in sizes.items() if "widget" in k)
+print(f"WebP total, {len(poses)} poses: 512px {total512 / 1024:.1f} KB, 256px {total256 / 1024:.1f} KB, widget disc {total_widget / 1024:.1f} KB")
 
 # Contact sheet on light and dark backgrounds
 for name, bg in (("light", (251, 244, 232, 255)), ("dark", (28, 24, 32, 255))):

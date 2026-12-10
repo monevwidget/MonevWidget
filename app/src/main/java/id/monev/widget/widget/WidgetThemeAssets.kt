@@ -126,6 +126,14 @@ object WidgetThemeAssets {
             WidgetMascotState.FIX_REVISION -> R.drawable.widget_kawaii_blob_revision
             WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_kawaii_blob_expired
         }
+        // 256 px on its own cream disc: small enough for RemoteViews, and the widget surface is tinted per state.
+        "moci" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.widget_moci_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_moci_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.widget_moci_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.widget_moci_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_moci_expired
+        }
         else -> when (state) {
             WidgetMascotState.ALERT_RED -> R.drawable.widget_default_cat_alert
             WidgetMascotState.HAPPY_GREEN -> R.drawable.widget_default_cat_happy
@@ -133,6 +141,25 @@ object WidgetThemeAssets {
             WidgetMascotState.FIX_REVISION -> R.drawable.widget_default_cat_revision
             WidgetMascotState.EXPIRED_GRAY -> R.drawable.widget_default_cat_expired
         }
+    }
+
+    /**
+     * Larger art for roomy places such as the dashboard hero (512 px, no disc). Themes that only have one set of
+     * drawables, the vector ones, use the same drawable as the widget.
+     */
+    @DrawableRes
+    fun getLargeMascotDrawable(
+        themeId: String,
+        state: WidgetMascotState,
+    ): Int = when (resolveThemeId(themeId)) {
+        "moci" -> when (state) {
+            WidgetMascotState.ALERT_RED -> R.drawable.moci_alert
+            WidgetMascotState.HAPPY_GREEN -> R.drawable.moci_happy
+            WidgetMascotState.CHILL_HOLIDAY -> R.drawable.moci_holiday
+            WidgetMascotState.FIX_REVISION -> R.drawable.moci_revision
+            WidgetMascotState.EXPIRED_GRAY -> R.drawable.moci_expired
+        }
+        else -> getMascotDrawable(themeId, state)
     }
 
     /**
