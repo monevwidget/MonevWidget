@@ -1,15 +1,18 @@
 package id.monev.widget.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,17 +21,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import id.monev.widget.R
+import id.monev.widget.domain.repository.ThemeCatalog
 import id.monev.widget.ui.about.AboutScreen
 import id.monev.widget.ui.auth.SiapKerjaLoginScreen
 import id.monev.widget.ui.autosubmit.AutoSubmitScreen
 import id.monev.widget.ui.autosubmit.AutoSubmitViewModel
+import id.monev.widget.ui.components.StateScreen
 import id.monev.widget.ui.dashboard.DashboardScreen
 import id.monev.widget.ui.dashboard.DashboardViewModel
 import id.monev.widget.ui.friends.FriendsScreen
@@ -38,6 +42,7 @@ import id.monev.widget.ui.setup.ReadinessViewModel
 import id.monev.widget.ui.setup.SetupScreen
 import id.monev.widget.ui.themes.ThemeStoreScreen
 import id.monev.widget.ui.themes.ThemeStoreViewModel
+import id.monev.widget.widget.WidgetMascotState
 
 /** Top-level destinations for MonevWidget. */
 enum class MonevScreen {
@@ -72,7 +77,12 @@ fun MonevAppRoot(
             modifier = modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
         ) {
-            when (currentScreen) {
+            AnimatedContent(
+                targetState = currentScreen,
+                transitionSpec = { screenTransition() },
+                label = "screen-transition",
+            ) { screen ->
+            when (screen) {
                 null -> {
                     SessionBootstrapScreen()
                 }
@@ -192,7 +202,7 @@ fun MonevAppRoot(
                         },
                     )
 
-                    when (currentScreen) {
+                    when (screen) {
                         MonevScreen.Dashboard -> {
                             DashboardScreen(
                                 viewModel = dashboardViewModel,
@@ -270,29 +280,37 @@ fun MonevAppRoot(
                     }
                 }
             }
+            }
         }
+    }
+}
+
+/** How deep a screen sits: moving to a deeper one slides in from the right, going back slides in from the left. */
+private fun MonevScreen?.depth(): Int = when (this) {
+    null -> -1
+    MonevScreen.Login -> 0
+    MonevScreen.Dashboard -> 1
+    else -> 2
+}
+
+private fun AnimatedContentTransitionScope<MonevScreen?>.screenTransition(): ContentTransform {
+    val forward = targetState.depth() > initialState.depth()
+    val offset = 6
+    return if (forward) {
+        (slideInHorizontally(tween(260)) { it / offset } + fadeIn(tween(260))) togetherWith
+            (slideOutHorizontally(tween(260)) { -it / offset } + fadeOut(tween(160)))
+    } else {
+        (slideInHorizontally(tween(260)) { -it / offset } + fadeIn(tween(260))) togetherWith
+            (slideOutHorizontally(tween(260)) { it / offset } + fadeOut(tween(160)))
     }
 }
 
 @Composable
 private fun SessionBootstrapScreen() {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CircularProgressIndicator()
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "MonevWidget",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "Memeriksa sesi SiapKerja...",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    StateScreen(
+        title = stringResource(R.string.app_name),
+        message = stringResource(R.string.boot_checking_session),
+        themeId = ThemeCatalog.DEFAULT_THEME_ID,
+        mascotState = WidgetMascotState.CHILL_HOLIDAY,
+    )
 }
