@@ -394,17 +394,19 @@ private fun ConsentCard(isWorking: Boolean, onEnable: (String) -> Unit) {
     var nickname by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable { mutableStateOf(false) }
     MonevCard(modifier = Modifier.fillMaxWidth()) {
+        // What is shared is the heart of the consent, so it is always visible; only the housekeeping detail folds away.
+        Text(
+            text = stringResource(R.string.friends_consent_sent),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(R.string.friends_consent_never),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = MonevSpacing.Xs),
+        )
         FriendsLearnMore(expanded = expanded, onToggle = { expanded = !expanded }) {
-            Text(
-                text = stringResource(R.string.friends_consent_sent),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(R.string.friends_consent_never),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Text(
                 text = stringResource(R.string.friends_consent_mutual),
                 style = MaterialTheme.typography.bodySmall,
