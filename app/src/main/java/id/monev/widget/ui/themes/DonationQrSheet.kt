@@ -3,50 +3,62 @@ package id.monev.widget.ui.themes
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import id.monev.widget.R
 import id.monev.widget.domain.repository.DonationPaymentStatus
-import id.monev.widget.ui.theme.LocalMonevStatusPalette
-import java.text.NumberFormat
-import java.util.Locale
+import id.monev.widget.domain.repository.ThemeCatalog
+import id.monev.widget.ui.components.ChunkyButton
+import id.monev.widget.ui.components.ChunkyButtonStyle
+import id.monev.widget.ui.components.MascotView
+import id.monev.widget.ui.components.MonevTone
+import id.monev.widget.ui.components.colors
+import id.monev.widget.ui.theme.MonevSpacing
+import id.monev.widget.widget.WidgetMascotState
+import kotlinx.coroutines.delay
+import java.time.Instant
+
+/** How often the sheet re-reads the clock for the countdown. Minutes are shown, so a few seconds of lag is fine. */
+private const val COUNTDOWN_TICK_MILLIS = 10_000L
 
 /** Bottom sheet for the single Rp10.000 supporter donation: Mayar QRIS bitmap (or browser checkout) and live status polling. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,275 +72,413 @@ fun DonationQrSheet(
 ) {
     val modalSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
-    val palette = LocalMonevStatusPalette.current
-    val idrFormatter = remember {
-        NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID"))
+
+    val order = sheetState.order
+    val qrisPayload = order?.qrisPayload
+    val qrBitmap = remember(qrisPayload) {
+        if (qrisPayload.isNullOrBlank()) {
+            null
+        } else {
+            runCatching { QrBitmapGenerator.generateQrBitmap(qrisPayload, 512) }.getOrNull()
+        }
+    }
+
+    // The countdown only follows the clock while a code is waiting to be paid. Whether the code really expired is
+    // still decided by the status polling in the view model, never by this timer.
+    val countdownTarget = order?.expiresAt?.takeIf {
+        sheetState.status == DonationPaymentStatus.PENDING && sheetState.unlockedSuccessMessage == null
+    }
+    val secondsLeft by produceState<Long?>(initialValue = null, countdownTarget) {
+        if (countdownTarget == null) {
+            value = null
+            return@produceState
+        }
+        while (true) {
+            val left = donationSecondsLeft(countdownTarget, System.currentTimeMillis())
+            value = left
+            if (left == null || left <= 0L) break
+            delay(COUNTDOWN_TICK_MILLIS)
+        }
     }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = modalSheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = "Traktir Kopi Rp10.000",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Sekali bayar, tema terbuka permanen",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+        DonationQrContent(
+            sheetState = sheetState,
+            isPublicKeyConfigured = isPublicKeyConfigured,
+            qrBitmap = qrBitmap,
+            secondsLeft = secondsLeft,
+            onRetryCreateOrder = onRetryCreateOrder,
+            onCheckStatusNow = onCheckStatusNow,
+            onOpenCheckout = { url -> openExternalUrl(context, url) },
+            onDismiss = onDismiss,
+        )
+    }
+}
 
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = SUPPORTER_REWARD_DESCRIPTION,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-            )
+/**
+ * Everything inside the sheet, without the sheet window, the QR generator or the clock, so screenshot tests can show
+ * each state with a fake [qrBitmap] and a fixed [secondsLeft].
+ */
+@Composable
+internal fun DonationQrContent(
+    sheetState: DonationSheetState,
+    isPublicKeyConfigured: Boolean,
+    qrBitmap: ImageBitmap?,
+    secondsLeft: Long?,
+    onRetryCreateOrder: () -> Unit,
+    onCheckStatusNow: () -> Unit,
+    onOpenCheckout: (String) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    animate: Boolean = true,
+) {
+    val order = sheetState.order
+    val amount = order?.amount ?: ThemeCatalog.SUPPORTER_TIER.priceIdr
 
-            Spacer(modifier = Modifier.height(16.dp))
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = MonevSpacing.Xl)
+            .padding(top = MonevSpacing.Sm, bottom = MonevSpacing.Xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        when {
+            !isPublicKeyConfigured -> {
+                AmountHeader(amount)
+                NoticeBanner(
+                    tone = MonevTone.Info,
+                    icon = Icons.Filled.Info,
+                    message = stringResource(R.string.store_qr_nokey),
+                    modifier = Modifier.padding(top = MonevSpacing.Lg),
+                )
+                ChunkyButton(
+                    text = stringResource(R.string.store_qr_close),
+                    onClick = onDismiss,
+                    style = ChunkyButtonStyle.Outline,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = MonevSpacing.Lg),
+                )
+            }
 
-            when {
-                !isPublicKeyConfigured -> {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Warning,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                            Text(
-                                text = "Verifikasi kunci publik Ed25519 belum dikonfigurasi pada build ini. Pembuatan QRIS dinonaktifkan.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(onClick = onDismiss) {
-                        Text("Tutup")
-                    }
-                }
+            sheetState.unlockedSuccessMessage != null -> {
+                SuccessBlock(animate = animate, onDismiss = onDismiss)
+            }
 
-                sheetState.unlockedSuccessMessage != null -> {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = palette.approved.copy(alpha = 0.14f),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = null,
-                                tint = palette.approved,
-                                modifier = Modifier.size(48.dp),
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = sheetState.unlockedSuccessMessage,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.approved,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Selesai & Pakai Tema")
-                    }
-                }
-
-                sheetState.isCreatingOrder -> {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.height(12.dp))
+            sheetState.isCreatingOrder -> {
+                AmountHeader(amount)
+                Row(
+                    modifier = Modifier.padding(top = MonevSpacing.Xl),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+                ) {
+                    Spinner(animate = animate, size = 24)
                     Text(
-                        text = "Membuat transaksi QRIS Mayar.id...",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = stringResource(R.string.store_qr_creating),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
 
-                else -> {
-                    if (sheetState.errorMessage != null) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = sheetState.errorMessage,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = onRetryCreateOrder) {
-                                        Text("Buat Ulang")
-                                    }
-                                    if (sheetState.order != null) {
-                                        OutlinedButton(onClick = onCheckStatusNow) {
-                                            Text("Cek Status")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+            else -> {
+                AmountHeader(amount)
+                if (sheetState.errorMessage != null) {
+                    // A paid order that is only waiting for its licence is news, not an error: keep the tone calm.
+                    val paidAndWaiting = sheetState.status == DonationPaymentStatus.PAID
+                    NoticeBanner(
+                        tone = if (paidAndWaiting) MonevTone.Info else MonevTone.Alert,
+                        icon = if (paidAndWaiting) Icons.Filled.Info else Icons.Filled.Warning,
+                        message = sheetState.errorMessage,
+                        modifier = Modifier.padding(top = MonevSpacing.Lg),
+                    )
+                    ChunkyButton(
+                        text = stringResource(R.string.store_qr_retry),
+                        onClick = onRetryCreateOrder,
+                        style = if (paidAndWaiting && order != null) ChunkyButtonStyle.Outline else ChunkyButtonStyle.Primary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = MonevSpacing.Md),
+                    )
+                }
 
-                    val order = sheetState.order
-                    if (order != null) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "Total: Rp${idrFormatter.format(order.amount)}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "ID Transaksi: ${order.transactionId}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-
-                        val qrisPayload = order.qrisPayload
-                        if (!qrisPayload.isNullOrBlank()) {
-                            val qrBitmap = remember(qrisPayload) {
-                                runCatching { QrBitmapGenerator.generateQrBitmap(qrisPayload, 512) }.getOrNull()
-                            }
-                            if (qrBitmap != null) {
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = Color.White,
-                                    shadowElevation = 2.dp,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .background(Color.White)
-                                            .padding(14.dp),
-                                    ) {
-                                        Image(
-                                            bitmap = qrBitmap,
-                                            contentDescription = "Kode QRIS Mayar",
-                                            filterQuality = FilterQuality.None,
-                                            modifier = Modifier.size(220.dp),
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "Scan QRIS menggunakan GoPay, OVO, DANA, ShopeePay, atau Mobile Banking.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        } else {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = "Pembayaran diproses melalui halaman checkout resmi Mayar.id (QRIS & E-Wallet).",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(14.dp),
-                                )
-                            }
-                        }
-
-                        val checkoutUrl = order.paymentUrl ?: order.qrisImageUrl
-                        if (!checkoutUrl.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Button(
-                                onClick = { openExternalUrl(context, checkoutUrl) },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Buka Halaman Pembayaran Mayar")
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-                        if (sheetState.status == DonationPaymentStatus.PENDING) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                                Text(
-                                    text = "Menunggu konfirmasi pembayaran otomatis...",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            TextButton(
-                                onClick = onCheckStatusNow,
-                                enabled = !sheetState.isCheckingStatus,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Refresh,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (sheetState.isCheckingStatus) "Memeriksa..." else "Cek Status Sekarang")
-                            }
-                        }
-                    }
+                if (order != null) {
+                    PaymentBlock(
+                        sheetState = sheetState,
+                        transactionId = order.transactionId,
+                        qrBitmap = qrBitmap,
+                        checkoutUrl = order.paymentUrl ?: order.qrisImageUrl,
+                        secondsLeft = secondsLeft,
+                        animate = animate,
+                        onCheckStatusNow = onCheckStatusNow,
+                        onOpenCheckout = onOpenCheckout,
+                    )
                 }
             }
         }
     }
 }
 
-private const val SUPPORTER_REWARD_DESCRIPTION =
-    "Membuka semua tema: Pixel Cat, Retro Bot, Cyber Shiba & Kawaii Blob"
+/** The title, the amount in large type and one line on what it buys. */
+@Composable
+private fun AmountHeader(amount: Int) {
+    Text(
+        text = stringResource(R.string.store_qr_title),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { heading() },
+    )
+    Text(
+        text = formatRupiah(amount),
+        style = MaterialTheme.typography.displaySmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(top = MonevSpacing.Xs),
+    )
+    Text(
+        text = stringResource(R.string.store_qr_caption),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(top = MonevSpacing.Xs),
+    )
+}
+
+/** A soft tinted message with an icon, so an error or a note never relies on colour alone. */
+@Composable
+private fun NoticeBanner(
+    tone: MonevTone,
+    icon: ImageVector,
+    message: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = tone.colors()
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        color = colors.container,
+    ) {
+        Row(
+            modifier = Modifier.padding(MonevSpacing.Md),
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.content,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.content,
+            )
+        }
+    }
+}
+
+/** The QR (or the checkout fallback), how to pay, the waiting status with its countdown, and the actions. */
+@Composable
+private fun PaymentBlock(
+    sheetState: DonationSheetState,
+    transactionId: String,
+    qrBitmap: ImageBitmap?,
+    checkoutUrl: String?,
+    secondsLeft: Long?,
+    animate: Boolean,
+    onCheckStatusNow: () -> Unit,
+    onOpenCheckout: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Only a code that is still waiting can be paid. Once it expired, failed or was paid, it stays on screen but
+        // faded and without the "scan this" line, so nobody scans a dead code or pays twice.
+        val payable = sheetState.status == DonationPaymentStatus.PENDING
+        if (qrBitmap != null) {
+            QrCodeCard(
+                bitmap = qrBitmap,
+                modifier = Modifier
+                    .padding(top = MonevSpacing.Lg)
+                    .alpha(if (payable) 1f else 0.2f),
+            )
+            if (payable) {
+                Text(
+                    text = stringResource(R.string.store_qr_howto),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = MonevSpacing.Md),
+                )
+            }
+        } else {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .padding(top = MonevSpacing.Lg)
+                    .fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.store_qr_checkout_only),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(MonevSpacing.Lg),
+                )
+            }
+        }
+
+        if (sheetState.status == DonationPaymentStatus.PENDING) {
+            Row(
+                modifier = Modifier.padding(top = MonevSpacing.Lg),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+            ) {
+                Spinner(animate = animate, size = 16)
+                Text(
+                    text = stringResource(R.string.store_qr_waiting),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (secondsLeft != null) {
+                Text(
+                    text = countdownText(secondsLeft),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = MonevSpacing.Xs),
+                )
+            }
+        }
+
+        if (!checkoutUrl.isNullOrBlank()) {
+            ChunkyButton(
+                text = stringResource(R.string.store_qr_open_checkout),
+                onClick = { onOpenCheckout(checkoutUrl) },
+                // The QR is the main way to pay; the browser page is the way out when scanning does not work.
+                style = if (qrBitmap != null) ChunkyButtonStyle.Outline else ChunkyButtonStyle.Primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = MonevSpacing.Lg),
+            )
+        }
+        ChunkyButton(
+            text = stringResource(if (sheetState.isCheckingStatus) R.string.store_qr_checking else R.string.store_qr_check_now),
+            onClick = onCheckStatusNow,
+            style = if (sheetState.status == DonationPaymentStatus.PAID) ChunkyButtonStyle.Primary else ChunkyButtonStyle.Tonal,
+            enabled = !sheetState.isCheckingStatus,
+            icon = Icons.Filled.Refresh,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Md),
+        )
+        Text(
+            text = stringResource(R.string.store_qr_txid, transactionId),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = MonevSpacing.Md),
+        )
+    }
+}
+
+/**
+ * The QR on pure white with a wide quiet zone. White stays white in dark mode on purpose: scanners need black on
+ * white, so this is the one colour on the screen that does not come from the theme.
+ */
+@Composable
+private fun QrCodeCard(bitmap: ImageBitmap, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier
+            .widthIn(max = 280.dp)
+            .fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = Color.White,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Image(
+            bitmap = bitmap,
+            contentDescription = stringResource(R.string.store_qr_image_desc),
+            filterQuality = FilterQuality.None,
+            modifier = Modifier
+                .padding(MonevSpacing.Xl - MonevSpacing.Xs)
+                .fillMaxWidth()
+                .aspectRatio(1f),
+        )
+    }
+}
+
+/** The reward moment: the default cat is happy, and the one action goes back to the list of themes. */
+@Composable
+private fun SuccessBlock(animate: Boolean, onDismiss: () -> Unit) {
+    MascotView(
+        themeId = ThemeCatalog.DEFAULT_THEME_ID,
+        state = WidgetMascotState.HAPPY_GREEN,
+        size = 120.dp,
+        animate = animate,
+    )
+    Text(
+        text = stringResource(R.string.store_qr_success_title),
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .padding(top = MonevSpacing.Md)
+            .semantics { heading() },
+    )
+    Text(
+        text = stringResource(R.string.store_qr_success_message),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(top = MonevSpacing.Sm),
+    )
+    ChunkyButton(
+        text = stringResource(R.string.store_qr_done),
+        onClick = onDismiss,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = MonevSpacing.Xl),
+    )
+}
+
+/** A progress ring that spins in the app and sits still in screenshots, so the picture is the same every run. */
+@Composable
+private fun Spinner(animate: Boolean, size: Int) {
+    if (animate) {
+        CircularProgressIndicator(modifier = Modifier.size(size.dp), strokeWidth = 2.dp)
+    } else {
+        CircularProgressIndicator(
+            progress = { 0.25f },
+            modifier = Modifier.size(size.dp),
+            strokeWidth = 2.dp,
+            trackColor = Color.Transparent,
+        )
+    }
+}
+
+@Composable
+private fun countdownText(secondsLeft: Long): String = when {
+    secondsLeft <= 0L -> stringResource(R.string.store_qr_expired_clock)
+    secondsLeft < 60L -> stringResource(R.string.store_qr_expires_soon)
+    else -> stringResource(R.string.store_qr_expires_minutes, countdownMinutes(secondsLeft))
+}
+
+/** Whole minutes left, rounded up so "1 menit lagi" never shows while there are still 59 seconds to go. */
+internal fun countdownMinutes(secondsLeft: Long): Int = ((secondsLeft + 59L) / 60L).toInt()
+
+/** Seconds from [nowMillis] until the ISO-8601 [expiresAt] instant, or null when the server sent something unreadable. */
+internal fun donationSecondsLeft(expiresAt: String, nowMillis: Long): Long? {
+    val expiresMillis = runCatching { Instant.parse(expiresAt.trim()).toEpochMilli() }.getOrNull() ?: return null
+    return (expiresMillis - nowMillis) / 1_000L
+}
 
 private fun openExternalUrl(context: Context, url: String) {
     try {
