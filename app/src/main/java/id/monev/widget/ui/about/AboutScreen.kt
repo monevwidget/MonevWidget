@@ -60,11 +60,17 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.monev.widget.BuildConfig
 import id.monev.widget.R
+import id.monev.widget.data.update.ApkInstaller
 import id.monev.widget.domain.repository.MonevRepository
 import id.monev.widget.domain.repository.ThemeCatalog
 import id.monev.widget.domain.scheduler.WidgetUpdater
+import id.monev.widget.domain.update.UpdateManager
+import id.monev.widget.domain.update.UpdateState
 import id.monev.widget.ui.components.ChunkyButton
 import id.monev.widget.ui.components.ChunkyButtonStyle
 import id.monev.widget.ui.components.MascotView
@@ -72,6 +78,7 @@ import id.monev.widget.ui.components.MonevCard
 import id.monev.widget.ui.components.MonevTone
 import id.monev.widget.ui.components.colors
 import id.monev.widget.ui.theme.MonevSpacing
+import id.monev.widget.ui.update.UpdateCard
 import id.monev.widget.widget.WidgetMascotState
 import kotlinx.coroutines.launch
 
@@ -83,6 +90,7 @@ private const val GITHUB_RELEASES_URL = "$GITHUB_REPO_URL/releases"
 fun AboutScreen(
     monevRepository: MonevRepository,
     widgetUpdater: WidgetUpdater,
+    updateManager: UpdateManager,
     onNavigateBack: () -> Unit,
     onLoggedOut: () -> Unit,
     modifier: Modifier = Modifier,
@@ -96,6 +104,33 @@ fun AboutScreen(
     var showLogoutDialog by remember { mutableStateOf(false) }
     var isLoggingOut by remember { mutableStateOf(false) }
     val copiedMessage = stringResource(R.string.about_copied)
+    val updateState by updateManager.state.collectAsStateWithLifecycle()
+    val updateSettings by updateManager.settings.collectAsStateWithLifecycle()
+    var waitingForInstallPermission by remember { mutableStateOf(false) }
+    var installFailed by remember { mutableStateOf(false) }
+    val install = {
+        val ready = updateManager.state.value as? UpdateState.Ready
+        if (ready != null) {
+            when (ApkInstaller.open(context, ready.apk)) {
+                ApkInstaller.Outcome.OPENED -> {
+                    waitingForInstallPermission = false
+                    installFailed = false
+                }
+                ApkInstaller.Outcome.NEEDS_PERMISSION -> {
+                    waitingForInstallPermission = true
+                    installFailed = false
+                }
+                ApkInstaller.Outcome.FAILED -> installFailed = true
+            }
+        }
+    }
+    // Back from Android's "install unknown apps" switch: carry on to the installer if it is on now.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (waitingForInstallPermission && ApkInstaller.canInstall(context)) {
+            waitingForInstallPermission = false
+            install()
+        }
+    }
 
     AboutContent(
         versionName = BuildConfig.VERSION_NAME,
@@ -112,6 +147,16 @@ fun AboutScreen(
         onOpenReleases = { openUrl(context, GITHUB_RELEASES_URL) },
         onLogout = { showLogoutDialog = true },
         modifier = modifier,
+        updateState = updateState,
+        autoCheckUpdates = updateSettings.autoCheck,
+        waitingForInstallPermission = waitingForInstallPermission,
+        installFailed = installFailed,
+        onCheckUpdate = { updateManager.checkNow() },
+        onDownloadUpdate = { updateManager.download() },
+        onCancelUpdate = { updateManager.cancelDownload() },
+        onInstallUpdate = install,
+        onOpenReleaseNotes = { url -> openUrl(context, url) },
+        onAutoCheckChange = { updateManager.setAutoCheck(it) },
     )
 
     if (showLogoutDialog) {
@@ -171,6 +216,16 @@ internal fun AboutContent(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     animate: Boolean = true,
+    updateState: UpdateState = UpdateState.Idle,
+    autoCheckUpdates: Boolean = true,
+    waitingForInstallPermission: Boolean = false,
+    installFailed: Boolean = false,
+    onCheckUpdate: () -> Unit = {},
+    onDownloadUpdate: () -> Unit = {},
+    onCancelUpdate: () -> Unit = {},
+    onInstallUpdate: () -> Unit = {},
+    onOpenReleaseNotes: (String) -> Unit = {},
+    onAutoCheckChange: (Boolean) -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -204,6 +259,21 @@ internal fun AboutContent(
                     versionCode = versionCode,
                     applicationId = applicationId,
                     animate = animate,
+                )
+            }
+            item(key = "update") {
+                UpdateCard(
+                    installedVersion = versionName,
+                    state = updateState,
+                    autoCheck = autoCheckUpdates,
+                    waitingForInstallPermission = waitingForInstallPermission,
+                    installFailed = installFailed,
+                    onCheck = onCheckUpdate,
+                    onDownload = onDownloadUpdate,
+                    onCancel = onCancelUpdate,
+                    onInstall = onInstallUpdate,
+                    onOpenNotes = onOpenReleaseNotes,
+                    onAutoCheckChange = onAutoCheckChange,
                 )
             }
             item(key = "integrity") {

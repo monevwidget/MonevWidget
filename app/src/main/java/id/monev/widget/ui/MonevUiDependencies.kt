@@ -13,6 +13,7 @@ import id.monev.widget.domain.repository.ReadinessStore
 import id.monev.widget.domain.repository.ThemePreferenceRepository
 import id.monev.widget.domain.scheduler.ReminderScheduler
 import id.monev.widget.domain.scheduler.WidgetUpdater
+import id.monev.widget.domain.update.UpdateManager
 
 /** Dependency container consumed by [MonevAppRoot] and constructed by the application/activity. */
 data class MonevUiDependencies(
@@ -28,5 +29,6 @@ data class MonevUiDependencies(
     val autoSubmitScheduler: AutoSubmitScheduler,
     val reminderScheduler: ReminderScheduler,
     val widgetUpdater: WidgetUpdater,
+    val updateManager: UpdateManager,
     val ed25519PublicKeyConfigured: Boolean = BuildConfig.ED25519_PUBLIC_KEY_B64.isNotBlank(),
 )
