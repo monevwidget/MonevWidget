@@ -724,6 +724,7 @@ private fun ThemeRowCard(
                             onClick = onSelectTheme,
                             style = ChunkyButtonStyle.Tonal,
                             enabled = !isSelecting,
+                            contentDescription = stringResource(R.string.store_row_use_desc, pack.name),
                         )
 
                         else -> Column(verticalArrangement = Arrangement.spacedBy(MonevSpacing.Sm)) {

@@ -39,6 +39,7 @@ internal fun ComponentGallery(animate: Boolean = false) {
             ChunkyButton(text = "Nanti", onClick = {}, style = ChunkyButtonStyle.Outline)
             ChunkyButton(text = "Kirim", onClick = {}, enabled = false)
         }
+        ChunkyButton(text = "Keluar", onClick = {}, style = ChunkyButtonStyle.Danger, modifier = Modifier.fillMaxWidth())
 
         SectionHeader(title = "Status")
         Row(horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm)) {
