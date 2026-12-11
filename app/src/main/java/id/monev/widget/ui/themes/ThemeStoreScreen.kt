@@ -69,9 +69,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.monev.widget.BuildConfig
 import id.monev.widget.R
 import id.monev.widget.domain.model.ThemePack
 import id.monev.widget.domain.model.ThemeTier
+import id.monev.widget.domain.repository.SUPPORTER_FRIEND_LIMIT
 import id.monev.widget.domain.repository.ThemeCatalog
 import id.monev.widget.ui.components.ChunkyButton
 import id.monev.widget.ui.components.ChunkyButtonStyle
@@ -153,7 +155,7 @@ fun ThemeStoreScreen(
     }
 }
 
-/** The store without a view model, so screenshot tests can render any state. */
+/** The store without a view model, so screenshot tests can render any state. [buddyEnabled] is a parameter so tests can show the release build, which ships Tracking Teman. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ThemeStoreContent(
@@ -164,6 +166,7 @@ internal fun ThemeStoreContent(
     onOpenDonation: () -> Unit,
     onSelectTheme: (String) -> Unit,
     modifier: Modifier = Modifier,
+    buddyEnabled: Boolean = BuildConfig.BUDDY_ENABLED,
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -201,11 +204,14 @@ internal fun ThemeStoreContent(
             }
 
             if (uiState.isSupporter) {
-                item(key = "supporter_thanks") { SupporterThanksCard(themeId = uiState.activeThemeId) }
+                item(key = "supporter_thanks") {
+                    SupporterThanksCard(themeId = uiState.activeThemeId, buddyEnabled = buddyEnabled)
+                }
             } else {
                 item(key = "bundle") {
                     BundleCard(
                         themes = uiState.bundleThemes,
+                        buddyEnabled = buddyEnabled,
                         onPreview = onPreviewTheme,
                         onOpenDonation = onOpenDonation,
                     )
@@ -263,10 +269,11 @@ private fun PaymentOffBanner() {
     }
 }
 
-/** One card for the whole paid set: previews of every theme, one price, one button. */
+/** One card for the whole paid set: previews of every theme, one price, one button, and everything the price buys. */
 @Composable
 private fun BundleCard(
     themes: List<ThemePack>,
+    buddyEnabled: Boolean,
     onPreview: (ThemePack) -> Unit,
     onOpenDonation: () -> Unit,
 ) {
@@ -302,6 +309,15 @@ private fun BundleCard(
             color = ink,
             modifier = Modifier.padding(top = MonevSpacing.Xs),
         )
+        // Tracking Teman is half of what a supporter pays for, so it is said where the price is, not only on its own screen.
+        if (buddyEnabled) {
+            Text(
+                text = stringResource(R.string.store_bundle_friend_benefit, SUPPORTER_FRIEND_LIMIT),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink,
+                modifier = Modifier.padding(top = MonevSpacing.Xs),
+            )
+        }
 
         Column(
             modifier = Modifier.padding(top = MonevSpacing.Md),
@@ -327,12 +343,6 @@ private fun BundleCard(
                 }
             }
         }
-        Text(
-            text = stringResource(R.string.store_bundle_hint),
-            style = MaterialTheme.typography.labelMedium,
-            color = ink,
-            modifier = Modifier.padding(top = MonevSpacing.Sm),
-        )
 
         ChunkyButton(
             text = stringResource(R.string.store_bundle_cta, price),
@@ -634,8 +644,13 @@ private fun WidgetMascotState.poseHint(): String = stringResource(
 
 /** Shown instead of the bundle once a licence is verified: a thank-you, not another sales card. */
 @Composable
-private fun SupporterThanksCard(themeId: String) {
+private fun SupporterThanksCard(themeId: String, buddyEnabled: Boolean) {
     val ink = MaterialTheme.colorScheme.onPrimaryContainer
+    val message = if (buddyEnabled) {
+        stringResource(R.string.store_thanks_message_friends, SUPPORTER_FRIEND_LIMIT)
+    } else {
+        stringResource(R.string.store_thanks_message)
+    }
     MonevCard(
         modifier = Modifier.fillMaxWidth(),
         containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -654,7 +669,7 @@ private fun SupporterThanksCard(themeId: String) {
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = stringResource(R.string.store_thanks_message),
+                    text = message,
                     style = MaterialTheme.typography.bodySmall,
                     color = ink,
                 )

@@ -44,8 +44,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import id.monev.widget.BuildConfig
 import id.monev.widget.R
 import id.monev.widget.domain.repository.DonationPaymentStatus
+import id.monev.widget.domain.repository.SUPPORTER_FRIEND_LIMIT
 import id.monev.widget.domain.repository.ThemeCatalog
 import id.monev.widget.ui.components.ChunkyButton
 import id.monev.widget.ui.components.ChunkyButtonStyle
@@ -69,6 +71,7 @@ fun DonationQrSheet(
     onRetryCreateOrder: () -> Unit,
     onCheckStatusNow: () -> Unit,
     onDismiss: () -> Unit,
+    buddyEnabled: Boolean = BuildConfig.BUDDY_ENABLED,
 ) {
     val modalSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
@@ -115,6 +118,7 @@ fun DonationQrSheet(
             onCheckStatusNow = onCheckStatusNow,
             onOpenCheckout = { url -> openExternalUrl(context, url) },
             onDismiss = onDismiss,
+            buddyEnabled = buddyEnabled,
         )
     }
 }
@@ -135,6 +139,8 @@ internal fun DonationQrContent(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     animate: Boolean = true,
+    // A parameter, so screenshot tests can show the release build, which ships Tracking Teman.
+    buddyEnabled: Boolean = BuildConfig.BUDDY_ENABLED,
 ) {
     val order = sheetState.order
     val amount = order?.amount ?: ThemeCatalog.SUPPORTER_TIER.priceIdr
@@ -149,7 +155,7 @@ internal fun DonationQrContent(
     ) {
         when {
             !isPublicKeyConfigured -> {
-                AmountHeader(amount)
+                AmountHeader(amount, buddyEnabled)
                 NoticeBanner(
                     tone = MonevTone.Info,
                     icon = Icons.Filled.Info,
@@ -171,7 +177,7 @@ internal fun DonationQrContent(
             }
 
             sheetState.isCreatingOrder -> {
-                AmountHeader(amount)
+                AmountHeader(amount, buddyEnabled)
                 Row(
                     modifier = Modifier.padding(top = MonevSpacing.Xl),
                     verticalAlignment = Alignment.CenterVertically,
@@ -187,7 +193,7 @@ internal fun DonationQrContent(
             }
 
             else -> {
-                AmountHeader(amount)
+                AmountHeader(amount, buddyEnabled)
                 if (sheetState.errorMessage != null) {
                     // PAID covers both "money received, licence still on its way" and "licence check failed", and the state
                     // cannot tell them apart, so both get the attention tone (never a calm note that could hide a failed check).
@@ -226,9 +232,14 @@ internal fun DonationQrContent(
     }
 }
 
-/** The title, the amount in large type and one line on what it buys. */
+/** The title, the amount in large type and what it buys: the themes, and in builds that ship it, the larger friend list. */
 @Composable
-private fun AmountHeader(amount: Int) {
+private fun AmountHeader(amount: Int, buddyEnabled: Boolean) {
+    val caption = if (buddyEnabled) {
+        stringResource(R.string.store_qr_caption_friends, SUPPORTER_FRIEND_LIMIT)
+    } else {
+        stringResource(R.string.store_qr_caption)
+    }
     Text(
         text = stringResource(R.string.store_qr_title),
         style = MaterialTheme.typography.titleMedium,
@@ -242,7 +253,7 @@ private fun AmountHeader(amount: Int) {
         modifier = Modifier.padding(top = MonevSpacing.Xs),
     )
     Text(
-        text = stringResource(R.string.store_qr_caption),
+        text = caption,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

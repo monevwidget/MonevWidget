@@ -150,8 +150,9 @@ class AutoSubmitContentBehaviourTest {
         composeRule.onNodeWithText("159/100").assertExists()
         composeRule.onNodeWithText("42/100").assertExists()
         composeRule.onNodeWithText("0/100").assertExists()
-        composeRule.onNodeWithText("Kurang 58 karakter").assertExists()
-        composeRule.onNodeWithText("Sudah cukup").assertExists()
+        // One counter per field. The number against the minimum is all; no second line spells it out.
+        composeRule.onNode(hasText("Kurang", substring = true)).assertDoesNotExist()
+        composeRule.onNodeWithText("Sudah cukup").assertDoesNotExist()
     }
 
     @Test

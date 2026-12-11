@@ -8,18 +8,20 @@
     <!-- Theme store: the one bundle card -->
     <string name="store_bundle_title">Paket semua tema</string>
     <string name="store_bundle_summary">Sekali bayar %1$s, %2$d tema kucing ini terbuka permanen.</string>
-    <string name="store_bundle_hint">Ketuk satu tema untuk melihat semua ekspresinya.</string>
+    <!-- Shown only in builds that ship Tracking Teman. %1$d is SUPPORTER_FRIEND_LIMIT. -->
+    <string name="store_bundle_friend_benefit">Sekali bayar ini juga membuka Tracking Teman sampai %1$d teman.</string>
     <string name="store_bundle_cta">Buka semua tema, %1$s</string>
     <string name="store_learn_more">Pelajari</string>
     <string name="store_learn_less">Sembunyikan</string>
-    <string name="store_bundle_detail">Ini pembayaran sekali lewat QRIS Mayar.id, bukan langganan. Lisensinya diperiksa di perangkat ini dengan tanda tangan digital Ed25519 dan tersimpan permanen. Setelah dibuka, kamu bebas memilih tema mana pun.</string>
+    <string name="store_bundle_detail">Dibayar sekali lewat QRIS Mayar.id, bukan langganan. Lisensinya diperiksa di perangkat ini dan tersimpan permanen.</string>
     <string name="store_tile_locked">Terkunci</string>
     <string name="store_tile_click_label">Lihat pratinjau</string>
 
     <!-- Theme store: the list of themes -->
     <string name="store_section_themes">Tema kucingmu</string>
     <string name="store_thanks_title">Terima kasih, kamu supporter</string>
-    <string name="store_thanks_message">Semua tema sudah terbuka permanen. Lisensinya diperiksa di perangkat ini.</string>
+    <string name="store_thanks_message">Semua tema sudah terbuka permanen.</string>
+    <string name="store_thanks_message_friends">Semua tema sudah terbuka permanen, dan Tracking Teman sampai %1$d teman.</string>
     <string name="store_row_tier_free">Gratis</string>
     <string name="store_row_tier_supporter">Paket supporter</string>
     <string name="store_row_active">Dipakai</string>
@@ -29,7 +31,7 @@
 
     <!-- Theme store: preview dialog -->
     <string name="store_preview_poses_label">Lima ekspresi, mengikuti status absenmu.</string>
-    <string name="store_preview_included">Termasuk dalam Paket semua tema, %1$s. Ini pratinjau saja, belum terpasang di widget.</string>
+    <string name="store_preview_included">Termasuk dalam Paket semua tema, %1$s.</string>
     <string name="store_preview_close">Tutup</string>
     <string name="store_pose_happy">Sudah absen</string>
     <string name="store_pose_alert">Belum absen</string>
@@ -45,14 +47,15 @@
     <!-- QRIS payment sheet -->
     <string name="store_qr_title">Bayar lewat QRIS</string>
     <string name="store_qr_caption">Sekali bayar, semua tema terbuka permanen.</string>
+    <string name="store_qr_caption_friends">Sekali bayar: semua tema permanen, Tracking Teman sampai %1$d teman.</string>
     <string name="store_qr_nokey">Kunci publik Ed25519 belum dipasang di build ini, jadi pembuatan QRIS dimatikan.</string>
     <string name="store_qr_close">Tutup</string>
     <string name="store_qr_creating">Membuat kode QRIS Mayar.id...</string>
     <string name="store_qr_retry">Buat ulang</string>
     <string name="store_qr_image_desc">Kode QRIS Mayar</string>
-    <string name="store_qr_howto">Buka e-wallet atau mobile banking yang mendukung QRIS, pilih Scan, lalu arahkan ke kode ini.</string>
-    <string name="store_qr_checkout_only">Pembayaran diproses lewat halaman checkout resmi Mayar.id (QRIS dan e-wallet).</string>
-    <string name="store_qr_waiting">Menunggu pembayaran, status dicek otomatis.</string>
+    <string name="store_qr_howto">Scan dengan e-wallet atau mobile banking.</string>
+    <string name="store_qr_checkout_only">Pembayaran lewat halaman resmi Mayar.id.</string>
+    <string name="store_qr_waiting">Menunggu pembayaran.</string>
     <string name="store_qr_expires_minutes">Kode berlaku sekitar %1$d menit lagi.</string>
     <string name="store_qr_expires_soon">Kode berlaku kurang dari 1 menit lagi.</string>
     <string name="store_qr_expired_clock">Waktu kode sudah habis. Kalau kamu sudah bayar, ketuk Cek status sekarang.</string>
@@ -61,6 +64,6 @@
     <string name="store_qr_checking">Memeriksa...</string>
     <string name="store_qr_txid">ID transaksi: %1$s</string>
     <string name="store_qr_success_title">Pembayaran terverifikasi</string>
-    <string name="store_qr_success_message">Semua tema sudah terbuka permanen. Pilih kucing favoritmu di daftar tema.</string>
+    <string name="store_qr_success_message">Semua tema sudah terbuka permanen.</string>
     <string name="store_qr_done">Selesai, pilih tema</string>
 </resources>

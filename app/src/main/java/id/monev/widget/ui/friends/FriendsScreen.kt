@@ -394,19 +394,18 @@ private fun ConsentCard(isWorking: Boolean, onEnable: (String) -> Unit) {
     var nickname by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable { mutableStateOf(false) }
     MonevCard(modifier = Modifier.fillMaxWidth()) {
-        // What is shared is the heart of the consent, so it is always visible; only the housekeeping detail folds away.
+        // One line says what leaves the phone. The exact lists sit behind "Pelajari", one tap away, instead of filling the card.
         Text(
-            text = stringResource(R.string.friends_consent_sent),
+            text = stringResource(R.string.friends_consent_brief),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = stringResource(R.string.friends_consent_never),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = MonevSpacing.Xs),
         )
         FriendsLearnMore(expanded = expanded, onToggle = { expanded = !expanded }) {
+            Text(
+                text = stringResource(R.string.friends_consent_sent),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(
                 text = stringResource(R.string.friends_consent_mutual),
                 style = MaterialTheme.typography.bodySmall,
@@ -417,7 +416,6 @@ private fun ConsentCard(isWorking: Boolean, onEnable: (String) -> Unit) {
             value = nickname,
             onValueChange = { nickname = it.take(24) },
             label = { Text(stringResource(R.string.friends_nickname_label)) },
-            supportingText = { Text(stringResource(R.string.friends_nickname_hint)) },
             singleLine = true,
             colors = friendsFieldColors(),
             modifier = Modifier
@@ -692,12 +690,7 @@ private fun LeaveSection(enabled: Boolean, onLeave: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
     ) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text(
-            text = stringResource(R.string.friends_leave_message),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = MonevSpacing.Sm),
-        )
+        // What leaving deletes is said by the confirmation dialog, so the button carries no paragraph of its own.
         TextButton(
             onClick = onLeave,
             enabled = enabled,

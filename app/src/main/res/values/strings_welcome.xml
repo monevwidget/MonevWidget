@@ -2,10 +2,10 @@
     <string name="welcome_title">Selamat datang di MonevWidget</string>
     <string name="welcome_subtitle">Aku bantu kamu ingat absen magang setiap hari.</string>
     <string name="welcome_point_reminder_title">Pengingat sore hari</string>
-    <string name="welcome_point_reminder_message">Diingatkan sebelum absen terlewat. Kalau sudah absen, aku diam.</string>
+    <string name="welcome_point_reminder_message">Diingatkan sebelum absen terlewat.</string>
     <string name="welcome_point_widget_title">Widget di layar beranda</string>
     <string name="welcome_point_widget_message">Lihat status absen dan progres magang tanpa membuka aplikasi.</string>
     <string name="welcome_point_privacy_title">Login lewat SIAPkerja</string>
-    <string name="welcome_point_privacy_message">Token login disimpan terenkripsi di HP ini. Fitur tambahan sifatnya opsional.</string>
+    <string name="welcome_point_privacy_message">Token login disimpan terenkripsi di HP ini.</string>
     <string name="welcome_start">Mulai</string>
 </resources>

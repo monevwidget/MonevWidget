@@ -535,13 +535,6 @@ private fun DraftCard(
                     icon = Icons.Filled.Warning,
                 )
             }
-            if (state.today.isNotBlank()) {
-                Text(
-                    text = stringResource(R.string.autosubmit_draft_for, state.today),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
         Column(
             modifier = Modifier.padding(top = MonevSpacing.Md),
@@ -567,7 +560,10 @@ private fun DraftCard(
     }
 }
 
-/** A labelled field with a live counter against the 100-character minimum; the words say it too, not only the colour. */
+/**
+ * A labelled field with one live counter against the 100-character minimum. The number itself says whether the field is
+ * long enough, a check mark repeats it without colour, and screen readers get the minimum in words.
+ */
 @Composable
 private fun DraftTextField(label: String, value: String, onChange: (String) -> Unit) {
     val count = value.trim().length
@@ -584,31 +580,18 @@ private fun DraftTextField(label: String, value: String, onChange: (String) -> U
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics(mergeDescendants = true) { contentDescription = counterDescription },
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Xs, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
-                ) {
-                    if (enough) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            tint = counterColor,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(text = stringResource(R.string.autosubmit_counter_ok), color = counterColor)
-                    } else {
-                        Text(text = stringResource(R.string.autosubmit_counter_short, minimum - count), color = counterColor)
-                    }
+                if (enough) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = counterColor,
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
-                Text(
-                    text = stringResource(R.string.autosubmit_counter, count, minimum),
-                    color = counterColor,
-                    modifier = Modifier.padding(start = MonevSpacing.Sm),
-                )
+                Text(text = stringResource(R.string.autosubmit_counter, count, minimum), color = counterColor)
             }
         },
         minLines = 3,
@@ -622,11 +605,6 @@ private fun DraftTextField(label: String, value: String, onChange: (String) -> U
 private fun DryRunActionCard(isRunning: Boolean, onDryRun: () -> Unit) {
     MonevCard(modifier = Modifier.fillMaxWidth()) {
         Text(text = stringResource(R.string.autosubmit_dry_title), style = MaterialTheme.typography.titleSmall)
-        Text(
-            text = stringResource(R.string.autosubmit_dry_text),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         ChunkyButton(
             text = stringResource(if (isRunning) R.string.autosubmit_dry_running else R.string.autosubmit_dry_action),
             onClick = onDryRun,
@@ -673,18 +651,12 @@ private fun RealSendCard(isSending: Boolean, hint: String?, onRequestSend: () ->
                 color = colors.content,
             )
         }
-        Text(
-            text = stringResource(R.string.autosubmit_send_text),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.content,
-            modifier = Modifier.padding(top = MonevSpacing.Xs),
-        )
         if (hint != null) {
             Text(
                 text = hint,
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.content,
-                modifier = Modifier.padding(top = MonevSpacing.Sm),
+                modifier = Modifier.padding(top = MonevSpacing.Xs),
             )
         }
         ChunkyButton(

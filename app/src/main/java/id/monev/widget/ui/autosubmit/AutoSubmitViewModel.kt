@@ -133,7 +133,7 @@ class AutoSubmitViewModel(
             _uiState.update {
                 it.copy(
                     canScheduleExactAlarms = false,
-                    message = "Izinkan alarm tepat waktu dulu di Setelan agar pengiriman pukul 23:50 bisa dijamin.",
+                    message = "Izinkan alarm tepat waktu dulu di Setelan.",
                 )
             }
             return

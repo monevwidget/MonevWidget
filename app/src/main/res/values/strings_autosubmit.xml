@@ -18,26 +18,23 @@
     <string name="autosubmit_toggle_title">Aktifkan Auto-Input</string>
     <string name="autosubmit_state_on">Aktif</string>
     <string name="autosubmit_state_off">Mati</string>
-    <string name="autosubmit_exact_alarm_warning">Alarm tepat waktu belum diizinkan, jadi pengiriman pukul 23:50 tidak bisa dijamin dan tidak akan diaktifkan.</string>
+    <string name="autosubmit_exact_alarm_warning">Alarm tepat waktu belum diizinkan, jadi Auto-Input tidak bisa diaktifkan.</string>
     <string name="autosubmit_exact_alarm_action">Buka pengaturan alarm</string>
     <string name="autosubmit_skip_today">Lewati hari ini (%1$s)</string>
     <string name="autosubmit_last_result">Terakhir: %1$s</string>
 
     <!-- Auto-Input: honest note about alarms on some phones -->
     <string name="autosubmit_delay_title">Alarm bisa tertunda di beberapa HP</string>
-    <string name="autosubmit_delay_text">Di beberapa HP, seperti Tecno, Infinix, dan itel, alarm pukul 23:30 dan 23:50 bisa tertahan sampai aplikasi dibuka atau, kadang, layar menyala.</string>
-    <string name="autosubmit_delay_advice">MonevWidget tidak memantau kedua alarm ini. Jangan jadikan Auto-Input satu-satunya penjagamu: absen sendiri sebelum 23:59 kalau bisa.</string>
+    <string name="autosubmit_delay_text">Di Tecno, Infinix, dan itel, alarm pukul 23:30 dan 23:50 bisa tertahan sampai aplikasi dibuka.</string>
+    <string name="autosubmit_delay_advice">Kalau bisa, absen sendiri sebelum 23:59.</string>
 
     <!-- Auto-Input: draft -->
     <string name="autosubmit_draft_title">Draft hari ini</string>
     <string name="autosubmit_draft_saved">Tersimpan</string>
     <string name="autosubmit_draft_unsaved">Belum disimpan</string>
-    <string name="autosubmit_draft_for">Draft ini hanya dipakai untuk %1$s.</string>
     <string name="autosubmit_field_activity">Uraian aktivitas</string>
     <string name="autosubmit_field_lesson">Pembelajaran yang diperoleh</string>
     <string name="autosubmit_field_obstacles">Kendala yang dialami</string>
-    <string name="autosubmit_counter_ok">Sudah cukup</string>
-    <string name="autosubmit_counter_short">Kurang %1$d karakter</string>
     <string name="autosubmit_counter">%1$d/%2$d</string>
     <string name="autosubmit_counter_description">%1$d dari minimal %2$d karakter</string>
     <string name="autosubmit_save">Simpan draft</string>
@@ -45,16 +42,14 @@
     <!-- Auto-Input: dry run and real send -->
     <string name="autosubmit_section_check">Cek dan kirim</string>
     <string name="autosubmit_dry_title">Uji coba dulu</string>
-    <string name="autosubmit_dry_text">Memeriksa semuanya dan menyiapkan permintaan, tanpa mengirim apa pun.</string>
     <string name="autosubmit_dry_action">Uji coba (tidak mengirim)</string>
     <string name="autosubmit_dry_running">Memeriksa...</string>
     <string name="autosubmit_send_title">Kirim sungguhan</string>
-    <string name="autosubmit_send_text">Mengirim absen dan laporan ke Monev saat ini juga, lewat jalur yang sama dengan pengiriman otomatis.</string>
     <string name="autosubmit_send_action">Kirim sekarang (nyata)</string>
     <string name="autosubmit_send_running">Mengirim...</string>
-    <string name="autosubmit_send_need_enable">Sebelum bisa kirim: aktifkan Auto-Input dulu.</string>
-    <string name="autosubmit_send_need_valid">Sebelum bisa kirim: tiap kolom draft perlu minimal %1$d karakter.</string>
-    <string name="autosubmit_send_need_saved">Sebelum bisa kirim: simpan draft dulu supaya yang dikirim sama dengan yang tampil.</string>
+    <string name="autosubmit_send_need_enable">Aktifkan Auto-Input dulu.</string>
+    <string name="autosubmit_send_need_valid">Tiap kolom draft minimal %1$d karakter.</string>
+    <string name="autosubmit_send_need_saved">Simpan draft dulu.</string>
 
     <!-- Auto-Input: result of a real send -->
     <string name="autosubmit_result_ok_title">Berhasil dikirim</string>
