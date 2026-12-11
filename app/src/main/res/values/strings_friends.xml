@@ -12,7 +12,7 @@
 
     <!-- Tracking Teman: consent (feature still off) -->
     <string name="friends_consent_title">Lihat siapa yang sudah absen</string>
-    <string name="friends_consent_summary">Tambah teman magang, lihat siapa yang sudah absen hari ini, lalu colek yang lupa.</string>
+    <string name="friends_consent_summary">Tambah teman magang, lalu colek yang belum absen.</string>
     <string name="friends_consent_free">Gratis sampai 5 teman</string>
     <string name="friends_consent_sent">Yang dikirim ke server: nama panggilan, status hari ini (sudah atau belum absen, libur, atau perlu revisi), streak, dan tanggal.</string>
     <string name="friends_consent_brief">Yang dikirim: nama panggilan, status absen, dan streak. Token login dan data SIAPkerja tidak pernah dikirim.</string>
