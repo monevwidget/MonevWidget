@@ -86,6 +86,8 @@ class DonationQrSheetScreenshotTest {
                         onOpenCheckout = {},
                         onDismiss = {},
                         animate = false,
+                        // The release build ships Tracking Teman, so the caption names that too.
+                        buddyEnabled = true,
                     )
                 }
             }

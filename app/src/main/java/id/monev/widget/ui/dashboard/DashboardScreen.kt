@@ -698,11 +698,6 @@ private fun ReadinessCard(report: ReadinessReport, onOpen: () -> Unit) {
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.content,
                 )
-                Text(
-                    text = stringResource(R.string.dash_readiness_message),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.content,
-                )
             }
             ChunkyButton(
                 text = stringResource(R.string.dash_readiness_action),

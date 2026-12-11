@@ -12,13 +12,12 @@
 
     <!-- Tracking Teman: consent (feature still off) -->
     <string name="friends_consent_title">Lihat siapa yang sudah absen</string>
-    <string name="friends_consent_summary">Tambah teman magang, lihat siapa yang sudah absen hari ini, lalu colek yang lupa.</string>
+    <string name="friends_consent_summary">Tambah teman magang, lalu colek yang belum absen.</string>
     <string name="friends_consent_free">Gratis sampai 5 teman</string>
     <string name="friends_consent_sent">Yang dikirim ke server: nama panggilan, status hari ini (sudah atau belum absen, libur, atau perlu revisi), streak, dan tanggal.</string>
-    <string name="friends_consent_never">Tidak pernah dikirim: token login dan data SIAPkerja kamu.</string>
+    <string name="friends_consent_brief">Yang dikirim: nama panggilan, status absen, dan streak. Token login dan data SIAPkerja tidak pernah dikirim.</string>
     <string name="friends_consent_mutual">Pertemanan harus disetujui kedua pihak. Kamu bisa menghapus teman atau menonaktifkan fitur kapan saja, dan datamu lalu dihapus dari server.</string>
     <string name="friends_nickname_label">Nama panggilan</string>
-    <string name="friends_nickname_hint">Nama ini yang dilihat temanmu.</string>
     <string name="friends_enable_action">Aktifkan Tracking Teman</string>
     <string name="friends_enable_working">Mengaktifkan...</string>
 
@@ -66,12 +65,11 @@
     <string name="friends_add_action">Kirim permintaan</string>
 
     <!-- Tracking Teman: leave -->
-    <string name="friends_leave_message">Akunmu dan semua tautan temanmu dihapus dari server.</string>
     <string name="friends_leave_action">Nonaktifkan &amp; hapus data saya</string>
 
     <!-- Tracking Teman: confirm dialogs -->
     <string name="friends_unlink_title">Hapus %1$s?</string>
-    <string name="friends_unlink_message">Kalian tidak akan saling melihat status lagi. Tautan dihapus di kedua sisi.</string>
+    <string name="friends_unlink_message">Kalian tidak akan saling melihat status lagi.</string>
     <string name="friends_unlink_confirm">Hapus</string>
     <string name="friends_disable_title">Nonaktifkan Tracking Teman?</string>
     <string name="friends_disable_message">Akun dan semua tautan temanmu dihapus dari server. Kamu bisa mengaktifkannya lagi nanti dengan kode baru.</string>

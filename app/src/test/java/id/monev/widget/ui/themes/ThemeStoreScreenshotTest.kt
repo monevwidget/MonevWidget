@@ -115,6 +115,8 @@ class ThemeStoreScreenshotTest {
             onPreviewTheme = {},
             onOpenDonation = {},
             onSelectTheme = {},
+            // The release build ships Tracking Teman, so the goldens show what users get, not the bare local default.
+            buddyEnabled = true,
         )
     }
 }

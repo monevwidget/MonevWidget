@@ -268,7 +268,7 @@ describe("friend cap and supporters", () => {
       keys.pkcs8,
     );
     const supporter = await t.register("Pro", token);
-    expect(supporter.json).toMatchObject({ supporter: true, friend_limit: 50 });
+    expect(supporter.json).toMatchObject({ supporter: true, friend_limit: 200 });
 
     const fullFree = await t.register("Full");
     for (let i = 0; i < 5; i += 1) {
@@ -296,6 +296,32 @@ describe("friend cap and supporters", () => {
     expect((await t.call("GET", "/api/buddy/friends", { account: pro })).json.friends).toHaveLength(7);
   });
 
+  it("caps supporters at 200 friends, on both lists", async () => {
+    const keys = await licenseKeys();
+    const t = setup({ ED25519_PUBLIC_KEY: keys.rawPublic });
+    const token = await signLicensePayload(
+      { user_hash: "d".repeat(64), tier: "esteh_5k", unlocked_themes: ["pixel_cat"], issued_at: "2026-12-09T00:00:00.000Z" },
+      keys.pkcs8,
+    );
+    const pro = await t.register("Pro", token);
+    expect(pro.json.friend_limit).toBe(200);
+    for (let i = 0; i < 200; i += 1) {
+      await t.befriend(pro, await t.register(`P${i}`));
+    }
+    expect((await t.call("GET", "/api/buddy/friends", { account: pro })).json.friends).toHaveLength(200);
+
+    // A full supporter can no longer accept, and can no longer send a request either.
+    const extra = await t.register("Extra");
+    expect((await t.call("POST", "/api/buddy/request", { account: extra, body: { code: pro.handle } })).status).toBe(201);
+    const accept = await t.call("POST", "/api/buddy/respond", { account: pro, body: { from: extra.handle, accept: true } });
+    expect(accept.status).toBe(403);
+    expect(accept.json.error).toBe("friend_limit_reached");
+    const another = await t.register("Another");
+    const outgoing = await t.call("POST", "/api/buddy/request", { account: pro, body: { code: another.handle } });
+    expect(outgoing.status).toBe(403);
+    expect(outgoing.json.error).toBe("friend_limit_reached");
+  });
+
   it("fails closed to the free cap when the public key var is missing or the token is invalid", async () => {
     const keys = await licenseKeys();
     const token = await signLicensePayload(
@@ -313,7 +339,7 @@ describe("friend cap and supporters", () => {
 
     const acc = await withKey.register("D");
     const upgrade = await withKey.call("POST", "/api/buddy/profile", { account: acc, body: { license_token: token } });
-    expect(upgrade.json).toMatchObject({ supporter: true, friend_limit: 50 });
+    expect(upgrade.json).toMatchObject({ supporter: true, friend_limit: 200 });
     const bad = await withKey.call("POST", "/api/buddy/profile", { account: acc, body: { license_token: "x.y" } });
     expect(bad.status).toBe(400);
     expect(bad.json.error).toBe("invalid_license");

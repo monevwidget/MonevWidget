@@ -76,9 +76,12 @@ daily status (`FILLED`, `NOT_FILLED`, `HOLIDAY`, `REVISION`), the streak and the
   `POST /leave` erases the account and every link.
 - **Reading:** `GET /friends` returns `me`, the friends with their latest status (or `null` once it expired after 48h) and `pending_in`.
 - **Writing:** `POST /status {date, status, streak}` writes only when the value changed.
-- **Cap:** 5 friends, 50 for supporters. A supporter is a device whose `license_token` verifies against `ED25519_PUBLIC_KEY`
+- **Cap:** 5 friends, 200 for supporters. A supporter is a device whose `license_token` verifies against `ED25519_PUBLIC_KEY`
   (set it in `wrangler.toml`; unset means everyone gets the free cap). The cap is checked on both lists when a request is accepted.
   The license is bound to a participant hash the Worker cannot verify, so a leaked token could be reused; the impact is only a longer friend list.
+  The supporter cap is a number and not "unlimited" on purpose: `GET /friends` reads one KV key per friend, a single Worker
+  invocation may make at most 1,000 requests to external services, and the 100,000 reads per day are shared with donation polling.
+  Lifting it further needs a store that fetches every status in one query (D1).
 
 ### KV write budget (read before deploying)
 
@@ -304,6 +307,13 @@ npx wrangler secret put MAYAR_WEBHOOK_TOKEN
 
 npm run deploy
 ```
+
+### 5. Production address
+
+`wrangler.toml` attaches the Worker to a hostname of its own (`routes` with `custom_domain = true`), because `*.workers.dev`
+is DNS-blocked by at least one Indonesian carrier (XL). Released APKs call that hostname through the repository variable
+`MONEV_DONATION_API_BASE`, and `workers_dev` stays enabled so the v0.1.0/v0.1.1 APKs and the Mayar webhook keep working.
+A hostname is baked into every APK, so attach and verify a new one before tagging a release, never after.
 
 ---
 
