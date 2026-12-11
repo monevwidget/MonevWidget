@@ -186,7 +186,7 @@ internal fun SetupContent(
     }
 }
 
-/** The cat, an honest count of what is ready, and one sentence that says the steps help but do not guarantee. */
+/** The cat and an honest count of what is ready. That some phones still delay the alarm sits behind "Pelajari". */
 @Composable
 private fun SetupHeader(report: ReadinessReport, animate: Boolean) {
     val complete = report.isComplete
@@ -233,12 +233,6 @@ private fun SetupHeader(report: ReadinessReport, animate: Boolean) {
             gapSize = 0.dp,
             drawStopIndicator = {},
         )
-        Text(
-            text = stringResource(R.string.setup_header_body),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = MonevSpacing.Md),
-        )
         DetailToggle(
             showLabel = stringResource(R.string.setup_learn_show),
             hideLabel = stringResource(R.string.setup_learn_hide),
@@ -251,7 +245,6 @@ private fun SetupHeader(report: ReadinessReport, animate: Boolean) {
 private data class StepPresentation(
     val icon: ImageVector,
     @param:StringRes val titleRes: Int,
-    @param:StringRes val whyRes: Int,
     @param:StringRes val actionRes: Int,
 )
 
@@ -259,30 +252,29 @@ private fun presentationFor(id: ReadinessId): StepPresentation = when (id) {
     ReadinessId.NOTIFICATIONS -> StepPresentation(
         Icons.Filled.Notifications,
         R.string.setup_step_notifications_title,
-        R.string.setup_step_notifications_why,
         R.string.setup_step_notifications_action,
     )
     ReadinessId.EXACT_ALARMS -> StepPresentation(
         Icons.Filled.DateRange,
         R.string.setup_step_alarms_title,
-        R.string.setup_step_alarms_why,
         R.string.setup_step_alarms_action,
     )
     ReadinessId.BATTERY -> StepPresentation(
         Icons.Filled.Settings,
         R.string.setup_step_battery_title,
-        R.string.setup_step_battery_why,
         R.string.setup_step_battery_action,
     )
     ReadinessId.AUTOSTART -> StepPresentation(
         Icons.Filled.PlayArrow,
         R.string.setup_step_background_title,
-        R.string.setup_step_background_why,
         R.string.setup_step_background_action,
     )
 }
 
-/** One step: icon, title, a status in words, one line on why, and one action while it is still open. */
+/**
+ * One step: icon, title, a status in words, and one action while it is still open. Each step used to carry a sentence on
+ * why it matters; four of those in a row read as a wall of text, and the checklist itself already says what to do.
+ */
 @Composable
 private fun StepCard(
     item: ReadinessItem,
@@ -320,12 +312,6 @@ private fun StepCard(
                 StepStatusChip(item)
             }
         }
-        Text(
-            text = stringResource(step.whyRes),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = MonevSpacing.Md),
-        )
         if (!item.done) {
             if (item.id == ReadinessId.AUTOSTART) {
                 // The vendor-specific instruction is detail, so it stays behind a toggle.
@@ -443,11 +429,6 @@ private fun SetupFooter(isComplete: Boolean, onFinish: () -> Unit) {
                 onClick = onFinish,
                 style = ChunkyButtonStyle.Outline,
                 modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                text = stringResource(R.string.setup_later_note),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

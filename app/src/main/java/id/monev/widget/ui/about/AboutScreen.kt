@@ -339,7 +339,7 @@ private fun AboutHeader(
     }
 }
 
-/** What the check proves, the value to compare, and the two ways to act on it: copy it, or open the official list. */
+/** One line on what to compare, the value itself, and the two ways to act on it: copy it, or open the official list. */
 @Composable
 private fun IntegrityCard(
     fingerprints: List<String>,
@@ -488,12 +488,7 @@ private fun AccountCard(
                     .semantics { heading() },
             )
         }
-        Text(
-            text = stringResource(R.string.about_account_body),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = MonevSpacing.Md),
-        )
+        // What logging out deletes is said by the confirmation dialog, so the card does not say it twice.
         OutlinedButton(
             onClick = onLogout,
             enabled = !isLoggingOut,
