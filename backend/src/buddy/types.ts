@@ -1,6 +1,11 @@
 export const FREE_FRIEND_LIMIT = 5;
-/** "Unlimited" in the UI copy, bounded here so one status poll never fans out into hundreds of KV reads. */
-export const SUPPORTER_FRIEND_LIMIT = 50;
+/**
+ * Deliberately a number, not "unlimited": `GET /friends` reads one KV key per friend, a single Worker invocation may make
+ * at most 1,000 requests to external services, and the free tier allows 100,000 reads per day shared with donation
+ * polling. An unbounded list would start failing past ~995 friends and burn the shared read budget long before that.
+ * Raising this further only makes sense together with a store that fetches every status in one query (D1).
+ */
+export const SUPPORTER_FRIEND_LIMIT = 200;
 export const MAX_PENDING_REQUESTS = 10;
 export const PENDING_REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** A status that is not refreshed for 48h disappears, so a stale "FILLED" never lingers. */
