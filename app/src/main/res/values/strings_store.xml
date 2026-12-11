@@ -65,5 +65,7 @@
     <string name="store_qr_txid">ID transaksi: %1$s</string>
     <string name="store_qr_success_title">Pembayaran terverifikasi</string>
     <string name="store_qr_success_message">Semua tema sudah terbuka permanen.</string>
+    <!-- Shown only in builds that ship Tracking Teman. %1$d is SUPPORTER_FRIEND_LIMIT. -->
+    <string name="store_qr_success_message_friends">Semua tema sudah terbuka permanen, dan Tracking Teman sampai %1$d teman.</string>
     <string name="store_qr_done">Selesai, pilih tema</string>
 </resources>
