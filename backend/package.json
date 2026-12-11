@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "node scripts/assert-wrangler.mjs && wrangler deploy",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -16,6 +16,6 @@
     "@cloudflare/workers-types": "^4.20250129.0",
     "typescript": "^5.7.3",
     "vitest": "^3.0.5",
-    "wrangler": "^3.107.2"
+    "wrangler": "^4.173.1"
   }
 }

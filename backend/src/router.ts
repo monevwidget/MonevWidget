@@ -41,6 +41,8 @@ async function route(request: Request, env: Env, deps: RuntimeDeps, path: string
     response = jsonResponse({
       service: "monevwidget-donations",
       status: "ok",
+      // false means the Worker went out without its [[ratelimits]] bindings, so nothing is rate limited.
+      rate_limit: Boolean(env.IP_RATE_LIMITER && env.GLOBAL_RATE_LIMITER),
       tiers: Object.values(DONATION_TIERS).map((tier) => ({
         id: tier.id,
         amount: tier.amountIdr,

@@ -1,15 +1,25 @@
 import { jsonError, jsonResponse } from "../http.js";
 import { createMayarPayment, MayarApiError } from "../mayar/client.js";
+import { enforceRateLimit } from "../rateLimit.js";
 import {
+  dailyQuotaKey,
+  dailyQuotaTtlSeconds,
+  findReusablePending,
   indexMayarReferences,
   resolveKVStore,
   saveTransaction,
+  setPendingIndex,
 } from "../storage/kv.js";
 import { getTierDefinition, normalizeUserHash } from "../tiers.js";
 import type { Env, RuntimeDeps, TransactionRecord } from "../types.js";
 
 const DEFAULT_PAYMENT_TTL_SECONDS = 3600;
+const DEFAULT_MAX_DAILY_CREATES = 150;
 const PENDING_KV_RETENTION_SECONDS = 86400;
+const RATE_LIMITED_MESSAGE =
+  "Terlalu banyak permintaan dari jaringan ini. Tunggu 1 menit lalu coba lagi.";
+const DAILY_QUOTA_MESSAGE =
+  "Kuota pembuatan invoice untuk hari ini sudah habis. Coba lagi besok.";
 
 function parsePaymentTtlSeconds(env: Env): number {
   const parsed = Number.parseInt(env.PAYMENT_TTL_SECONDS ?? "", 10);
@@ -19,11 +29,42 @@ function parsePaymentTtlSeconds(env: Env): number {
   return DEFAULT_PAYMENT_TTL_SECONDS;
 }
 
+function parseMaxDailyCreates(env: Env): number {
+  const parsed = Number.parseInt(env.MAX_DAILY_DONATION_CREATES ?? "", 10);
+  if (Number.isFinite(parsed) && parsed >= 1) {
+    return parsed;
+  }
+  return DEFAULT_MAX_DAILY_CREATES;
+}
+
+function orderBody(record: TransactionRecord, reused: boolean) {
+  return {
+    transaction_id: record.transaction_id,
+    mayar_id: record.mayar_id,
+    mayar_transaction_id: record.mayar_transaction_id,
+    tier: record.tier,
+    amount: record.amount,
+    currency: record.currency,
+    status: record.status,
+    qris_payload: record.qris_payload,
+    qris_image_url: record.qris_image_url,
+    payment_url: record.payment_url,
+    expires_at: record.expires_at,
+    reused,
+  };
+}
+
 export async function handleDonateCreate(
   request: Request,
   env: Env,
   deps: RuntimeDeps = {},
 ): Promise<Response> {
+  // Counted before anything is parsed or stored: one invoice per tap is cheap for a donor and expensive for a spammer.
+  const limited = await enforceRateLimit(request, env, deps, "donate:create", RATE_LIMITED_MESSAGE);
+  if (limited) {
+    return limited;
+  }
+
   let body: Record<string, unknown>;
   try {
     const parsed = await request.json();
@@ -65,6 +106,25 @@ export async function handleDonateCreate(
   }
 
   const nowMs = deps.now ? deps.now() : Date.now();
+
+  // A donor who closes the sheet and comes back gets the invoice they already have: no second Mayar
+  // payment, no KV write, and none of Mayar's duplicate-create rejections. It also works while the day
+  // is sold out, because handing back an existing invoice costs nothing.
+  const reusable = await findReusablePending(kv, userHash, tierDef.id, nowMs);
+  if (reusable) {
+    return jsonResponse(orderBody(reusable, true), 200);
+  }
+
+  // The limiter caps the speed, this caps the day: the Free plan allows 1,000 KV writes a day and an
+  // invoice costs five, so a slow flood must not be able to empty the budget for real donors.
+  const quotaKey = dailyQuotaKey(nowMs);
+  const usedToday = Number.parseInt((await kv.get(quotaKey)) ?? "", 10) || 0;
+  if (usedToday >= parseMaxDailyCreates(env)) {
+    const response = jsonError(429, "daily_quota_exceeded", DAILY_QUOTA_MESSAGE);
+    response.headers.set("Retry-After", String(dailyQuotaTtlSeconds(nowMs) - 3600));
+    return response;
+  }
+
   const createdAtIso = new Date(nowMs).toISOString();
   const ttlSeconds = parsePaymentTtlSeconds(env);
   const fallbackExpiresAtIso = new Date(nowMs + ttlSeconds * 1000).toISOString();
@@ -115,21 +175,8 @@ export async function handleDonateCreate(
     [mayarResult.mayarId, mayarResult.mayarTransactionId],
     PENDING_KV_RETENTION_SECONDS,
   );
+  await setPendingIndex(kv, userHash, tierDef.id, transactionId, ttlSeconds);
+  await kv.put(quotaKey, String(usedToday + 1), { expirationTtl: dailyQuotaTtlSeconds(nowMs) });
 
-  return jsonResponse(
-    {
-      transaction_id: record.transaction_id,
-      mayar_id: record.mayar_id,
-      mayar_transaction_id: record.mayar_transaction_id,
-      tier: record.tier,
-      amount: record.amount,
-      currency: record.currency,
-      status: record.status,
-      qris_payload: record.qris_payload,
-      qris_image_url: record.qris_image_url,
-      payment_url: record.payment_url,
-      expires_at: record.expires_at,
-    },
-    201,
-  );
+  return jsonResponse(orderBody(record, false), 201);
 }

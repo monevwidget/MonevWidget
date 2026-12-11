@@ -18,6 +18,7 @@ import {
   type BuddyStatusRecord,
 } from "../buddy/types.js";
 import { jsonError, jsonResponse } from "../http.js";
+import { enforceRateLimit } from "../rateLimit.js";
 import { resolveKVStore } from "../storage/kv.js";
 import type { Env, RuntimeDeps } from "../types.js";
 
@@ -96,6 +97,12 @@ export async function handleBuddy(
   }
 
   if (route === "/register") {
+    // Register is the one unauthenticated write: cap it before the body is read.
+    const limited = await enforceRateLimit(request, env, deps, "buddy:register",
+      "Terlalu banyak permintaan. Tunggu 1 menit lalu coba lagi.");
+    if (limited) {
+      return limited;
+    }
     return handleRegister(request, env, deps, store);
   }
 
