@@ -71,7 +71,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
@@ -561,8 +560,8 @@ private fun DraftCard(
 }
 
 /**
- * A labelled field with one live counter against the 100-character minimum. The number itself says whether the field is
- * long enough, a check mark repeats it without colour, and screen readers get the minimum in words.
+ * A labelled field with one live line under it: how many characters are still missing, or that the field is long
+ * enough. A raw "159/100" reads like a score, so the number only appears while something is still missing.
  */
 @Composable
 private fun DraftTextField(label: String, value: String, onChange: (String) -> Unit) {
@@ -570,16 +569,13 @@ private fun DraftTextField(label: String, value: String, onChange: (String) -> U
     val minimum = AutoSubmitGuard.MIN_FIELD_LENGTH
     val enough = count >= minimum
     val counterColor = if (enough) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-    val counterDescription = stringResource(R.string.autosubmit_counter_description, count, minimum)
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         supportingText = {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics(mergeDescendants = true) { contentDescription = counterDescription },
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Xs, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -591,7 +587,14 @@ private fun DraftTextField(label: String, value: String, onChange: (String) -> U
                         modifier = Modifier.size(16.dp),
                     )
                 }
-                Text(text = stringResource(R.string.autosubmit_counter, count, minimum), color = counterColor)
+                Text(
+                    text = if (enough) {
+                        stringResource(R.string.autosubmit_counter_enough)
+                    } else {
+                        stringResource(R.string.autosubmit_counter_short, minimum - count)
+                    },
+                    color = counterColor,
+                )
             }
         },
         minLines = 3,

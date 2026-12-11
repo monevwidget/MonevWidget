@@ -9,7 +9,7 @@
     <string name="store_bundle_title">Paket semua tema</string>
     <string name="store_bundle_summary">Sekali bayar %1$s, %2$d tema kucing ini terbuka permanen.</string>
     <!-- Shown only in builds that ship Tracking Teman. %1$d is SUPPORTER_FRIEND_LIMIT. -->
-    <string name="store_bundle_friend_benefit">Sekali bayar ini juga membuka Tracking Teman sampai %1$d teman.</string>
+    <string name="store_bundle_friend_benefit">Termasuk Tracking Teman sampai %1$d teman.</string>
     <string name="store_bundle_cta">Buka semua tema, %1$s</string>
     <string name="store_learn_more">Pelajari</string>
     <string name="store_learn_less">Sembunyikan</string>

@@ -145,14 +145,13 @@ class AutoSubmitContentBehaviourTest {
     }
 
     @Test
-    fun countersShowHowManyCharactersAreWrittenAgainstTheMinimum() {
+    fun countersSayWhatIsStillMissingInWords() {
         show(AutoSubmitFixtures.partialDraft)
-        composeRule.onNodeWithText("159/100").assertExists()
-        composeRule.onNodeWithText("42/100").assertExists()
-        composeRule.onNodeWithText("0/100").assertExists()
-        // One counter per field. The number against the minimum is all; no second line spells it out.
-        composeRule.onNode(hasText("Kurang", substring = true)).assertDoesNotExist()
-        composeRule.onNodeWithText("Sudah cukup").assertDoesNotExist()
+        composeRule.onNodeWithText("Sudah cukup").assertExists()
+        composeRule.onNodeWithText("Kurang 58 karakter").assertExists()
+        composeRule.onNodeWithText("Kurang 100 karakter").assertExists()
+        // No "159/100": a count over the minimum reads like a score out of 100.
+        composeRule.onNode(hasText("/100")).assertDoesNotExist()
     }
 
     @Test
