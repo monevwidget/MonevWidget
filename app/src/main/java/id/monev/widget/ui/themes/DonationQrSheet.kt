@@ -173,7 +173,7 @@ internal fun DonationQrContent(
             }
 
             sheetState.unlockedSuccessMessage != null -> {
-                SuccessBlock(animate = animate, onDismiss = onDismiss)
+                SuccessBlock(buddyEnabled = buddyEnabled, animate = animate, onDismiss = onDismiss)
             }
 
             sheetState.isCreatingOrder -> {
@@ -430,7 +430,12 @@ private fun QrCodeCard(bitmap: ImageBitmap, modifier: Modifier = Modifier) {
 
 /** The reward moment: the default cat is happy, and the one action goes back to the list of themes. */
 @Composable
-private fun SuccessBlock(animate: Boolean, onDismiss: () -> Unit) {
+private fun SuccessBlock(buddyEnabled: Boolean, animate: Boolean, onDismiss: () -> Unit) {
+    val message = if (buddyEnabled) {
+        stringResource(R.string.store_qr_success_message_friends, SUPPORTER_FRIEND_LIMIT)
+    } else {
+        stringResource(R.string.store_qr_success_message)
+    }
     MascotView(
         themeId = ThemeCatalog.DEFAULT_THEME_ID,
         state = WidgetMascotState.HAPPY_GREEN,
@@ -447,7 +452,7 @@ private fun SuccessBlock(animate: Boolean, onDismiss: () -> Unit) {
             .semantics { heading() },
     )
     Text(
-        text = stringResource(R.string.store_qr_success_message),
+        text = message,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
