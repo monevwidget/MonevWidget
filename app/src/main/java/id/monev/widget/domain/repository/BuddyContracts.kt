@@ -4,6 +4,12 @@ import id.monev.widget.domain.model.DashboardSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
+/**
+ * The friend cap the backend gives a supporter. It is only for copy: the limit the app enforces is the one the server
+ * sends in [BuddyProfile.friendLimit]. Keep it equal to `SUPPORTER_FRIEND_LIMIT` in `backend/src/buddy/types.ts`.
+ */
+const val SUPPORTER_FRIEND_LIMIT = 200
+
 /** What a friend has reported for a day. [UNKNOWN] means no report for today (not yet filled, or no news). */
 @Serializable
 enum class FriendStatus {

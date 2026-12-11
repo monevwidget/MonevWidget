@@ -2,6 +2,13 @@ name = "monevwidget-donations"
 main = "src/index.ts"
 compatibility_date = "2025-02-01"
 workers_dev = true
+# Address baked into released APKs from v0.1.2 on. `*.workers.dev` is DNS-blocked by at least one Indonesian mobile
+# carrier (XL), so the app must reach this Worker under a hostname of its own. `workers_dev = true` above has to stay:
+# the published v0.1.0/v0.1.1 APKs and the Mayar webhook still call the old address. `wrangler deploy` attaches the
+# hostname to this Worker, which requires the zone to live in the same Cloudflare account.
+routes = [
+  { pattern = "monevwidget.getkala.me", custom_domain = true }
+]
 
 [vars]
 # Mayar Headless API V2: "https://api.mayar.io/hl/v2" for Sandbox, "https://api.mayar.id/hl/v2" for Production
@@ -16,7 +23,7 @@ MAYAR_CUSTOMER_EMAIL = "supporter@monevwidget.id"
 MAYAR_CUSTOMER_MOBILE = "08000000000"
 PAYMENT_TTL_SECONDS = "3600"
 # Public half of the license key (NOT secret; same value as MONEV_ED25519_PUBLIC_KEY_B64 in the app build).
-# Lets /api/buddy recognise supporters for the 50-friend cap. While it is unset everyone gets the free cap of 5.
+# Lets /api/buddy recognise supporters for the 200-friend cap. While it is unset everyone gets the free cap of 5.
 ED25519_PUBLIC_KEY = "rIhVHDS__H7aSyy2ruhBbVa5yu4Pf2MVHeVEsZe6gSs"
 
 # Create the KV namespace with:

@@ -14,7 +14,7 @@
     <string name="update_downloading">Mengunduh… %1$s dari %2$s</string>
     <string name="update_downloading_unknown">Mengunduh… %1$s</string>
     <string name="update_cancel">Batal</string>
-    <string name="update_ready">Sudah terunduh dan diperiksa: paketnya sama dengan aplikasi ini dan ditandatangani oleh pembuat yang sama.</string>
+    <string name="update_ready">Sudah terunduh dan diperiksa.</string>
     <string name="update_install">Pasang sekarang</string>
     <string name="update_install_permission_hint">Android akan meminta izin “pasang aplikasi dari sumber ini” sekali. Nyalakan, lalu kembali ke sini.</string>
     <string name="update_install_failed">Pemasang Android tidak bisa dibuka di HP ini. Unduh APK-nya dari GitHub Releases lalu pasang manual.</string>
@@ -34,7 +34,7 @@
 
     <!-- Automatic check -->
     <string name="update_auto_title">Cek otomatis tiap hari</string>
-    <string name="update_auto_body">Aplikasi menanyakan GitHub paling sering sekali sehari. Yang terlihat GitHub hanya alamat internetmu; tidak ada data akunmu yang dikirim.</string>
+    <string name="update_auto_body">Hanya menanyakan versi ke GitHub, tanpa data akunmu.</string>
 
     <!-- Dashboard card -->
     <string name="update_banner_available">Versi %1$s sudah tersedia</string>

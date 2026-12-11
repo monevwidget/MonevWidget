@@ -31,7 +31,7 @@ class FriendsScreenshotTest {
     @Config(sdk = [35], qualifiers = "w360dp-h720dp-xxhdpi")
     fun notEnabledLight() = capture(FriendsFixtures.notEnabled, darkTheme = false)
 
-    /** "Pelajari" opened: what is sent, what never is, and that both people must agree. */
+    /** "Pelajari" opened: exactly which status is sent, and that both people must agree. */
     @Test
     @Config(sdk = [35], qualifiers = "w360dp-h900dp-xxhdpi")
     fun notEnabledExpandedLight() {

@@ -72,7 +72,7 @@ Untuk memastikan APK yang Anda pasang benar-benar berasal dari repository ini da
 
 Workflow [`.github/workflows/ci-release.yml`](.github/workflows/ci-release.yml) menjalankan unit test backend + dry-run Wrangler, unit test Android, dan build APK R8 release. Untuk mengaktifkan penandatanganan rilis dan attestation otomatis pada tag `v*`, atur konfigurasi repository berikut:
 
-- **Variables:** `MONEV_DONATION_API_BASE` (URL Cloudflare Worker, opsional; default ke `https://monevwidget-donation.workers.dev`)
+- **Variables:** `MONEV_DONATION_API_BASE` (URL Cloudflare Worker; wajib diisi untuk rilis, misalnya `https://monevwidget.getkala.me`. Alamat ini ikut terbakar di dalam APK, jadi jangan pernah rilis dengan alamat `*.workers.dev`: domain itu diblokir di DNS oleh XL)
 - **Secrets:**
   - `MONEV_ED25519_PUBLIC_KEY_B64` (kunci publik Ed25519 32B/SPKI base64 dari `npm run keygen`)
   - `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, dan opsional `ANDROID_KEY_PASSWORD` (jika berbeda dari password keystore)

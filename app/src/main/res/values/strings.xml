@@ -53,12 +53,11 @@
     <string name="dash_error_retry">Muat ulang</string>
     <string name="dash_error_close">Tutup</string>
     <string name="dash_readiness_title">Kesiapan pengingat %1$d/%2$d</string>
-    <string name="dash_readiness_message">Masih ada pengaturan HP yang menentukan apakah pengingat berbunyi.</string>
     <string name="dash_readiness_action">Atur</string>
     <string name="dash_autosubmit_title">Auto-Input 23:50</string>
-    <string name="dash_autosubmit_message">Jaring pengaman kalau lupa absen. Opsional.</string>
+    <string name="dash_autosubmit_message">Jaring pengaman kalau lupa absen.</string>
     <string name="dash_friends_title">Tracking Teman</string>
-    <string name="dash_friends_message">Lihat siapa yang sudah absen. Saling setuju.</string>
+    <string name="dash_friends_message">Lihat siapa yang sudah absen.</string>
     <string name="dash_theme_label">Tema kucing</string>
     <string name="dash_theme_action">Ganti tema</string>
     <string name="dash_widget_action">Pasang widget</string>
