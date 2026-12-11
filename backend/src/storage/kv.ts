@@ -86,6 +86,66 @@ export function mayarRefStorageKey(mayarRef: string): string {
   return `${MAYAR_REF_PREFIX}${mayarRef}`;
 }
 
+const PENDING_PREFIX = "pending:";
+
+/** One live invoice per participant and tier: re-tapping "donate" hands back the same QR instead of a new Mayar payment. */
+export function pendingStorageKey(userHash: string, tier: string): string {
+  return `${PENDING_PREFIX}${userHash}:${tier}`;
+}
+
+/** The pointer lapses with the payment TTL, so it can never point at a transaction for longer than that payment lives. */
+export async function setPendingIndex(
+  kv: KVStore,
+  userHash: string,
+  tier: string,
+  transactionId: string,
+  ttlSeconds: number,
+): Promise<void> {
+  await kv.put(pendingStorageKey(userHash, tier), transactionId, { expirationTtl: ttlSeconds });
+}
+
+/**
+ * The transaction a new create may hand back, or null when a fresh invoice is needed.
+ * A pointer at a transaction that was paid, expired or purged is simply ignored: the caller overwrites it.
+ */
+export async function findReusablePending(
+  kv: KVStore,
+  userHash: string,
+  tier: string,
+  nowMs: number,
+): Promise<TransactionRecord | null> {
+  const transactionId = await kv.get(pendingStorageKey(userHash, tier));
+  if (!transactionId) {
+    return null;
+  }
+  const record = await getTransaction(kv, transactionId);
+  if (!record || record.status !== "PENDING" || record.user_hash !== userHash || record.tier !== tier) {
+    return null;
+  }
+  const expiresAtMs = Date.parse(record.expires_at);
+  if (Number.isNaN(expiresAtMs) || nowMs >= expiresAtMs) {
+    return null;
+  }
+  return record;
+}
+
+const QUOTA_PREFIX = "quota:create:";
+
+function utcDayTag(nowMs: number): string {
+  return new Date(nowMs).toISOString().slice(0, 10);
+}
+
+/** One counter per UTC day, because the KV free tier resets its write budget at 00:00 UTC. */
+export function dailyQuotaKey(nowMs: number): string {
+  return `${QUOTA_PREFIX}${utcDayTag(nowMs)}`;
+}
+
+/** Seconds until the UTC day ends, plus an hour so the counter outlives the day it counts. */
+export function dailyQuotaTtlSeconds(nowMs: number): number {
+  const nextDayMs = Date.parse(`${utcDayTag(nowMs)}T00:00:00.000Z`) + 86_400_000;
+  return Math.max(60, Math.ceil((nextDayMs - nowMs) / 1000) + 3600);
+}
+
 export async function saveTransaction(
   kv: KVStore,
   record: TransactionRecord,

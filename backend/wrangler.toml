@@ -22,6 +22,8 @@ MAYAR_REDIRECT_URL = "https://monev.maganghub.kemnaker.go.id"
 MAYAR_CUSTOMER_EMAIL = "supporter@monevwidget.id"
 MAYAR_CUSTOMER_MOBILE = "08000000000"
 PAYMENT_TTL_SECONDS = "3600"
+# New Mayar invoices per UTC day before `429 daily_quota_exceeded`. 5 KV writes each, Free plan has 1,000 a day.
+MAX_DAILY_DONATION_CREATES = "150"
 # Public half of the license key (NOT secret; same value as MONEV_ED25519_PUBLIC_KEY_B64 in the app build).
 # Lets /api/buddy recognise supporters for the 200-friend cap. While it is unset everyone gets the free cap of 5.
 ED25519_PUBLIC_KEY = "rIhVHDS__H7aSyy2ruhBbVa5yu4Pf2MVHeVEsZe6gSs"
@@ -51,6 +53,29 @@ preview_id = "d357f70c8f7048cd8f98299cad6245c5"
 # Note: the free-tier KV write quota (1,000/day) is most likely account-wide, so staging traffic still draws on the
 # same daily budget as production; it isolates data, not quota. No secrets are needed for /api/buddy.
 # ---------------------------------------------------------------------------------------------------------------
+# Rate limiting bindings (https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).
+# Needs Wrangler 4.36 or newer: older versions ignore `ratelimits` with a warning and deploy
+# without the bindings, which is why `npm run deploy` checks the version first. /health reports
+# `rate_limit` so the deployed state can be verified.
+# Limits are per Cloudflare location and approximate. IP_RATE_LIMITER is shared by every guarded
+# route through the prefix of its key; GLOBAL_RATE_LIMITER is the brake for the whole account.
+# Without a binding (local dev) nothing is limited.
+[[ratelimits]]
+name = "IP_RATE_LIMITER"
+namespace_id = "1201"
+
+  [ratelimits.simple]
+  limit = 6
+  period = 60
+
+[[ratelimits]]
+name = "GLOBAL_RATE_LIMITER"
+namespace_id = "1202"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60
+
 [env.staging]
 name = "monevwidget-donations-staging"
 workers_dev = true

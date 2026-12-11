@@ -38,8 +38,17 @@ export interface LicensePayload {
   issued_at: string;
 }
 
+/** Minimal shape of a Workers Rate Limiting binding: `env.<NAME>.limit({ key })` decides, the Worker obeys. */
+export interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
 export interface Env {
   DONATIONS_KV?: KVNamespace;
+  /** Per-caller brake, shared by every route through the prefix of the limiter key. Absent in local dev: nothing is limited. */
+  IP_RATE_LIMITER?: RateLimiter;
+  /** Account-wide brake for the routes that write to KV or call Mayar. */
+  GLOBAL_RATE_LIMITER?: RateLimiter;
   MAYAR_API_BASE?: string;
   MAYAR_CREATE_PATH?: string;
   MAYAR_API_KEY?: string;
@@ -52,6 +61,8 @@ export interface Env {
   MAYAR_CUSTOMER_EMAIL?: string;
   MAYAR_CUSTOMER_MOBILE?: string;
   PAYMENT_TTL_SECONDS?: string;
+  /** New invoices per UTC day before `429 daily_quota_exceeded`. Default 150. */
+  MAX_DAILY_DONATION_CREATES?: string;
   ALLOWED_ORIGIN?: string;
 }
 
@@ -71,4 +82,6 @@ export interface RuntimeDeps {
   now?: () => number;
   uuid?: () => string;
   randomBytes?: (length: number) => Uint8Array;
+  ipRateLimiter?: RateLimiter;
+  globalRateLimiter?: RateLimiter;
 }

@@ -87,10 +87,11 @@ daily status (`FILLED`, `NOT_FILLED`, `HOLIDAY`, `REVISION`), the streak and the
 
 Free-tier KV allows 1,000 writes per day ([limits](https://developers.cloudflare.com/kv/platform/limits)), which is probably
 shared by the whole account, so buddy traffic competes with donation fulfillment. Writes per action: register 1, request 1,
-accept 2, unlink up to 2, status 1 (only on change), reads 0. `POST /api/buddy/register` is unauthenticated, so anyone can burn
+accept 2, unlink up to 2, status 1 (only on change), donate/create 5 (transaction, two Mayar references, pending pointer, daily counter; a reused one writes
+nothing), reads 0. `POST /api/buddy/register` is unauthenticated, so anyone can burn
 the daily quota. If the quota is exhausted the Worker answers `503 temporarily_unavailable`; the Mayar webhook is then redelivered
-and the app keeps polling, nothing is lost (covered by `test/resilience.test.ts`). Before deploying pick one mitigation:
-a Cloudflare rate-limiting rule on `/api/buddy/*`, the Workers Paid plan, or move `src/buddy/store.ts` to D1 (the API does not use `list()`).
+and the app keeps polling, nothing is lost (covered by `test/resilience.test.ts`). Mitigations, cheapest first: the `IP_RATE_LIMITER` binding (6 per minute per IP on `POST /api/buddy/register`),
+the Workers Paid plan, or move `src/buddy/store.ts` to D1 (the API does not use `list()`).
 
 ### Staging first, then production
 
@@ -108,9 +109,22 @@ Point a test build at it: `./gradlew :app:assembleRelease -PMONEV_DONATION_API_B
 Tracking Teman is hidden in the app unless `MONEV_BUDDY_ENABLED` is `true` (CI reads the repository variable of the same name,
 default `false`), so an app release can ship before the backend does.
 
-Production checklist, in this order: (1) pick a quota mitigation (rate-limit rule on `/api/buddy/*`, Workers Paid, or D1),
-(2) set `ED25519_PUBLIC_KEY` in `wrangler.toml`, (3) `npm run deploy`, (4) set the GitHub variable `MONEV_BUDDY_ENABLED=true`
-and release.
+Production checklist, in this order: (1) keep the `[[ratelimits]]` bindings in `wrangler.toml` (they deploy with the Worker; `/health` must say `"rate_limit":true`) and add the
+zone rule below if the quota still runs dry, (2) set `ED25519_PUBLIC_KEY` in `wrangler.toml`, (3) `npm run deploy`,
+(4) set the GitHub variable `MONEV_BUDDY_ENABLED=true` and release.
+
+### Optional: a rate limiting rule in front of the Worker
+
+The bindings only see requests that reached the Worker. A rule on the zone stops a burst before that, but only on the custom
+domain and, on the Free plan, with a 10 second window and a 10 second timeout
+([availability](https://developers.cloudflare.com/waf/rate-limiting-rules/#availability)).
+Dashboard: `getkala.me` zone, Security, WAF, Rate limiting rules, Create rate limiting rule.
+
+- Rule name: `monevwidget payment endpoints`
+- If incoming requests match (Edit expression): `(http.request.uri.path eq "/api/donate/create" or http.request.uri.path eq "/api/buddy/register") and http.request.method eq "POST"`
+- With the same characteristics: IP
+- Counting toggle: 6 requests, period 10 seconds
+- Then take action: Block, for 10 seconds
 
 ---
 
@@ -149,6 +163,20 @@ Creates a Mayar.id donation payment and stores a `PENDING` transaction in KV.
 - `qris_payload` is the native EMVCo QRIS string from Mayar V2 `paymentDetail.qr_code.channel_properties.qr_string` (render it as a QR code in-app). It is `null` when Mayar returns an unknown/malformed `paymentDetail`; the app must then fall back to opening `payment_url`.
 - `expires_at` is the earliest valid expiry of the QRIS channel (`channel_properties.expires_at`) and the payment (`data.expiredAt`).
 - Mayar returns `429` for a duplicate create (same customer + amount) for ~1 minute; the worker propagates `429` instead of altering the payload.
+- **Reuse:** a second create for the same `user_hash` and `tier` while that transaction is still `PENDING` and inside `expires_at` returns it
+  again (`200`, `reused: true`, the same `transaction_id` and QR) instead of a second Mayar payment. The pointer is `pending:<user_hash>:<tier>`
+  in KV and lapses with the payment TTL; a pointer at a paid or expired transaction is ignored and overwritten.
+- **Rate limit:** `6` requests per minute per IP and `30` per minute for everyone, enforced by the `[[ratelimits]]` bindings in `wrangler.toml` (Wrangler 4.36 or newer)
+  before the body is read. Over budget answers `429 {"error":"rate_limited"}` with `Retry-After: 60`. Limits are per Cloudflare location
+  and approximate, a limiter that fails lets the request through, and without the binding (local dev) nothing is limited.
+  An older Wrangler ignores the bindings and deploys without them, so `/health` reports `rate_limit` for the deployed Worker.
+  It holds on
+  `monevwidget.getkala.me` and on `*.workers.dev` alike, which a zone rule cannot do.
+- **Daily cap:** at most `MAX_DAILY_DONATION_CREATES` (default `150`) new invoices per UTC day, counted in
+  `quota:create:<date>`. The limiter caps the speed and this caps the day, because the Free plan allows 1,000 KV
+  writes a day and an invoice costs five. Over the cap answers `429 {"error":"daily_quota_exceeded"}` with
+  `Retry-After` until 00:00 UTC; handing back a live invoice keeps working. The count is read-modify-write, so
+  concurrent creates can undercount it a little.
 
 ### 2. `POST /api/webhook/mayar`
 
