@@ -12,6 +12,7 @@ import {
 } from "../storage/kv.js";
 import { getTierDefinition, normalizeUserHash } from "../tiers.js";
 import type { Env, RuntimeDeps, TransactionRecord } from "../types.js";
+import { normalizeDeviceKey } from "../crypto/deviceKey.js";
 
 const DEFAULT_PAYMENT_TTL_SECONDS = 3600;
 const DEFAULT_MAX_DAILY_CREATES = 150;
@@ -94,6 +95,19 @@ export async function handleDonateCreate(
     );
   }
 
+  let deviceKey: string | null = null;
+  if (body.device_key !== undefined && body.device_key !== null && body.device_key !== "") {
+    // Only a point on the curve is stored, so a license can never be bound to a key nobody holds.
+    deviceKey = normalizeDeviceKey(body.device_key);
+    if (!deviceKey) {
+      return jsonError(
+        400,
+        "invalid_device_key",
+        "device_key must be the base64url uncompressed P-256 point of the device's license key",
+      );
+    }
+  }
+
   let kv;
   try {
     kv = resolveKVStore(env.DONATIONS_KV, deps.kv);
@@ -110,7 +124,7 @@ export async function handleDonateCreate(
   // A donor who closes the sheet and comes back gets the invoice they already have: no second Mayar
   // payment, no KV write, and none of Mayar's duplicate-create rejections. It also works while the day
   // is sold out, because handing back an existing invoice costs nothing.
-  const reusable = await findReusablePending(kv, userHash, tierDef.id, nowMs);
+  const reusable = await findReusablePending(kv, userHash, tierDef.id, nowMs, deviceKey);
   if (reusable) {
     return jsonResponse(orderBody(reusable, true), 200);
   }
@@ -166,6 +180,7 @@ export async function handleDonateCreate(
     paid_at: null,
     unlocked_themes: null,
     license_token: null,
+    device_key: deviceKey,
   };
 
   await saveTransaction(kv, record, PENDING_KV_RETENTION_SECONDS);
@@ -175,7 +190,7 @@ export async function handleDonateCreate(
     [mayarResult.mayarId, mayarResult.mayarTransactionId],
     PENDING_KV_RETENTION_SECONDS,
   );
-  await setPendingIndex(kv, userHash, tierDef.id, transactionId, ttlSeconds);
+  await setPendingIndex(kv, userHash, tierDef.id, transactionId, ttlSeconds, deviceKey);
   await kv.put(quotaKey, String(usedToday + 1), { expirationTtl: dailyQuotaTtlSeconds(nowMs) });
 
   return jsonResponse(orderBody(record, false), 201);

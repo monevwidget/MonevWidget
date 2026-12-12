@@ -27,6 +27,12 @@ MAX_DAILY_DONATION_CREATES = "150"
 # Public half of the license key (NOT secret; same value as MONEV_ED25519_PUBLIC_KEY_B64 in the app build).
 # Lets /api/buddy recognise supporters for the 200-friend cap. While it is unset everyone gets the free cap of 5.
 ED25519_PUBLIC_KEY = "rIhVHDS__H7aSyy2ruhBbVa5yu4Pf2MVHeVEsZe6gSs"
+# Licenses from app 0.1.3 on are bound to one phone and lapse after this many seconds offline; the app
+# renews online through POST /api/license/refresh. It is the longest a withdrawn license can keep
+# working on a phone that never comes back online. Default 30 days, allowed 1 hour to 90 days.
+LICENSE_TOKEN_TTL_SECONDS = "2592000"
+# Times a license may be moved to another phone through POST /api/license/restore. Default 5.
+LICENSE_MAX_REBINDS = "5"
 
 # Create the KV namespace with:
 #   npx wrangler kv namespace create DONATIONS_KV

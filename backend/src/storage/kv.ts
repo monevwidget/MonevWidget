@@ -88,9 +88,15 @@ export function mayarRefStorageKey(mayarRef: string): string {
 
 const PENDING_PREFIX = "pending:";
 
-/** One live invoice per participant and tier: re-tapping "donate" hands back the same QR instead of a new Mayar payment. */
-export function pendingStorageKey(userHash: string, tier: string): string {
-  return `${PENDING_PREFIX}${userHash}:${tier}`;
+/**
+ * One live invoice per participant, tier and device. The device matters: an invoice names the device
+ * its license will be bound to, so a second phone of the same participant must get its own invoice
+ * instead of inheriting one it could never unlock. Clients without a device key (apps before 0.1.3)
+ * keep the old key, so their invoices stay reusable across the upgrade.
+ */
+export function pendingStorageKey(userHash: string, tier: string, deviceKey?: string | null): string {
+  const device = deviceKey ? `:${deviceKey}` : "";
+  return `${PENDING_PREFIX}${userHash}:${tier}${device}`;
 }
 
 /** The pointer lapses with the payment TTL, so it can never point at a transaction for longer than that payment lives. */
@@ -100,26 +106,35 @@ export async function setPendingIndex(
   tier: string,
   transactionId: string,
   ttlSeconds: number,
+  deviceKey?: string | null,
 ): Promise<void> {
-  await kv.put(pendingStorageKey(userHash, tier), transactionId, { expirationTtl: ttlSeconds });
+  await kv.put(pendingStorageKey(userHash, tier, deviceKey), transactionId, { expirationTtl: ttlSeconds });
 }
 
 /**
  * The transaction a new create may hand back, or null when a fresh invoice is needed.
- * A pointer at a transaction that was paid, expired or purged is simply ignored: the caller overwrites it.
+ * A pointer at a transaction that was paid, expired, purged or made for another device is simply
+ * ignored: the caller overwrites it.
  */
 export async function findReusablePending(
   kv: KVStore,
   userHash: string,
   tier: string,
   nowMs: number,
+  deviceKey?: string | null,
 ): Promise<TransactionRecord | null> {
-  const transactionId = await kv.get(pendingStorageKey(userHash, tier));
+  const transactionId = await kv.get(pendingStorageKey(userHash, tier, deviceKey));
   if (!transactionId) {
     return null;
   }
   const record = await getTransaction(kv, transactionId);
-  if (!record || record.status !== "PENDING" || record.user_hash !== userHash || record.tier !== tier) {
+  if (
+    !record ||
+    record.status !== "PENDING" ||
+    record.user_hash !== userHash ||
+    record.tier !== tier ||
+    (record.device_key ?? null) !== (deviceKey ?? null)
+  ) {
     return null;
   }
   const expiresAtMs = Date.parse(record.expires_at);
