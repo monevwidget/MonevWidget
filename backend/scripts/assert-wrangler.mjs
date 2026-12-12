@@ -35,3 +35,28 @@ if (Number.isNaN(major) || major < MIN_MAJOR || (major === MIN_MAJOR && (minor ?
 }
 
 console.log(`wrangler ${version} is new enough for the [[ratelimits]] bindings.`);
+
+// npm leaves out an optional package when its download fails, without failing the install. Wrangler then stops
+// with a stack trace about a package it "could not find", so the missing binary is named here with its fix.
+const BINARY_PACKAGES = {
+  "darwin-arm64": "@cloudflare/workerd-darwin-arm64",
+  "darwin-x64": "@cloudflare/workerd-darwin-64",
+  "linux-arm64": "@cloudflare/workerd-linux-arm64",
+  "linux-x64": "@cloudflare/workerd-linux-64",
+  "win32-x64": "@cloudflare/workerd-windows-64",
+};
+
+const binaryPackage = BINARY_PACKAGES[`${process.platform}-${process.arch}`];
+if (binaryPackage) {
+  try {
+    // Resolved the way workerd itself does, from workerd's own folder.
+    const workerdPackage = require.resolve("workerd/package.json");
+    createRequire(workerdPackage).resolve(`${binaryPackage}/package.json`);
+  } catch {
+    console.error(
+      `${binaryPackage} is not installed, so Wrangler cannot start on this computer.\n` +
+        "npm skips it without an error when its download fails. Fix: in backend/ run `npm ci` again.",
+    );
+    process.exit(1);
+  }
+}
