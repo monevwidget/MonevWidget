@@ -475,7 +475,7 @@ class ThemeStoreViewModel(
                             donationSheet = state.donationSheet?.copy(
                                 status = DonationPaymentStatus.PAID,
                                 errorMessage = null,
-                                unlockedSuccessMessage = "Pembayaran terverifikasi!",
+                                unlockedSuccessMessage = "Donasi diterima!",
                                 unlockedLicenseIsBound = payload.isDeviceBound,
                                 unlockedRecoveryCode = if (payload.isDeviceBound) payload.transactionId else null,
                             ),
