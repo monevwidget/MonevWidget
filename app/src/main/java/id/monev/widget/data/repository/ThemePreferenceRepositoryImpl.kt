@@ -77,7 +77,15 @@ class ThemePreferenceRepositoryImpl(
         expectedUserHash: String,
     ): Result<LicensePayload> = withContext(ioDispatcher) { verifyAndSave(licenseToken, expectedUserHash) }
 
-    private suspend fun verifyAndSave(licenseToken: String, expectedUserHash: String): Result<LicensePayload> {
+    /**
+     * @param serverCheckedTheClock true once the server has accepted a proof stamped with this phone's clock, as it
+     * does for a renewal or a move. Such a "now" is right even when an earlier one was not.
+     */
+    private suspend fun verifyAndSave(
+        licenseToken: String,
+        expectedUserHash: String,
+        serverCheckedTheClock: Boolean = false,
+    ): Result<LicensePayload> {
         val verified = licenseVerifier.verify(
             licenseToken = licenseToken,
             expectedUserHash = expectedUserHash,
@@ -120,7 +128,14 @@ class ThemePreferenceRepositoryImpl(
                 licenseDeviceKey = if (bound) ownDeviceKey else null,
                 licenseExpiresAtEpochMillis = if (bound) payload.expiresAtEpochMillis else null,
                 licenseServerState = null,
-                licenseLastSeenEpochMillis = if (bound) maxOf(now, current.licenseLastSeenEpochMillis) else 0L,
+                licenseLastSeenEpochMillis = when {
+                    !bound -> 0L
+                    // The server answers only a proof stamped within five minutes of its own clock, so this "now"
+                    // replaces what was stored. A clock that once ran ahead would otherwise keep the license lapsed
+                    // after every renewal, until real time caught up with the time it recorded.
+                    serverCheckedTheClock -> now
+                    else -> maxOf(now, current.licenseLastSeenEpochMillis)
+                },
             )
         }
 
@@ -180,7 +195,7 @@ class ThemePreferenceRepositoryImpl(
         // The server found a version 1 license behind the token, which has nothing to renew.
         val renewedToken = answer.licenseToken ?: return LicenseRenewalOutcome.NotNeeded
 
-        val saved = verifyAndSaveLicense(renewedToken, userHash)
+        val saved = verifyAndSave(renewedToken, userHash, serverCheckedTheClock = true)
         return if (saved.isSuccess) LicenseRenewalOutcome.Renewed else LicenseRenewalOutcome.Unchecked(lapse)
     }
 
@@ -216,7 +231,7 @@ class ThemePreferenceRepositoryImpl(
                 statusCode = 500,
                 message = "Server tidak mengirim lisensi baru.",
             )
-        return verifyAndSaveLicense(token, userHash).getOrThrow()
+        return verifyAndSave(token, userHash, serverCheckedTheClock = true).getOrThrow()
     }
 
     override suspend fun clearUnlockedThemes() {
