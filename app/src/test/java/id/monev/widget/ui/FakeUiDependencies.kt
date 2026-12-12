@@ -6,6 +6,7 @@ import id.monev.widget.domain.model.ThemeTier
 import id.monev.widget.domain.repository.DonationOrder
 import id.monev.widget.domain.repository.DonationRepository
 import id.monev.widget.domain.repository.DonationStatusResult
+import id.monev.widget.domain.repository.LicenseRenewalOutcome
 import id.monev.widget.domain.repository.MonevRepository
 import id.monev.widget.domain.repository.ThemeCatalog
 import id.monev.widget.domain.repository.ThemePreferenceRepository
@@ -114,6 +115,24 @@ internal class FakeThemePreferenceRepository(
         expectedUserHash: String,
     ): Result<LicensePayload> = verifyHandler(licenseToken, expectedUserHash)
 
+    /** The public point a test wants this phone to have. Null means the phone cannot make a key. */
+    var deviceKey: String? = null
+    var renewOutcome: LicenseRenewalOutcome = LicenseRenewalOutcome.NotNeeded
+    var renewCalls: Int = 0
+    var restoreHandler: suspend (String, String) -> Result<LicensePayload> = { _, _ ->
+        Result.failure(IllegalStateException("Not stubbed"))
+    }
+
+    override suspend fun devicePublicKey(): String? = deviceKey
+
+    override suspend fun renewLicenseIfDue(): Result<LicenseRenewalOutcome> {
+        renewCalls++
+        return Result.success(renewOutcome)
+    }
+
+    override suspend fun restoreLicense(reference: String, userHash: String): Result<LicensePayload> =
+        restoreHandler(reference, userHash)
+
     override suspend fun clearUnlockedThemes() {
         _preferencesFlow.value = ThemePreferences()
     }
@@ -121,12 +140,19 @@ internal class FakeThemePreferenceRepository(
 
 internal class FakeDonationRepository : DonationRepository {
     var createCalls: MutableList<Pair<String, ThemeTier>> = mutableListOf()
+    /** The device key sent with each order, in order, so a test can see what the server was given. */
+    val createDeviceKeys: MutableList<String?> = mutableListOf()
     var createResult: Result<DonationOrder> = Result.failure(IllegalStateException("Not stubbed"))
     val statusQueue: ArrayDeque<Result<DonationStatusResult>> = ArrayDeque()
 
     override suspend fun createDonation(userHash: String, tier: ThemeTier): Result<DonationOrder> {
         createCalls.add(userHash to tier)
         return createResult
+    }
+
+    override suspend fun createDonation(userHash: String, tier: ThemeTier, deviceKey: String?): Result<DonationOrder> {
+        createDeviceKeys.add(deviceKey)
+        return createDonation(userHash, tier)
     }
 
     override suspend fun checkDonationStatus(transactionId: String): Result<DonationStatusResult> {

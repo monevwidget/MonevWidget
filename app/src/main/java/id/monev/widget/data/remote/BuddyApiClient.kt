@@ -1,12 +1,14 @@
 package id.monev.widget.data.remote
 
 import id.monev.widget.BuildConfig
+import id.monev.widget.data.crypto.DeviceProof
 import id.monev.widget.domain.repository.BuddyApiException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -88,10 +90,17 @@ class BuddyApiClient(
 ) {
     private val normalizedBaseUrl: String = baseUrl.trim().trimEnd('/')
 
-    suspend fun register(nickname: String, licenseToken: String?): BuddyRegisterDto {
+    /**
+     * A version 2 license token only counts with a [proof] signed by the phone it is bound to; without one
+     * the account is still created, as a non-supporter.
+     */
+    suspend fun register(nickname: String, licenseToken: String?, proof: DeviceProof? = null): BuddyRegisterDto {
         val body = buildJsonObject {
             put("nickname", nickname)
-            if (!licenseToken.isNullOrBlank()) put("license_token", licenseToken)
+            if (!licenseToken.isNullOrBlank()) {
+                put("license_token", licenseToken)
+                putProof(proof)
+            }
         }
         return send("POST", "register", null, body, BuddyRegisterDto.serializer())
     }
@@ -100,12 +109,23 @@ class BuddyApiClient(
         credentials: BuddyCredentials,
         nickname: String? = null,
         licenseToken: String? = null,
+        proof: DeviceProof? = null,
     ): BuddyProfileDto {
         val body = buildJsonObject {
             if (nickname != null) put("nickname", nickname)
-            if (licenseToken != null) put("license_token", licenseToken)
+            if (licenseToken != null) {
+                put("license_token", licenseToken)
+                putProof(proof)
+            }
         }
         return send("POST", "profile", credentials, body, BuddyProfileDto.serializer())
+    }
+
+    private fun JsonObjectBuilder.putProof(proof: DeviceProof?) {
+        if (proof != null) {
+            put("device_ts", proof.timestampMillis)
+            put("device_sig", proof.signature)
+        }
     }
 
     /** Returns true when the server stored a new value (false = it already had the same one). */
