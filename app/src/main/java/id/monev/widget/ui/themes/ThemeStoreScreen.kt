@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -49,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,10 +62,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -71,6 +75,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.monev.widget.BuildConfig
 import id.monev.widget.R
+import id.monev.widget.domain.model.LicenseLapse
 import id.monev.widget.domain.model.ThemePack
 import id.monev.widget.domain.model.ThemeTier
 import id.monev.widget.domain.repository.SUPPORTER_FRIEND_LIMIT
@@ -123,6 +128,9 @@ fun ThemeStoreScreen(
         }
     }
 
+    val clipboard = LocalClipboardManager.current
+    val copiedMessage = stringResource(R.string.store_recovery_copied)
+
     ThemeStoreContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
@@ -130,8 +138,26 @@ fun ThemeStoreScreen(
         onPreviewTheme = { previewTheme = it },
         onOpenDonation = viewModel::openDonationSheet,
         onSelectTheme = viewModel::selectTheme,
+        onRenewLicense = viewModel::renewLicense,
+        onMoveLicenseHere = viewModel::moveLicenseHere,
+        onOpenRestore = viewModel::openRestoreDialog,
+        onCopyRecoveryCode = { code ->
+            clipboard.setText(AnnotatedString(code))
+            viewModel.onRecoveryCodeCopied(copiedMessage)
+        },
         modifier = modifier,
     )
+
+    uiState.restoreDialog?.let { dialog ->
+        RestoreLicenseDialog(
+            state = dialog,
+            isBusy = uiState.isLicenseBusy,
+            error = uiState.licenseActionError,
+            onCodeChange = viewModel::updateRestoreCode,
+            onSubmit = viewModel::submitRestoreLicense,
+            onDismiss = viewModel::dismissRestoreDialog,
+        )
+    }
 
     previewTheme?.let { pack ->
         ThemePreviewDialog(
@@ -167,6 +193,10 @@ internal fun ThemeStoreContent(
     onSelectTheme: (String) -> Unit,
     modifier: Modifier = Modifier,
     buddyEnabled: Boolean = BuildConfig.BUDDY_ENABLED,
+    onRenewLicense: () -> Unit = {},
+    onMoveLicenseHere: () -> Unit = {},
+    onOpenRestore: () -> Unit = {},
+    onCopyRecoveryCode: (String) -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -203,18 +233,75 @@ internal fun ThemeStoreContent(
                 item(key = "key_warning") { PaymentOffBanner() }
             }
 
-            if (uiState.isSupporter) {
-                item(key = "supporter_thanks") {
-                    SupporterThanksCard(themeId = uiState.activeThemeId, buddyEnabled = buddyEnabled)
+            when {
+                uiState.isSupporter -> {
+                    item(key = "supporter_thanks") {
+                        SupporterThanksCard(
+                            themeId = uiState.activeThemeId,
+                            isLicenseBound = uiState.isLicenseBound,
+                            recoveryCode = uiState.recoveryCode,
+                            buddyEnabled = buddyEnabled,
+                            onCopyRecoveryCode = onCopyRecoveryCode,
+                        )
+                    }
                 }
-            } else {
-                item(key = "bundle") {
-                    BundleCard(
-                        themes = uiState.bundleThemes,
-                        buddyEnabled = buddyEnabled,
-                        onPreview = onPreviewTheme,
-                        onOpenDonation = onOpenDonation,
-                    )
+
+                // A license that does not count right now is explained and offered the one action that helps.
+                // The bundle stays away: its owner already paid.
+                uiState.licenseLapse == LicenseLapse.EXPIRED -> {
+                    item(key = "license_lapsed") {
+                        LicenseLapsedCard(
+                            lapse = LicenseLapse.EXPIRED,
+                            isBusy = uiState.isLicenseBusy,
+                            error = uiState.licenseActionError,
+                            onRenew = onRenewLicense,
+                        )
+                    }
+                }
+
+                uiState.licenseLapse == LicenseLapse.MOVED || uiState.licenseLapse == LicenseLapse.OTHER_DEVICE -> {
+                    item(key = "license_lapsed") {
+                        LicenseLapsedCard(
+                            lapse = uiState.licenseLapse!!,
+                            isBusy = uiState.isLicenseBusy,
+                            error = uiState.licenseActionError,
+                            onMoveHere = onMoveLicenseHere,
+                        )
+                    }
+                }
+
+                // A withdrawn payment is the one lapse after which the bundle is offered again.
+                uiState.licenseLapse == LicenseLapse.REVOKED -> {
+                    item(key = "license_lapsed") {
+                        LicenseLapsedCard(
+                            lapse = LicenseLapse.REVOKED,
+                            isBusy = uiState.isLicenseBusy,
+                            error = uiState.licenseActionError,
+                        )
+                    }
+                    item(key = "bundle") {
+                        BundleCard(
+                            themes = uiState.bundleThemes,
+                            buddyEnabled = buddyEnabled,
+                            onPreview = onPreviewTheme,
+                            onOpenDonation = onOpenDonation,
+                        )
+                    }
+                }
+
+                else -> {
+                    item(key = "bundle") {
+                        BundleCard(
+                            themes = uiState.bundleThemes,
+                            buddyEnabled = buddyEnabled,
+                            onPreview = onPreviewTheme,
+                            onOpenDonation = onOpenDonation,
+                        )
+                    }
+                    // Only where nothing is unlocked yet: this is the way in for a donor on a new phone.
+                    item(key = "restore_link") {
+                        RestoreLink(onOpenRestore = onOpenRestore)
+                    }
                 }
             }
 
@@ -642,14 +729,169 @@ private fun WidgetMascotState.poseHint(): String = stringResource(
     },
 )
 
+/**
+ * For an owner whose license does not count on this phone right now. One sentence says why and one button does
+ * the only thing that helps.
+ */
+@Composable
+private fun LicenseLapsedCard(
+    lapse: LicenseLapse,
+    isBusy: Boolean,
+    error: String?,
+    onRenew: () -> Unit = {},
+    onMoveHere: () -> Unit = {},
+) {
+    val title = when (lapse) {
+        LicenseLapse.EXPIRED -> R.string.store_lapsed_expired_title
+        LicenseLapse.MOVED -> R.string.store_lapsed_moved_title
+        LicenseLapse.OTHER_DEVICE -> R.string.store_lapsed_other_title
+        LicenseLapse.REVOKED -> R.string.store_lapsed_revoked_title
+    }
+    val message = when (lapse) {
+        LicenseLapse.EXPIRED -> R.string.store_lapsed_expired_message
+        LicenseLapse.MOVED -> R.string.store_lapsed_moved_message
+        LicenseLapse.OTHER_DEVICE -> R.string.store_lapsed_other_message
+        LicenseLapse.REVOKED -> R.string.store_lapsed_revoked_message
+    }
+    val isWarning = lapse == LicenseLapse.REVOKED
+    val tone = (if (isWarning) MonevTone.Alert else MonevTone.Warning).colors()
+
+    MonevCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(title),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(message),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = MonevSpacing.Xs),
+        )
+        when (lapse) {
+            LicenseLapse.EXPIRED -> ChunkyButton(
+                text = stringResource(if (isBusy) R.string.store_renew_working else R.string.store_renew_action),
+                onClick = onRenew,
+                enabled = !isBusy,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = MonevSpacing.Md),
+            )
+
+            LicenseLapse.MOVED, LicenseLapse.OTHER_DEVICE -> ChunkyButton(
+                text = stringResource(if (isBusy) R.string.store_restore_working else R.string.store_move_here_action),
+                onClick = onMoveHere,
+                enabled = !isBusy,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = MonevSpacing.Md),
+            )
+
+            LicenseLapse.REVOKED -> Unit
+        }
+        if (error != null) {
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodySmall,
+                color = tone.content,
+                modifier = Modifier.padding(top = MonevSpacing.Sm),
+            )
+        }
+    }
+}
+
+/** The way in for a donor on a new phone: a code moves the license that was paid for. */
+@Composable
+private fun RestoreLink(onOpenRestore: () -> Unit) {
+    TextButton(
+        onClick = onOpenRestore,
+        // No side padding, so the link lines up with the card above; the touch target stays 48dp tall.
+        contentPadding = PaddingValues(vertical = MonevSpacing.Xs),
+    ) {
+        Text(
+            text = stringResource(R.string.store_restore_link),
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+@Composable
+private fun RestoreLicenseDialog(
+    state: RestoreLicenseDialogState,
+    isBusy: Boolean,
+    error: String?,
+    onCodeChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!isBusy) onDismiss() },
+        title = {
+            Text(
+                text = stringResource(R.string.store_restore_title),
+                modifier = Modifier.semantics { heading() },
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(MonevSpacing.Md)) {
+                Text(
+                    text = stringResource(R.string.store_restore_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    value = state.code,
+                    onValueChange = onCodeChange,
+                    label = { Text(stringResource(R.string.store_restore_field_label)) },
+                    singleLine = true,
+                    enabled = !isBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (error != null) {
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onSubmit,
+                enabled = !isBusy && state.code.isNotBlank(),
+            ) {
+                Text(
+                    text = stringResource(if (isBusy) R.string.store_restore_working else R.string.store_restore_action),
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isBusy) {
+                Text(text = stringResource(R.string.store_restore_cancel))
+            }
+        },
+    )
+}
+
 /** Shown instead of the bundle once a licence is verified: a thank-you, not another sales card. */
 @Composable
-private fun SupporterThanksCard(themeId: String, buddyEnabled: Boolean) {
+private fun SupporterThanksCard(
+    themeId: String,
+    isLicenseBound: Boolean,
+    recoveryCode: String?,
+    buddyEnabled: Boolean,
+    onCopyRecoveryCode: (String) -> Unit,
+) {
     val ink = MaterialTheme.colorScheme.onPrimaryContainer
-    val message = if (buddyEnabled) {
-        stringResource(R.string.store_thanks_message_friends, SUPPORTER_FRIEND_LIMIT)
-    } else {
-        stringResource(R.string.store_thanks_message)
+    val message = when {
+        isLicenseBound && buddyEnabled -> {
+            stringResource(R.string.store_thanks_message_bound_friends, SUPPORTER_FRIEND_LIMIT)
+        }
+
+        isLicenseBound -> stringResource(R.string.store_thanks_message_bound)
+        buddyEnabled -> stringResource(R.string.store_thanks_message_friends, SUPPORTER_FRIEND_LIMIT)
+        else -> stringResource(R.string.store_thanks_message)
     }
     MonevCard(
         modifier = Modifier.fillMaxWidth(),
@@ -672,6 +914,37 @@ private fun SupporterThanksCard(themeId: String, buddyEnabled: Boolean) {
                     text = message,
                     style = MaterialTheme.typography.bodySmall,
                     color = ink,
+                )
+            }
+        }
+        // A bound license can only move with this code, so it stays reachable after the purchase sheet is gone.
+        if (isLicenseBound && recoveryCode != null) {
+            Text(
+                text = stringResource(R.string.store_recovery_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = ink,
+                modifier = Modifier.padding(top = MonevSpacing.Md),
+            )
+            Text(
+                text = stringResource(R.string.store_recovery_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = ink,
+                modifier = Modifier.padding(top = MonevSpacing.Xs),
+            )
+            Text(
+                text = recoveryCode,
+                style = MaterialTheme.typography.titleMedium,
+                color = ink,
+            )
+            TextButton(
+                onClick = { onCopyRecoveryCode(recoveryCode) },
+                colors = ButtonDefaults.textButtonColors(contentColor = ink),
+                // No side padding, so the button lines up with the text above; the touch target stays 48dp tall.
+                contentPadding = PaddingValues(vertical = MonevSpacing.Xs),
+            ) {
+                Text(
+                    text = stringResource(R.string.store_recovery_copy),
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }

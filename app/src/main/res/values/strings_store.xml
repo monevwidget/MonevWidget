@@ -7,13 +7,14 @@
 
     <!-- Theme store: the one bundle card -->
     <string name="store_bundle_title">Paket semua tema</string>
-    <string name="store_bundle_summary">Sekali bayar %1$s, %2$d tema kucing ini terbuka permanen.</string>
+    <string name="store_bundle_summary">Sekali bayar %1$s untuk %2$d tema kucing, tanpa langganan.</string>
     <!-- Shown only in builds that ship Tracking Teman. %1$d is SUPPORTER_FRIEND_LIMIT. -->
     <string name="store_bundle_friend_benefit">Termasuk Tracking Teman sampai %1$d teman.</string>
     <string name="store_bundle_cta">Buka semua tema, %1$s</string>
     <string name="store_learn_more">Pelajari</string>
     <string name="store_learn_less">Sembunyikan</string>
-    <string name="store_bundle_detail">Dibayar sekali lewat QRIS Mayar.id, bukan langganan. Lisensinya diperiksa di perangkat ini dan tersimpan permanen.</string>
+    <string name="store_bundle_detail">Dibayar sekali lewat QRIS Mayar.id, bukan langganan. Lisensi terikat ke satu HP dan tetap aktif selama HP itu online minimal sebulan sekali.</string>
+    <string name="store_restore_link">Punya kode pemulihan?</string>
     <string name="store_tile_locked">Terkunci</string>
     <string name="store_tile_click_label">Lihat pratinjau</string>
 
@@ -22,6 +23,34 @@
     <string name="store_thanks_title">Terima kasih, kamu supporter</string>
     <string name="store_thanks_message">Semua tema sudah terbuka permanen.</string>
     <string name="store_thanks_message_friends">Semua tema sudah terbuka permanen, dan Tracking Teman sampai %1$d teman.</string>
+    <!-- The same card for a license bound to this phone: it lasts as long as the phone goes online about once a month. -->
+    <string name="store_thanks_message_bound">Semua tema terbuka di HP ini.</string>
+    <string name="store_thanks_message_bound_friends">Semua tema terbuka di HP ini, dan Tracking Teman sampai %1$d teman.</string>
+    <string name="store_recovery_label">Kode pemulihan</string>
+    <string name="store_recovery_hint">Catat kode ini untuk memindahkan lisensi ke HP lain.</string>
+    <string name="store_recovery_copy">Salin kode</string>
+    <string name="store_recovery_copied">Kode pemulihan disalin</string>
+
+    <!-- Theme store: a license that does not count on this phone right now. Its owner is asked to renew or move it, never to pay again. -->
+    <string name="store_lapsed_expired_title">Lisensi perlu diperpanjang</string>
+    <string name="store_lapsed_expired_message">Hubungkan HP ke internet, lalu perpanjang lisensi.</string>
+    <string name="store_lapsed_moved_title">Lisensi sudah pindah HP</string>
+    <string name="store_lapsed_moved_message">Lisensi ini sekarang dipakai di HP lain.</string>
+    <string name="store_lapsed_other_title">Lisensi terikat ke HP lain</string>
+    <string name="store_lapsed_other_message">Lisensi ini pernah dipasang di HP lain.</string>
+    <string name="store_lapsed_revoked_title">Lisensi dicabut</string>
+    <string name="store_lapsed_revoked_message">Pembayaran donasi ini dibatalkan, jadi tema supporter terkunci lagi.</string>
+    <string name="store_renew_action">Perpanjang lisensi</string>
+    <string name="store_renew_working">Memproses...</string>
+    <string name="store_move_here_action">Pindahkan ke HP ini</string>
+
+    <!-- Theme store: the dialog that moves a paid license to this phone -->
+    <string name="store_restore_title">Pindahkan lisensi ke HP ini</string>
+    <string name="store_restore_message">Masukkan kode pemulihan dari HP lamamu.</string>
+    <string name="store_restore_field_label">Kode pemulihan</string>
+    <string name="store_restore_action">Pindahkan lisensi</string>
+    <string name="store_restore_working">Memindahkan...</string>
+    <string name="store_restore_cancel">Batal</string>
     <string name="store_row_tier_free">Gratis</string>
     <string name="store_row_tier_supporter">Paket supporter</string>
     <string name="store_row_active">Dipakai</string>
@@ -46,8 +75,8 @@
 
     <!-- QRIS payment sheet -->
     <string name="store_qr_title">Bayar lewat QRIS</string>
-    <string name="store_qr_caption">Sekali bayar, semua tema terbuka permanen.</string>
-    <string name="store_qr_caption_friends">Sekali bayar: semua tema permanen, Tracking Teman sampai %1$d teman.</string>
+    <string name="store_qr_caption">Sekali bayar, semua tema terbuka di HP ini.</string>
+    <string name="store_qr_caption_friends">Sekali bayar: semua tema di HP ini, Tracking Teman sampai %1$d teman.</string>
     <string name="store_qr_nokey">Kunci publik Ed25519 belum dipasang di build ini, jadi pembuatan QRIS dimatikan.</string>
     <string name="store_qr_close">Tutup</string>
     <string name="store_qr_creating">Membuat kode QRIS Mayar.id...</string>
@@ -67,5 +96,8 @@
     <string name="store_qr_success_message">Semua tema sudah terbuka permanen.</string>
     <!-- Shown only in builds that ship Tracking Teman. %1$d is SUPPORTER_FRIEND_LIMIT. -->
     <string name="store_qr_success_message_friends">Semua tema sudah terbuka permanen, dan Tracking Teman sampai %1$d teman.</string>
+    <!-- The same moment for a license bound to this phone, followed by the code that moves it to another phone. -->
+    <string name="store_qr_success_message_bound">Semua tema sudah terbuka di HP ini.</string>
+    <string name="store_qr_success_message_bound_friends">Semua tema sudah terbuka di HP ini, dan Tracking Teman sampai %1$d teman.</string>
     <string name="store_qr_done">Selesai, pilih tema</string>
 </resources>
