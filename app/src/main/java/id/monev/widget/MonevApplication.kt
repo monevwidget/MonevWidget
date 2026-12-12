@@ -1,6 +1,8 @@
 package id.monev.widget
 
 import android.app.Application
+import id.monev.widget.data.crypto.AndroidKeystoreDeviceSigner
+import id.monev.widget.data.crypto.DeviceProofSigner
 import id.monev.widget.data.crypto.Ed25519LicenseVerifier
 import id.monev.widget.data.local.AndroidPlatformProbe
 import id.monev.widget.data.local.AutoSubmitPrefsStore
@@ -98,10 +100,17 @@ class MonevApplication : Application() {
         Ed25519LicenseVerifier()
     }
 
+    /** The private half of the device key never leaves the Android Keystore, and this signer is its only door. */
+    val deviceSigner: DeviceProofSigner by lazy {
+        AndroidKeystoreDeviceSigner()
+    }
+
     val themePreferenceRepository: ThemePreferenceRepository by lazy {
         ThemePreferenceRepositoryImpl(
             snapshotStore = snapshotStore,
             licenseVerifier = licenseVerifier,
+            deviceSigner = deviceSigner,
+            licenseApi = donationApiClient,
         )
     }
 
@@ -122,6 +131,7 @@ class MonevApplication : Application() {
             apiClient = BuddyApiClient(okHttpClient = okHttpClient),
             store = buddyStore,
             themeRepository = themePreferenceRepository,
+            deviceSigner = deviceSigner,
         )
     }
 
@@ -180,6 +190,9 @@ class MonevApplication : Application() {
             // Separate from the block above so a failure there can never skip re-arming (and vice versa).
             // No-op unless the user opted in; re-arms the one-shot alarms after a process restart.
             runCatching { autoSubmitScheduler.scheduleAll() }
+            // A bound license lives on while the app goes online about once a month, so every process start asks
+            // for a renewal when one is due. It reads the stored state first and calls the server only then.
+            runCatching { themePreferenceRepository.renewLicenseIfDue() }
         }
     }
 

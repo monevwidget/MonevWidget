@@ -72,6 +72,10 @@ class Ed25519LicenseVerifier(
         if (payload.userHash.isBlank() || payload.issuedAt.isBlank()) {
             return Result.failure(IllegalArgumentException("Field wajib pada payload lisensi kosong."))
         }
+        if (payload.version == LicensePayload.DEVICE_BOUND_VERSION && !payload.isDeviceBound) {
+            // Signed by the server but missing what makes it a version 2 license: not safe to treat as either.
+            return Result.failure(IllegalArgumentException("Payload lisensi versi 2 tidak lengkap."))
+        }
         if (!payload.userHash.trim().equals(normalizedExpectedHash, ignoreCase = true)) {
             return Result.failure(
                 SecurityException("Lisensi terikat ke akun peserta lain dan tidak dapat digunakan."),

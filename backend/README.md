@@ -78,7 +78,11 @@ daily status (`FILLED`, `NOT_FILLED`, `HOLIDAY`, `REVISION`), the streak and the
 - **Writing:** `POST /status {date, status, streak}` writes only when the value changed.
 - **Cap:** 5 friends, 200 for supporters. A supporter is a device whose `license_token` verifies against `ED25519_PUBLIC_KEY`
   (set it in `wrangler.toml`; unset means everyone gets the free cap). The cap is checked on both lists when a request is accepted.
-  The license is bound to a participant hash the Worker cannot verify, so a leaked token could be reused; the impact is only a longer friend list.
+  For a v2 license the request must also carry `device_ts` and `device_sig`, the proof described under
+  *Version 2* below, and the license must not be revoked or moved. `POST /register` never refuses a license: the account
+  is created with the free cap, and `supporter` in the answer says whether the license counted. `POST /profile` answers
+  the refusal itself (`400 device_proof_required`, `403 invalid_device_proof`, `410 license_revoked`).
+  A v1 license still counts on its signature alone, so it can be copied; the impact is only a longer friend list.
   The supporter cap is a number and not "unlimited" on purpose: `GET /friends` reads one KV key per friend, a single Worker
   invocation may make at most 1,000 requests to external services, and the 100,000 reads per day are shared with donation polling.
   Lifting it further needs a store that fetches every status in one query (D1).
@@ -87,10 +91,11 @@ daily status (`FILLED`, `NOT_FILLED`, `HOLIDAY`, `REVISION`), the streak and the
 
 Free-tier KV allows 1,000 writes per day ([limits](https://developers.cloudflare.com/kv/platform/limits)), which is probably
 shared by the whole account, so buddy traffic competes with donation fulfillment. Writes per action: register 1, request 1,
-accept 2, unlink up to 2, status 1 (only on change), reads 0. `POST /api/buddy/register` is unauthenticated, so anyone can burn
+accept 2, unlink up to 2, status 1 (only on change), donate/create 5 (transaction, two Mayar references, pending pointer, daily counter; a reused one writes
+nothing), reads 0. `POST /api/buddy/register` is unauthenticated, so anyone can burn
 the daily quota. If the quota is exhausted the Worker answers `503 temporarily_unavailable`; the Mayar webhook is then redelivered
-and the app keeps polling, nothing is lost (covered by `test/resilience.test.ts`). Before deploying pick one mitigation:
-a Cloudflare rate-limiting rule on `/api/buddy/*`, the Workers Paid plan, or move `src/buddy/store.ts` to D1 (the API does not use `list()`).
+and the app keeps polling, nothing is lost (covered by `test/resilience.test.ts`). Mitigations, cheapest first: the `IP_RATE_LIMITER` binding (6 per minute per IP on `POST /api/buddy/register`),
+the Workers Paid plan, or move `src/buddy/store.ts` to D1 (the API does not use `list()`).
 
 ### Staging first, then production
 
@@ -108,9 +113,22 @@ Point a test build at it: `./gradlew :app:assembleRelease -PMONEV_DONATION_API_B
 Tracking Teman is hidden in the app unless `MONEV_BUDDY_ENABLED` is `true` (CI reads the repository variable of the same name,
 default `false`), so an app release can ship before the backend does.
 
-Production checklist, in this order: (1) pick a quota mitigation (rate-limit rule on `/api/buddy/*`, Workers Paid, or D1),
-(2) set `ED25519_PUBLIC_KEY` in `wrangler.toml`, (3) `npm run deploy`, (4) set the GitHub variable `MONEV_BUDDY_ENABLED=true`
-and release.
+Production checklist, in this order: (1) keep the `[[ratelimits]]` bindings in `wrangler.toml` (they deploy with the Worker; `/health` must say `"rate_limit":true`) and add the
+zone rule below if the quota still runs dry, (2) set `ED25519_PUBLIC_KEY` in `wrangler.toml`, (3) `npm run deploy`,
+(4) set the GitHub variable `MONEV_BUDDY_ENABLED=true` and release.
+
+### Optional: a rate limiting rule in front of the Worker
+
+The bindings only see requests that reached the Worker. A rule on the zone stops a burst before that, but only on the custom
+domain and, on the Free plan, with a 10 second window and a 10 second timeout
+([availability](https://developers.cloudflare.com/waf/rate-limiting-rules/#availability)).
+Dashboard: `getkala.me` zone, Security, WAF, Rate limiting rules, Create rate limiting rule.
+
+- Rule name: `monevwidget payment endpoints`
+- If incoming requests match (Edit expression): `(http.request.uri.path eq "/api/donate/create" or http.request.uri.path eq "/api/buddy/register") and http.request.method eq "POST"`
+- With the same characteristics: IP
+- Counting toggle: 6 requests, period 10 seconds
+- Then take action: Block, for 10 seconds
 
 ---
 
@@ -149,6 +167,20 @@ Creates a Mayar.id donation payment and stores a `PENDING` transaction in KV.
 - `qris_payload` is the native EMVCo QRIS string from Mayar V2 `paymentDetail.qr_code.channel_properties.qr_string` (render it as a QR code in-app). It is `null` when Mayar returns an unknown/malformed `paymentDetail`; the app must then fall back to opening `payment_url`.
 - `expires_at` is the earliest valid expiry of the QRIS channel (`channel_properties.expires_at`) and the payment (`data.expiredAt`).
 - Mayar returns `429` for a duplicate create (same customer + amount) for ~1 minute; the worker propagates `429` instead of altering the payload.
+- **Reuse:** a second create for the same `user_hash` and `tier` while that transaction is still `PENDING` and inside `expires_at` returns it
+  again (`200`, `reused: true`, the same `transaction_id` and QR) instead of a second Mayar payment. The pointer is `pending:<user_hash>:<tier>`
+  in KV and lapses with the payment TTL; a pointer at a paid or expired transaction is ignored and overwritten.
+- **Rate limit:** `6` requests per minute per IP and `30` per minute for everyone, enforced by the `[[ratelimits]]` bindings in `wrangler.toml` (Wrangler 4.36 or newer)
+  before the body is read. Over budget answers `429 {"error":"rate_limited"}` with `Retry-After: 60`. Limits are per Cloudflare location
+  and approximate, a limiter that fails lets the request through, and without the binding (local dev) nothing is limited.
+  An older Wrangler ignores the bindings and deploys without them, so `/health` reports `rate_limit` for the deployed Worker.
+  It holds on
+  `monevwidget.getkala.me` and on `*.workers.dev` alike, which a zone rule cannot do.
+- **Daily cap:** at most `MAX_DAILY_DONATION_CREATES` (default `150`) new invoices per UTC day, counted in
+  `quota:create:<date>`. The limiter caps the speed and this caps the day, because the Free plan allows 1,000 KV
+  writes a day and an invoice costs five. Over the cap answers `429 {"error":"daily_quota_exceeded"}` with
+  `Retry-After` until 00:00 UTC; handing back a live invoice keeps working. The count is read-modify-write, so
+  concurrent creates can undercount it a little.
 
 ### 2. `POST /api/webhook/mayar`
 
@@ -193,6 +225,31 @@ While `PENDING` or `EXPIRED`, `license_token` and `unlocked_themes` are `null`.
 ### 4. `GET /health`
 
 Returns service health and configured tier metadata.
+
+### 5. `POST /api/license/refresh`
+
+Renews a v2 license (see *Version 2* below). Body: `{ "license_token": "<payload>.<sig>", "ts": <epoch ms>, "sig": "<base64url>" }`.
+`ts` must be within 5 minutes of the Worker clock and `sig` must be made by the token's own `device_key`; a copied token is refused with `403 invalid_device_proof`. One KV read, no write.
+
+```json
+{ "legacy": false, "license_token": "<new payload>.<sig>", "expires_at": "2027-01-11T13:21:10.000Z" }
+```
+
+Errors: `400 invalid_license`, `400 stale_proof`, `403 invalid_device_proof`, `410 license_moved`, `410 license_revoked` (also when the transaction record no longer exists), `429 rate_limited`.
+
+### 6. `POST /api/license/restore`
+
+Moves a paid license to the calling phone after a reinstall or a new device. Body:
+`{ "reference": "<transaction id or recovery code>", "user_hash": "<sha256 hex>", "device_key": "<base64url>", "ts": <epoch ms>, "sig": "<base64url>" }`.
+The proof message is `monevwidget-license-v2:restore:<reference>:<ts>`, signed by the private half of the `device_key` being bound.
+
+```json
+{ "license_token": "<payload>.<sig>", "expires_at": "2027-01-11T13:21:10.000Z" }
+```
+
+Errors: `400 invalid_user_hash`, `400 invalid_device_key`, `400 invalid_reference`, `400 stale_proof`, `403 invalid_device_proof`, `404 license_not_found`, `403 license_not_owned` (the transaction belongs to another participant), `409 not_paid`, `409 rebind_limit_reached`, `410 license_revoked`.
+
+Both routes answer `405 method_not_allowed` to anything but `POST`, and are rate limited per IP like the donation routes.
 
 ---
 
@@ -249,6 +306,33 @@ val license = Json.decodeFromString<LicensePayload>(payloadJson)
 require(license.userHash.equals(currentParticipantSha256Hex, ignoreCase = true))
 ```
 
+### Version 2: bound to one phone, renewed online
+
+A v1 token is a bearer token: whoever holds a copy is a supporter, forever, and nothing can be taken back.
+When `POST /api/donate/create` carries a `device_key` (the app generates a P-256 key pair in the Android Keystore and sends the public half), the license is issued as v2, which adds four fields to the payload above:
+
+```json
+{
+  "v": 2,
+  "tx": "<transaction id>",
+  "device_key": "<base64url, the uncompressed P-256 point: 0x04 || x || y, 65 bytes>",
+  "expires_at": "2027-01-11T13:21:10.000Z"
+}
+```
+
+- **`expires_at`** is `LICENSE_TOKEN_TTL_SECONDS` (default 30 days) after issue. The app treats an expired token as *not a supporter until it renews online*. Nothing is deleted from the phone.
+- **Refresh:** `POST /api/license/refresh` `{license_token, ts, sig}` hands back a fresh token for the same `tx` and `device_key`. `ts` is the current epoch milliseconds and `sig` proves the caller holds the private half of `device_key`:
+
+  ```text
+  message = "monevwidget-license-v2:refresh:<tx>:<ts>"      (UTF-8)
+  sig     = base64url( ECDSA-P256-SHA256 signature in IEEE P1363 format: r || s, 64 bytes )
+  ```
+
+  A DER signature (`SEQUENCE { INTEGER r, INTEGER s }`) is accepted too. `ts` may differ from the Worker clock by at most 5 minutes.
+- **Restore** (`POST /api/license/restore`) moves a license to a new phone, at most `LICENSE_MAX_REBINDS` times (default 5). The proof message uses `restore` and the recovery reference in place of `tx`.
+- **Withdrawn:** a transaction marked `revoked_at` (a refund handled by hand in KV) answers `410 license_revoked` on both routes, and the buddy endpoints stop treating it as a supporter.
+- **v1 tokens keep working as they are.** They never expire and cannot be revoked. `/api/license/refresh` answers them with `{ "legacy": true, "license_token": null, "expires_at": null }`.
+
 ---
 
 ## Key Generation
@@ -277,6 +361,36 @@ cd backend
 npm install
 npm run typecheck
 npm test
+```
+
+### Real-runtime check for the license routes
+
+`npm test` runs on Node. `scripts/license-runtime-check.mjs` runs the same routes inside `wrangler dev` (workerd) with throwaway keys, which is where a key encoding or a rate limiting binding can still differ. It needs an empty local KV: use a scratch `--persist-to`, never `.wrangler/state`. The run takes about three minutes because `happy` and `revoked` wait out the limiter's minute on their own.
+
+```bash
+cd backend
+export E2E_DIR=$(mktemp -d) PERSIST=$(mktemp -d) E2E_BASE=http://127.0.0.1:8799
+NS=$(grep -A2 'binding = "DONATIONS_KV"' wrangler.toml | grep preview_id | cut -d'"' -f2)   # the namespace --local uses
+node scripts/license-runtime-check.mjs gen
+set -a; . "$E2E_DIR/e2e.env"; set +a
+npx wrangler dev --port 8799 --ip 127.0.0.1 --persist-to "$PERSIST" \
+  --var "ED25519_PRIVATE_KEY:$PKCS8" --var "ED25519_PUBLIC_KEY:$PUB" --var "MAYAR_API_KEY:test-key" &
+until curl -s -m 3 -o /dev/null http://127.0.0.1:8799/health; do sleep 2; done                 # about 30 seconds
+
+node scripts/license-runtime-check.mjs check      # 12 refusals, nothing stored
+node scripts/license-runtime-check.mjs seed
+npx wrangler kv key put tx:e2e-tx-000001 --namespace-id "$NS" --local --persist-to "$PERSIST" --path "$E2E_DIR/record-live.json"
+node scripts/license-runtime-check.mjs happy      # 15 checks: renew, supporter status, five moves, the sixth refused
+npx wrangler kv key get tx:e2e-tx-000001 --namespace-id "$NS" --local --persist-to "$PERSIST" > "$E2E_DIR/record.json"
+node scripts/license-runtime-check.mjs revoke "$E2E_DIR/record.json" "$E2E_DIR/record-revoked.json"
+npx wrangler kv key put tx:e2e-tx-000001 --namespace-id "$NS" --local --persist-to "$PERSIST" --path "$E2E_DIR/record-revoked.json"
+node scripts/license-runtime-check.mjs revoked    # 3 checks after the withdrawal
+
+# Stop the dev server by PID. `kill %1` does not reach it: the runtime outlives the job.
+L=$(ss -ltnp | grep ":8799" | grep -o "pid=[0-9]*" | head -1 | cut -d= -f2)   # the workerd holding the port
+C=$(ps -o ppid= -p "$L" | tr -d ' '); W=$(ps -o ppid= -p "$C" | tr -d ' ')
+kill "$W" "$C" $(pgrep -P "$C")                                               # wrapper, cli.js, its workerd and esbuild
+ss -ltnp | grep ":8799" || echo "port 8799 is free"
 ```
 
 ### 2. Provision Cloudflare KV

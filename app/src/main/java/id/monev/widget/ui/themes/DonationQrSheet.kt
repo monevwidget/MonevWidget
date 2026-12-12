@@ -173,7 +173,13 @@ internal fun DonationQrContent(
             }
 
             sheetState.unlockedSuccessMessage != null -> {
-                SuccessBlock(buddyEnabled = buddyEnabled, animate = animate, onDismiss = onDismiss)
+                SuccessBlock(
+                    buddyEnabled = buddyEnabled,
+                    isLicenseBound = sheetState.unlockedLicenseIsBound,
+                    recoveryCode = sheetState.unlockedRecoveryCode,
+                    animate = animate,
+                    onDismiss = onDismiss,
+                )
             }
 
             sheetState.isCreatingOrder -> {
@@ -428,13 +434,27 @@ private fun QrCodeCard(bitmap: ImageBitmap, modifier: Modifier = Modifier) {
     }
 }
 
-/** The reward moment: the default cat is happy, and the one action goes back to the list of themes. */
+/**
+ * The reward moment: the default cat is happy, and the one action goes back to the list of themes. A license
+ * bound to this phone also shows the code that moves it to another phone, once, while it is still in front of
+ * the donor.
+ */
 @Composable
-private fun SuccessBlock(buddyEnabled: Boolean, animate: Boolean, onDismiss: () -> Unit) {
-    val message = if (buddyEnabled) {
-        stringResource(R.string.store_qr_success_message_friends, SUPPORTER_FRIEND_LIMIT)
-    } else {
-        stringResource(R.string.store_qr_success_message)
+private fun SuccessBlock(
+    buddyEnabled: Boolean,
+    isLicenseBound: Boolean,
+    recoveryCode: String?,
+    animate: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val message = when {
+        isLicenseBound && buddyEnabled -> {
+            stringResource(R.string.store_qr_success_message_bound_friends, SUPPORTER_FRIEND_LIMIT)
+        }
+
+        isLicenseBound -> stringResource(R.string.store_qr_success_message_bound)
+        buddyEnabled -> stringResource(R.string.store_qr_success_message_friends, SUPPORTER_FRIEND_LIMIT)
+        else -> stringResource(R.string.store_qr_success_message)
     }
     MascotView(
         themeId = ThemeCatalog.DEFAULT_THEME_ID,
@@ -458,6 +478,41 @@ private fun SuccessBlock(buddyEnabled: Boolean, animate: Boolean, onDismiss: () 
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(top = MonevSpacing.Sm),
     )
+    if (isLicenseBound && recoveryCode != null) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Lg),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+        ) {
+            Column(
+                modifier = Modifier.padding(MonevSpacing.Md),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(R.string.store_recovery_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                // The label sits on its own line, so a long code wraps as a code instead of under a sentence.
+                Text(
+                    text = stringResource(R.string.store_recovery_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = MonevSpacing.Md),
+                )
+                Text(
+                    text = recoveryCode,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = MonevSpacing.Xs),
+                )
+            }
+        }
+    }
     ChunkyButton(
         text = stringResource(R.string.store_qr_done),
         onClick = onDismiss,

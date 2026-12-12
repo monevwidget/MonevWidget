@@ -1,5 +1,7 @@
 package id.monev.widget.data.repository
 
+import id.monev.widget.data.crypto.DeviceProof
+import id.monev.widget.data.crypto.DeviceProofSigner
 import id.monev.widget.data.local.BuddyLocalStore
 import id.monev.widget.data.remote.BuddyApiClient
 import id.monev.widget.data.remote.BuddyCredentials
@@ -13,6 +15,7 @@ import id.monev.widget.domain.repository.Friend
 import id.monev.widget.domain.repository.FriendRequest
 import id.monev.widget.domain.repository.FriendStatus
 import id.monev.widget.domain.repository.ThemePreferenceRepository
+import id.monev.widget.domain.repository.ThemePreferences
 import id.monev.widget.domain.usecase.BuddyInvite
 import id.monev.widget.domain.usecase.BuddyStatusLogic
 import id.monev.widget.domain.usecase.MonevStatsCalculator
@@ -32,6 +35,7 @@ class BuddyRepositoryImpl(
     private val store: BuddyLocalStore,
     private val themeRepository: ThemePreferenceRepository,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
+    private val deviceSigner: DeviceProofSigner = NoDeviceSigner,
 ) : BuddyRepository {
 
     // A broken Keystore must never break construction: it only means Tracking Teman starts switched off.
@@ -46,8 +50,8 @@ class BuddyRepositoryImpl(
             ?: throw IllegalArgumentException(
                 "Nama panggilan 1-24 karakter: huruf, angka, spasi, titik, strip, garis bawah atau apostrof.",
             )
-        val licenseToken = themeRepository.getPreferences().licenseToken
-        val registered = apiClient.register(cleanName, licenseToken)
+        val prefs = themeRepository.getPreferences()
+        val registered = apiClient.register(cleanName, supportingLicense(prefs), proofFor(prefs))
 
         store.saveCredentials(BuddyCredentials(handle = registered.handle, secret = registered.secret))
         store.saveLastPushed(null)
@@ -114,9 +118,21 @@ class BuddyRepositoryImpl(
     private suspend fun upgradeSupporterIfNeeded(credentials: BuddyCredentials) {
         val profile = state.value.profile ?: return
         if (profile.supporter) return
-        val licenseToken = themeRepository.getPreferences().licenseToken ?: return
+        val prefs = themeRepository.getPreferences()
+        val licenseToken = supportingLicense(prefs) ?: return
         // Best effort: a failure here must not block showing friends.
-        runCatching { apiClient.updateProfile(credentials, licenseToken = licenseToken) }
+        runCatching { apiClient.updateProfile(credentials, licenseToken = licenseToken, proof = proofFor(prefs)) }
+    }
+
+    /** The license token, only while it counts on this phone. A lapsed one is not offered. */
+    private fun supportingLicense(prefs: ThemePreferences): String? =
+        if (prefs.isSupporter) prefs.licenseToken else null
+
+    /** The proof a version 2 license needs; a version 1 license counts on its signature alone. */
+    private fun proofFor(prefs: ThemePreferences): DeviceProof? {
+        val transactionId = prefs.licenseTransactionId
+        if (!prefs.isDeviceBoundLicense || transactionId.isNullOrBlank()) return null
+        return DeviceProof.create(deviceSigner, DeviceProof.PURPOSE_BUDDY, transactionId, clockMillis())
     }
 
     /** Runs [block]; a 401 means the server no longer knows this device, so local credentials are dropped. */
@@ -171,5 +187,10 @@ class BuddyRepositoryImpl(
         throw e
     } catch (e: Exception) {
         Result.failure(e)
+    }
+
+    private object NoDeviceSigner : DeviceProofSigner {
+        override fun publicPoint(): String? = null
+        override fun signDer(message: ByteArray): ByteArray? = null
     }
 }
