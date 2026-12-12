@@ -1,6 +1,6 @@
 import { createHash, createECDH, createPrivateKey, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { DEVICE_PROOF_CONTEXT, deviceProofMessage, normalizeDeviceKey, verifyDeviceProof } from "../src/crypto/deviceKey.ts";
+import { DEVICE_PROOF_CONTEXT, deviceProofMessage, normalizeDeviceKey, verifyDeviceProof } from "../src/crypto/deviceKey.js";
 
 // A fixed test vector shared with the Android app's unit tests. The app test holds the same numbers and
 // proves a phone signs the bytes this verifier accepts. Regenerate both sides together, never one alone.
