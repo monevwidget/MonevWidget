@@ -1,5 +1,6 @@
 package id.monev.widget.domain.model
 
+import java.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -141,11 +142,50 @@ data class ThemePack(
     val accentColorHex: String = DayStatus.APPROVED.colorHex,
 )
 
-/** Signed license payload minted by the donation backend and verified via Ed25519. */
+/**
+ * Signed license payload minted by the donation backend and verified via Ed25519.
+ *
+ * The last four fields exist only on a version 2 license, which is bound to one phone and lapses when
+ * that phone stays offline longer than [expiresAt]. A payload without them is the version 1 license that
+ * donors already hold: tied to no device and valid for good.
+ */
 @Serializable
 data class LicensePayload(
     @SerialName("user_hash") val userHash: String,
     @SerialName("tier") val tier: String? = null,
     @SerialName("unlocked_themes") val unlockedThemes: List<String> = emptyList(),
     @SerialName("issued_at") val issuedAt: String,
-)
+    @SerialName("v") val version: Int? = null,
+    @SerialName("tx") val transactionId: String? = null,
+    @SerialName("device_key") val deviceKey: String? = null,
+    @SerialName("expires_at") val expiresAt: String? = null,
+) {
+    /** True for a complete version 2 payload. Anything else reads as version 1 and never lapses. */
+    val isDeviceBound: Boolean
+        get() = version == DEVICE_BOUND_VERSION &&
+            !transactionId.isNullOrBlank() &&
+            !deviceKey.isNullOrBlank() &&
+            expiresAtEpochMillis != null
+
+    /** [expiresAt] in epoch milliseconds, or null when it is absent or not an ISO-8601 instant. */
+    val expiresAtEpochMillis: Long?
+        get() = expiresAt?.let { raw ->
+            runCatching { Instant.parse(raw).toEpochMilli() }.getOrNull()
+        }
+
+    companion object {
+        const val DEVICE_BOUND_VERSION = 2
+    }
+}
+
+/** Why a license that is on the phone does not count right now. */
+enum class LicenseLapse {
+    /** Offline for longer than the license lasts, or the clock was turned back. One renewal brings it back. */
+    EXPIRED,
+    /** The license is bound to another phone's key, so this phone holds a copy. */
+    OTHER_DEVICE,
+    /** The donor moved the license to another phone. */
+    MOVED,
+    /** The license was withdrawn on the server. */
+    REVOKED,
+}
