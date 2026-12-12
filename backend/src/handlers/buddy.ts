@@ -7,7 +7,7 @@ import {
   normalizeHandle,
 } from "../buddy/auth.js";
 import { BuddyStore } from "../buddy/store.js";
-import { isSupporterLicense } from "../buddy/supporter.js";
+import { checkSupporterLicense } from "../buddy/supporter.js";
 import {
   BUDDY_STATUSES,
   MAX_PENDING_REQUESTS,
@@ -20,7 +20,7 @@ import {
 import { jsonError, jsonResponse } from "../http.js";
 import { enforceRateLimit } from "../rateLimit.js";
 import { resolveKVStore } from "../storage/kv.js";
-import type { Env, RuntimeDeps } from "../types.js";
+import type { Env, KVStore, RuntimeDeps } from "../types.js";
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const NICKNAME_REGEX = /^[\p{L}\p{N} ._'-]{1,24}$/u;
@@ -59,7 +59,11 @@ function profileJson(identity: Pick<BuddyIdentity, "handle" | "nickname" | "supp
 }
 
 function nowIso(deps: RuntimeDeps): string {
-  return new Date(deps.now ? deps.now() : Date.now()).toISOString();
+  return new Date(nowIsoMs(deps)).toISOString();
+}
+
+function nowIsoMs(deps: RuntimeDeps): number {
+  return deps.now ? deps.now() : Date.now();
 }
 
 function isFresh(at: string, nowMs: number): boolean {
@@ -103,7 +107,7 @@ export async function handleBuddy(
     if (limited) {
       return limited;
     }
-    return handleRegister(request, env, deps, store);
+    return handleRegister(request, env, deps, store, kv);
   }
 
   const auth = await authenticateBuddy(request, store);
@@ -114,7 +118,7 @@ export async function handleBuddy(
 
   switch (route) {
     case "/profile":
-      return handleProfile(request, env, store, me);
+      return handleProfile(request, env, kv, deps, store, me);
     case "/status":
       return handleStatus(request, deps, store, me);
     case "/friends":
@@ -135,6 +139,7 @@ async function handleRegister(
   env: Env,
   deps: RuntimeDeps,
   store: BuddyStore,
+  kv: KVStore,
 ): Promise<Response> {
   const body = await readJsonBody(request);
   if (body instanceof Response) {
@@ -167,7 +172,9 @@ async function handleRegister(
     handle,
     secret_hash: await hashSecret(secret),
     nickname,
-    supporter: await isSupporterLicense(env, body.license_token),
+    supporter: (
+      await checkSupporterLicense(env, kv, body.license_token, body, nowIsoMs(deps))
+    ).supporter,
     created_at: nowIso(deps),
   };
   await store.putIdentity(identity);
@@ -178,6 +185,8 @@ async function handleRegister(
 async function handleProfile(
   request: Request,
   env: Env,
+  kv: KVStore,
+  deps: RuntimeDeps,
   store: BuddyStore,
   me: BuddyIdentity,
 ): Promise<Response> {
@@ -195,8 +204,9 @@ async function handleProfile(
     updated.nickname = nickname;
   }
   if (body.license_token !== undefined) {
-    if (!(await isSupporterLicense(env, body.license_token))) {
-      return jsonError(400, "invalid_license", "license_token did not verify");
+    const verdict = await checkSupporterLicense(env, kv, body.license_token, body, nowIsoMs(deps));
+    if (!verdict.supporter) {
+      return jsonError(verdict.status, verdict.error, verdict.message);
     }
     updated.supporter = true;
   }

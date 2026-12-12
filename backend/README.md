@@ -78,7 +78,9 @@ daily status (`FILLED`, `NOT_FILLED`, `HOLIDAY`, `REVISION`), the streak and the
 - **Writing:** `POST /status {date, status, streak}` writes only when the value changed.
 - **Cap:** 5 friends, 200 for supporters. A supporter is a device whose `license_token` verifies against `ED25519_PUBLIC_KEY`
   (set it in `wrangler.toml`; unset means everyone gets the free cap). The cap is checked on both lists when a request is accepted.
-  The license is bound to a participant hash the Worker cannot verify, so a leaked token could be reused; the impact is only a longer friend list.
+  For a v2 license the request must also carry `device_ts` and `device_sig`, the proof described under
+  *Version 2* below (`400 device_proof_required` when missing), and the license must not be revoked or moved.
+  A v1 license still counts on its signature alone, so it can be copied; the impact is only a longer friend list.
   The supporter cap is a number and not "unlimited" on purpose: `GET /friends` reads one KV key per friend, a single Worker
   invocation may make at most 1,000 requests to external services, and the 100,000 reads per day are shared with donation polling.
   Lifting it further needs a store that fetches every status in one query (D1).
@@ -222,6 +224,31 @@ While `PENDING` or `EXPIRED`, `license_token` and `unlocked_themes` are `null`.
 
 Returns service health and configured tier metadata.
 
+### 5. `POST /api/license/refresh`
+
+Renews a v2 license (see *Version 2* below). Body: `{ "license_token": "<payload>.<sig>", "ts": <epoch ms>, "sig": "<base64url>" }`.
+`ts` must be within 5 minutes of the Worker clock and `sig` must be made by the token's own `device_key`; a copied token is refused with `403 invalid_device_proof`. One KV read, one write.
+
+```json
+{ "legacy": false, "license_token": "<new payload>.<sig>", "expires_at": "2027-01-11T13:21:10.000Z" }
+```
+
+Errors: `400 invalid_license`, `400 stale_proof`, `403 invalid_device_proof`, `404 license_not_found`, `410 license_moved`, `410 license_revoked`, `429 rate_limited`.
+
+### 6. `POST /api/license/restore`
+
+Moves a paid license to the calling phone after a reinstall or a new device. Body:
+`{ "reference": "<transaction id or recovery code>", "user_hash": "<sha256 hex>", "device_key": "<base64url>", "ts": <epoch ms>, "sig": "<base64url>" }`.
+The proof message is `monevwidget-license-v2:restore:<reference>:<ts>`, signed by the private half of the `device_key` being bound.
+
+```json
+{ "license_token": "<payload>.<sig>", "expires_at": "2027-01-11T13:21:10.000Z" }
+```
+
+Errors: `400 invalid_user_hash`, `400 invalid_device_key`, `400 invalid_reference`, `400 stale_proof`, `403 invalid_device_proof`, `404 license_not_found`, `403 license_not_owned` (the transaction belongs to another participant), `409 not_paid`, `409 rebind_limit_reached`, `410 license_revoked`.
+
+Both routes answer `405 method_not_allowed` to anything but `POST`, and are rate limited per IP like the donation routes.
+
 ---
 
 ## License Token Format & Ed25519 Encoding for Android
@@ -276,6 +303,33 @@ val payloadJson = String(Base64.getUrlDecoder().decode(payloadB64u), Charsets.UT
 val license = Json.decodeFromString<LicensePayload>(payloadJson)
 require(license.userHash.equals(currentParticipantSha256Hex, ignoreCase = true))
 ```
+
+### Version 2: bound to one phone, renewed online
+
+A v1 token is a bearer token: whoever holds a copy is a supporter, forever, and nothing can be taken back.
+When `POST /api/donate/create` carries a `device_key` (the app generates a P-256 key pair in the Android Keystore and sends the public half), the license is issued as v2, which adds four fields to the payload above:
+
+```json
+{
+  "v": 2,
+  "tx": "<transaction id>",
+  "device_key": "<base64url, the uncompressed P-256 point: 0x04 || x || y, 65 bytes>",
+  "expires_at": "2027-01-11T13:21:10.000Z"
+}
+```
+
+- **`expires_at`** is `LICENSE_TOKEN_TTL_SECONDS` (default 30 days) after issue. The app treats an expired token as *not a supporter until it renews online*. Nothing is deleted from the phone.
+- **Refresh:** `POST /api/license/refresh` `{license_token, ts, sig}` hands back a fresh token for the same `tx` and `device_key`. `ts` is the current epoch milliseconds and `sig` proves the caller holds the private half of `device_key`:
+
+  ```text
+  message = "monevwidget-license-v2:refresh:<tx>:<ts>"      (UTF-8)
+  sig     = base64url( ECDSA-P256-SHA256 signature in IEEE P1363 format: r || s, 64 bytes )
+  ```
+
+  A DER signature (`SEQUENCE { INTEGER r, INTEGER s }`) is accepted too. `ts` may differ from the Worker clock by at most 5 minutes.
+- **Restore** (`POST /api/license/restore`) moves a license to a new phone, at most `LICENSE_MAX_REBINDS` times (default 5). The proof message uses `restore` and the recovery reference in place of `tx`.
+- **Withdrawn:** a transaction marked `revoked_at` (a refund handled by hand in KV) answers `410 license_revoked` on both routes, and the buddy endpoints stop treating it as a supporter.
+- **v1 tokens keep working as they are.** They never expire and cannot be revoked. `/api/license/refresh` answers them with `{ "legacy": true, "license_token": null, "expires_at": null }`.
 
 ---
 

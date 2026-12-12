@@ -2,7 +2,7 @@ import { jsonError } from "./http.js";
 import type { Env, RateLimiter, RuntimeDeps } from "./types.js";
 
 /** Bucket names double as the prefix of the limiter key, so one binding serves several routes. */
-export type RateLimitBucket = "donate:create" | "buddy:register";
+export type RateLimitBucket = "donate:create" | "buddy:register" | "license:refresh" | "license:restore";
 
 function pick(binding: RateLimiter | undefined, override?: RateLimiter): RateLimiter | null {
   return override ?? binding ?? null;

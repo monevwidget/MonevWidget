@@ -1,7 +1,7 @@
-import { signLicensePayload } from "../crypto/ed25519.js";
 import { getTransaction, indexMayarReferences, saveTransaction } from "../storage/kv.js";
 import { getTierDefinition } from "../tiers.js";
-import type { Env, KVStore, LicensePayload, TransactionRecord } from "../types.js";
+import { mintLicenseToken } from "./licensePolicy.js";
+import type { Env, KVStore, TransactionRecord } from "../types.js";
 
 export type FulfillmentResult =
   | { ok: true; idempotent: boolean; record: TransactionRecord }
@@ -41,8 +41,7 @@ export async function fulfillPaidTransaction(
     };
   }
 
-  const tierDef = getTierDefinition(latest.tier);
-  if (!tierDef) {
+  if (!getTierDefinition(latest.tier)) {
     return {
       ok: false,
       status: 500,
@@ -52,17 +51,11 @@ export async function fulfillPaidTransaction(
   }
 
   const issuedAtIso = new Date(nowMs).toISOString();
-  const unlockedThemes = [...tierDef.unlockedThemes];
-  const licensePayload: LicensePayload = {
-    user_hash: latest.user_hash,
-    tier: latest.tier,
-    unlocked_themes: unlockedThemes,
-    issued_at: issuedAtIso,
-  };
-
   let licenseToken: string;
+  let unlockedThemes: string[];
   try {
-    licenseToken = await signLicensePayload(licensePayload, privateKeySecret);
+    licenseToken = (await mintLicenseToken(latest, env, nowMs)).token;
+    unlockedThemes = [...getTierDefinition(latest.tier)!.unlockedThemes];
   } catch (err) {
     return {
       ok: false,
