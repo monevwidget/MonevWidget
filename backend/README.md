@@ -79,7 +79,9 @@ daily status (`FILLED`, `NOT_FILLED`, `HOLIDAY`, `REVISION`), the streak and the
 - **Cap:** 5 friends, 200 for supporters. A supporter is a device whose `license_token` verifies against `ED25519_PUBLIC_KEY`
   (set it in `wrangler.toml`; unset means everyone gets the free cap). The cap is checked on both lists when a request is accepted.
   For a v2 license the request must also carry `device_ts` and `device_sig`, the proof described under
-  *Version 2* below (`400 device_proof_required` when missing), and the license must not be revoked or moved.
+  *Version 2* below, and the license must not be revoked or moved. `POST /register` never refuses a license: the account
+  is created with the free cap, and `supporter` in the answer says whether the license counted. `POST /profile` answers
+  the refusal itself (`400 device_proof_required`, `403 invalid_device_proof`, `410 license_revoked`).
   A v1 license still counts on its signature alone, so it can be copied; the impact is only a longer friend list.
   The supporter cap is a number and not "unlimited" on purpose: `GET /friends` reads one KV key per friend, a single Worker
   invocation may make at most 1,000 requests to external services, and the 100,000 reads per day are shared with donation polling.
@@ -227,13 +229,13 @@ Returns service health and configured tier metadata.
 ### 5. `POST /api/license/refresh`
 
 Renews a v2 license (see *Version 2* below). Body: `{ "license_token": "<payload>.<sig>", "ts": <epoch ms>, "sig": "<base64url>" }`.
-`ts` must be within 5 minutes of the Worker clock and `sig` must be made by the token's own `device_key`; a copied token is refused with `403 invalid_device_proof`. One KV read, one write.
+`ts` must be within 5 minutes of the Worker clock and `sig` must be made by the token's own `device_key`; a copied token is refused with `403 invalid_device_proof`. One KV read, no write.
 
 ```json
 { "legacy": false, "license_token": "<new payload>.<sig>", "expires_at": "2027-01-11T13:21:10.000Z" }
 ```
 
-Errors: `400 invalid_license`, `400 stale_proof`, `403 invalid_device_proof`, `404 license_not_found`, `410 license_moved`, `410 license_revoked`, `429 rate_limited`.
+Errors: `400 invalid_license`, `400 stale_proof`, `403 invalid_device_proof`, `410 license_moved`, `410 license_revoked` (also when the transaction record no longer exists), `429 rate_limited`.
 
 ### 6. `POST /api/license/restore`
 
@@ -359,6 +361,36 @@ cd backend
 npm install
 npm run typecheck
 npm test
+```
+
+### Real-runtime check for the license routes
+
+`npm test` runs on Node. `scripts/license-runtime-check.mjs` runs the same routes inside `wrangler dev` (workerd) with throwaway keys, which is where a key encoding or a rate limiting binding can still differ. It needs an empty local KV: use a scratch `--persist-to`, never `.wrangler/state`. The run takes about three minutes because `happy` and `revoked` wait out the limiter's minute on their own.
+
+```bash
+cd backend
+export E2E_DIR=$(mktemp -d) PERSIST=$(mktemp -d) E2E_BASE=http://127.0.0.1:8799
+NS=$(grep -A2 'binding = "DONATIONS_KV"' wrangler.toml | grep preview_id | cut -d'"' -f2)   # the namespace --local uses
+node scripts/license-runtime-check.mjs gen
+set -a; . "$E2E_DIR/e2e.env"; set +a
+npx wrangler dev --port 8799 --ip 127.0.0.1 --persist-to "$PERSIST" \
+  --var "ED25519_PRIVATE_KEY:$PKCS8" --var "ED25519_PUBLIC_KEY:$PUB" --var "MAYAR_API_KEY:test-key" &
+until curl -s -m 3 -o /dev/null http://127.0.0.1:8799/health; do sleep 2; done                 # about 30 seconds
+
+node scripts/license-runtime-check.mjs check      # 12 refusals, nothing stored
+node scripts/license-runtime-check.mjs seed
+npx wrangler kv key put tx:e2e-tx-000001 --namespace-id "$NS" --local --persist-to "$PERSIST" --path "$E2E_DIR/record-live.json"
+node scripts/license-runtime-check.mjs happy      # 15 checks: renew, supporter status, five moves, the sixth refused
+npx wrangler kv key get tx:e2e-tx-000001 --namespace-id "$NS" --local --persist-to "$PERSIST" > "$E2E_DIR/record.json"
+node scripts/license-runtime-check.mjs revoke "$E2E_DIR/record.json" "$E2E_DIR/record-revoked.json"
+npx wrangler kv key put tx:e2e-tx-000001 --namespace-id "$NS" --local --persist-to "$PERSIST" --path "$E2E_DIR/record-revoked.json"
+node scripts/license-runtime-check.mjs revoked    # 3 checks after the withdrawal
+
+# Stop the dev server by PID. `kill %1` does not reach it: the runtime outlives the job.
+L=$(ss -ltnp | grep ":8799" | grep -o "pid=[0-9]*" | head -1 | cut -d= -f2)   # the workerd holding the port
+C=$(ps -o ppid= -p "$L" | tr -d ' '); W=$(ps -o ppid= -p "$C" | tr -d ' ')
+kill "$W" "$C" $(pgrep -P "$C")                                               # wrapper, cli.js, its workerd and esbuild
+ss -ltnp | grep ":8799" || echo "port 8799 is free"
 ```
 
 ### 2. Provision Cloudflare KV
