@@ -321,6 +321,53 @@ class DeviceBoundLicenseTest {
     }
 
     @Test
+    fun `a renewal the server accepts puts the clock right again after it ran ahead`() = runTest {
+        saveBoundLicense()
+        // The clock reads ten days ahead. The license still has ten days left, so nothing is renewed and only
+        // the time seen is noted.
+        now = expiry - 10 * day
+        assertEquals(LicenseRenewalOutcome.NotNeeded, repository.renewLicenseIfDue().getOrThrow())
+        // Corrected the next day: that reads as a clock turned back.
+        now = expiry - 19 * day
+        assertEquals(LicenseLapse.EXPIRED, repository.getPreferences().licenseLapse)
+        val newToken = v2Token(
+            transactionId = renewedTransactionId,
+            issuedAt = "2026-12-12T00:00:00.000Z",
+            expiresAt = "2027-01-11T00:00:00.000Z",
+        )
+        api.refreshAnswer = { Result.success(LicenseIssued(licenseToken = newToken, expiresAt = "2027-01-11T00:00:00.000Z")) }
+
+        assertEquals(LicenseRenewalOutcome.Renewed, repository.renewLicenseIfDue().getOrThrow())
+
+        // The server's answer vouches for the phone's clock, so the time recorded while it was wrong is gone.
+        assertEquals(now, snapshotStore.getThemePreferences().licenseLastSeenEpochMillis)
+        assertTrue(repository.getPreferences().isSupporter)
+        assertTrue(repository.selectTheme("cimol").isSuccess)
+        assertEquals(LicenseRenewalOutcome.NotNeeded, repository.renewLicenseIfDue().getOrThrow())
+        assertEquals(1, api.refreshes.size)
+    }
+
+    @Test
+    fun `a move to this phone that the server accepts puts the clock right again`() = runTest {
+        saveBoundLicense()
+        now = expiry - 10 * day
+        assertEquals(LicenseRenewalOutcome.NotNeeded, repository.renewLicenseIfDue().getOrThrow())
+        now = expiry - 19 * day
+        assertEquals(LicenseLapse.EXPIRED, repository.getPreferences().licenseLapse)
+        val token = v2Token(
+            transactionId = restoredTransactionId,
+            issuedAt = "2026-12-12T00:00:00.000Z",
+            expiresAt = "2027-01-11T00:00:00.000Z",
+        )
+        api.restoreAnswer = { Result.success(LicenseIssued(licenseToken = token, expiresAt = "2027-01-11T00:00:00.000Z")) }
+
+        repository.restoreLicense(LicenseTokenFixture.TRANSACTION_ID, LicenseTokenFixture.USER_HASH).getOrThrow()
+
+        assertEquals(now, snapshotStore.getThemePreferences().licenseLastSeenEpochMillis)
+        assertTrue(repository.getPreferences().isSupporter)
+    }
+
+    @Test
     fun `a proof the server calls stale means the phone's clock is off`() = runTest {
         saveBoundLicense()
         nearlyExpired()

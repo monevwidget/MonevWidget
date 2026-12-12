@@ -468,7 +468,7 @@ private fun BundleCard(
     }
 }
 
-/** A tappable preview of one locked theme: the cat, its name, and a lock with the word "Terkunci". */
+/** A tappable preview of one locked theme: the cat, its name, and a lock with the word "Bonus". */
 @Composable
 private fun BundleTile(
     pack: ThemePack,
