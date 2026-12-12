@@ -107,6 +107,13 @@ API Key Mayar **tidak pernah** disimpan di dalam APK.
   - Jika status `PAID`: buat payload lisensi `{ user_hash, unlocked_themes, issued_at }` dan tanda tangani menggunakan **Ed25519 Private Key** di server.
 - **`GET /api/donate/status?tx=<id>`**
   - Aplikasi melakukan polling ringan saat modal QRIS terbuka; setelah lunas, aplikasi menerima **Signed License Token**, memverifikasinya menggunakan **Ed25519 Public Key** yang tertanam di APK, lalu membuka tema secara lokal & permanen (terikat ke `user_hash`).
+- **Lisensi v2 (terikat satu HP)** — dibuat hanya jika `POST /api/donate/create` menerima `device_key`: titik publik P-256 dari Android Keystore, base64url `x || y`. Tanpa itu server masih menerbitkan lisensi v1, yang tetap tidak pernah kedaluwarsa dan tetap tidak bisa ditarik.
+  - Payload v2 = payload v1 + `v: 2`, `tx`, `device_key`, `expires_at` (30 hari). Aplikasi menolak v2 bila `device_key` bukan kunci HP ini, dan tema terkunci setelah `expires_at` atau setelah jam HP mundur lebih dari sehari dari waktu terakhir yang tercatat.
+  - **Perpanjang:** `POST /api/license/refresh` (`license_token`, `ts`, `sig`), otomatis saat sisa waktu kurang dari 7 hari, di setiap awal proses dan saat layar tema dibuka. Bukti kepemilikan kunci = tanda tangan ECDSA P-256 atas `monevwidget-license-v2:refresh:<tx>:<ts>` (`ts` epoch ms, toleransi 5 menit); tanda tangan DER dari Keystore dikonversi ke `r || s` 64 byte.
+  - **Pindah HP:** `POST /api/license/restore` (`user_hash`, `device_key` HP baru, `reference`, `ts`, `sig` atas `monevwidget-license-v2:restore:<reference>:<ts>`). `reference` adalah id transaksi aplikasi (ditampilkan sebagai kode pemulihan) atau id transaksi Mayar di struk. Maksimal 5 kali; HP lama setelah itu mendapat `410 license_moved`.
+  - **Tarik:** `revoked_at` di record transaksi; semua route lisensi menjawab `410 license_revoked`.
+  - Tracking Teman memakai bukti yang sama (`…:buddy:<tx>:<ts>`) di `register` dan `profile`; token v2 tanpa bukti dihitung bukan supporter.
+  - Kontrak lengkap dan resep uji di runtime nyata: `backend/README.md`, bagian "Version 2".
 
 ### B. Perlindungan Anti-Scam (Verifikasi Keaslian APK)
 1. **Satu Signing Key Permanen:** Keystore rilis disimpan di GitHub Actions Secrets (tidak pernah di-commit).
