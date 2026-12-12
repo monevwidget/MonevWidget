@@ -13,6 +13,8 @@ sealed class MonevException(message: String, cause: Throwable? = null) : Excepti
         message: String,
         /** `x-request-id` of the failed response, useful when reporting a problem to Monev. */
         val requestId: String? = null,
+        /** The server's own `error` string, such as `license_moved`, when it sent one. */
+        val errorCode: String? = null,
     ) : MonevException(message)
 }
 

@@ -1,4 +1,5 @@
-import type { LicensePayload } from "../types.js";
+import { normalizeDeviceKey } from "./deviceKey.js";
+import type { LicensePayload, LicensePayloadV1 } from "../types.js";
 import { getTierDefinition } from "../tiers.js";
 
 /**
@@ -206,7 +207,7 @@ export async function verifyLicenseToken(
     }
 
     const payloadBytes = base64UrlToBytes(payloadB64u);
-    const parsed = JSON.parse(textDecoder.decode(payloadBytes)) as Partial<LicensePayload>;
+    const parsed = JSON.parse(textDecoder.decode(payloadBytes)) as Record<string, unknown>;
 
     if (
       typeof parsed.user_hash !== "string" ||
@@ -218,11 +219,38 @@ export async function verifyLicenseToken(
       return null;
     }
 
-    return {
+    const claims = {
       user_hash: parsed.user_hash,
-      tier: parsed.tier!,
-      unlocked_themes: parsed.unlocked_themes,
+      tier: parsed.tier as LicensePayloadV1["tier"],
+      unlocked_themes: parsed.unlocked_themes as string[],
       issued_at: parsed.issued_at,
+    };
+
+    // No `v` is a v1 license, the shape every released app before 0.1.3 issued and still accepts.
+    if (parsed.v === undefined) {
+      return claims;
+    }
+
+    // Anything else is a v2 claim or nothing. A version this Worker does not know is rejected, never
+    // read as v1: that would strip the device binding and the expiry from a newer token.
+    const transactionId = parsed.tx;
+    const deviceKey = normalizeDeviceKey(parsed.device_key);
+    if (
+      parsed.v !== 2 ||
+      typeof transactionId !== "string" ||
+      !/^[a-zA-Z0-9_-]{8,128}$/.test(transactionId) ||
+      !deviceKey ||
+      typeof parsed.expires_at !== "string" ||
+      Number.isNaN(Date.parse(parsed.expires_at))
+    ) {
+      return null;
+    }
+    return {
+      ...claims,
+      v: 2,
+      tx: transactionId,
+      device_key: deviceKey,
+      expires_at: parsed.expires_at,
     };
   } catch {
     return null;

@@ -1,6 +1,7 @@
 import { handleBuddy } from "./handlers/buddy.js";
 import { handleDonateCreate } from "./handlers/donateCreate.js";
 import { handleDonateStatus } from "./handlers/donateStatus.js";
+import { handleLicenseRoute } from "./handlers/license.js";
 import { handleMayarWebhook } from "./handlers/mayarWebhook.js";
 import { jsonError, jsonResponse, withCorsHeaders } from "./http.js";
 import { DONATION_TIERS } from "./tiers.js";
@@ -41,6 +42,8 @@ async function route(request: Request, env: Env, deps: RuntimeDeps, path: string
     response = jsonResponse({
       service: "monevwidget-donations",
       status: "ok",
+      // false means the Worker went out without its [[ratelimits]] bindings, so nothing is rate limited.
+      rate_limit: Boolean(env.IP_RATE_LIMITER && env.GLOBAL_RATE_LIMITER),
       tiers: Object.values(DONATION_TIERS).map((tier) => ({
         id: tier.id,
         amount: tier.amountIdr,
@@ -64,6 +67,11 @@ async function route(request: Request, env: Env, deps: RuntimeDeps, path: string
       request.method === "GET"
         ? await handleDonateStatus(request, env, deps)
         : jsonError(405, "method_not_allowed", "Use GET for /api/donate/status");
+  } else if (path === "/api/license/refresh" || path === "/api/license/restore") {
+    response =
+      request.method === "POST"
+        ? await handleLicenseRoute(request, env, deps, path)
+        : jsonError(405, "method_not_allowed", `Use POST for ${path}`);
   } else if (path.startsWith("/api/buddy/")) {
     response = await handleBuddy(request, env, deps, path);
   } else {
