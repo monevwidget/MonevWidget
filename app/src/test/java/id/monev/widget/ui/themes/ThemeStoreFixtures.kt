@@ -76,7 +76,7 @@ internal object ThemeStoreFixtures {
     val success = DonationSheetState(
         order = order,
         status = DonationPaymentStatus.PAID,
-        unlockedSuccessMessage = "Pembayaran terverifikasi.",
+        unlockedSuccessMessage = "Donasi diterima.",
     )
 
     /** Paid on this phone, so the sheet shows the code that moves the license. */
