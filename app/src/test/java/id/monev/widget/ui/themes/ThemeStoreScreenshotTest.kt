@@ -60,6 +60,32 @@ class ThemeStoreScreenshotTest {
     @Config(sdk = [35], qualifiers = "w360dp-h700dp-xxhdpi")
     fun lockedRowLight() = captureStore(ThemeStoreFixtures.lockedRowInList, darkTheme = false)
 
+    /** A bound license: the thank-you card carries the code that moves it, next to the copy button. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h1500dp-xxhdpi")
+    fun unlockedBoundLight() = captureStore(ThemeStoreFixtures.unlockedBound, darkTheme = false)
+
+    /** The license ran out: one card says how to renew, and the bundle stays away because it was paid for. */
+    @Test
+    fun lapsedExpiredLight() = captureStore(ThemeStoreFixtures.lapsedExpired, darkTheme = false)
+
+    /** Large system font: the message and the renew button must wrap inside the card. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h1400dp-xxhdpi", fontScale = 1.5f)
+    fun lapsedExpiredLargeFont() = captureStore(ThemeStoreFixtures.lapsedExpired, darkTheme = false)
+
+    @Test
+    fun lapsedOtherDeviceLight() = captureStore(ThemeStoreFixtures.lapsedOtherDevice, darkTheme = false)
+
+    /** A refused move: the server's reason sits under the button, in the warning tone. */
+    @Test
+    fun lapsedOtherDeviceRefusedLight() = captureStore(ThemeStoreFixtures.lapsedOtherDeviceRefused, darkTheme = false)
+
+    /** The only lapse that offers the bundle again, below the warning card. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h2200dp-xxhdpi")
+    fun lapsedRevokedLight() = captureStore(ThemeStoreFixtures.lapsedRevoked, darkTheme = false)
+
     @Test
     fun noKeyLight() = captureStore(ThemeStoreFixtures.noKey, darkTheme = false)
 

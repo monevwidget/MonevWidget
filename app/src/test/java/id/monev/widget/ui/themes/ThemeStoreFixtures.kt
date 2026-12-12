@@ -1,5 +1,6 @@
 package id.monev.widget.ui.themes
 
+import id.monev.widget.domain.model.LicenseLapse
 import id.monev.widget.domain.model.ThemePack
 import id.monev.widget.domain.repository.DonationOrder
 import id.monev.widget.domain.repository.DonationPaymentStatus
@@ -33,6 +34,27 @@ internal object ThemeStoreFixtures {
 
     val previewPack: ThemePack = ThemeCatalog.findById("moci")!!
 
+    /** A made-up transaction id in the shape the payment provider issues: it only has to be long enough to wrap. */
+    const val RECOVERY_CODE = "6759a1c2d3e4f5a6b7c8d9e0"
+
+    /** A supporter whose license is bound to this phone, with the code that moves it to another one. */
+    val unlockedBound = unlocked.copy(isLicenseBound = true, recoveryCode = RECOVERY_CODE)
+
+    /** A bound license that ran out because this phone stayed offline too long: renew, never pay again. */
+    val lapsedExpired = locked.copy(licenseLapse = LicenseLapse.EXPIRED)
+
+    /** The license now counts on another phone; this one asks for it back. */
+    val lapsedOtherDevice = locked.copy(licenseLapse = LicenseLapse.OTHER_DEVICE)
+
+    /** The server refused to move the license: its reason sits under the button. */
+    val lapsedOtherDeviceRefused = locked.copy(
+        licenseLapse = LicenseLapse.OTHER_DEVICE,
+        licenseActionError = "Kode tidak ditemukan. Periksa kodenya lagi.",
+    )
+
+    /** The donation was taken back: the one lapse after which the bundle is offered again. */
+    val lapsedRevoked = locked.copy(licenseLapse = LicenseLapse.REVOKED)
+
     /** A made-up payload: it only has to produce a QR of realistic density, nothing scans it. */
     const val QR_PAYLOAD =
         "00020101021226580014ID.CO.GOPAY.WWW01189360091400000000010215MONEVWIDGET0001520454995303360540410000" +
@@ -56,6 +78,9 @@ internal object ThemeStoreFixtures {
         status = DonationPaymentStatus.PAID,
         unlockedSuccessMessage = "Pembayaran terverifikasi.",
     )
+
+    /** Paid on this phone, so the sheet shows the code that moves the license. */
+    val successBound = success.copy(unlockedLicenseIsBound = true, unlockedRecoveryCode = RECOVERY_CODE)
 
     /** The order could not be created: no code, only the message and the way to try again. */
     val createFailed = DonationSheetState(

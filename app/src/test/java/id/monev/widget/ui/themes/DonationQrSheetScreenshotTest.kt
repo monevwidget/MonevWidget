@@ -46,6 +46,15 @@ class DonationQrSheetScreenshotTest {
     @Test
     fun errorLight() = capture(ThemeStoreFixtures.createFailed, secondsLeft = null, darkTheme = false)
 
+    /** Paid on this phone: the recovery code sits between the message and the button. */
+    @Test
+    fun successBoundLight() = capture(ThemeStoreFixtures.successBound, secondsLeft = null, darkTheme = false)
+
+    /** Large system font: a long code must wrap inside its card, not run off the edge. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h1500dp-xxhdpi", fontScale = 1.5f)
+    fun successBoundLargeFont() = capture(ThemeStoreFixtures.successBound, secondsLeft = null, darkTheme = false)
+
     @Test
     fun expiredLight() = capture(ThemeStoreFixtures.expired, secondsLeft = null, darkTheme = false)
 
