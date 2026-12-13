@@ -6,7 +6,6 @@ import id.monev.widget.domain.repository.BuddyApiException
 import id.monev.widget.domain.repository.BuddyRepository
 import id.monev.widget.domain.repository.BuddyState
 import id.monev.widget.domain.repository.MonevRepository
-import id.monev.widget.domain.repository.SUPPORTER_FRIEND_LIMIT
 import id.monev.widget.domain.usecase.MonevStatsCalculator
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,12 +19,12 @@ data class FriendsUiState(
     val buddy: BuddyState = BuddyState(),
     val isWorking: Boolean = false,
     val message: String? = null,
-    /** False on a holiday or scheduled off day, when nudging a friend would only be noise. */
+    /** False on a holiday or scheduled off day, when nudging a member would only be noise. */
     val isWorkDay: Boolean = true,
     val zoneId: ZoneId = ZoneId.of("Asia/Jakarta"),
 )
 
-/** Drives opt-in, invite, accept/decline, unlink and refresh for Tracking Teman. */
+/** Drives opt-in, group create/join/leave/rotate, per-group alert opt-in, and refresh for Tracking Grup. */
 class FriendsViewModel(
     private val buddyRepository: BuddyRepository,
     private val monevRepository: MonevRepository,
@@ -57,35 +56,52 @@ class FriendsViewModel(
     }
 
     fun refresh() {
-        launchWork { buddyRepository.refresh().map { } }
+        launchUnitWork { buddyRepository.refresh().map { } }
     }
 
     fun enable(nickname: String) {
-        launchWork(success = "Tracking Teman aktif. Bagikan kode undanganmu ke teman.") {
+        launchUnitWork(successMessage = "Tracking Grup aktif.") {
             buddyRepository.enable(nickname).map { }
         }
     }
 
-    fun addFriend(code: String) {
-        launchWork(success = "Permintaan terkirim. Temanmu perlu menerimanya dulu.") {
-            buddyRepository.sendRequest(code)
+    fun createGroup(name: String) {
+        launchMessageWork {
+            buddyRepository.createGroup(name).map { group ->
+                "Grup \"${group.name}\" siap. Bagikan kodenya ke temanmu."
+            }
         }
     }
 
-    fun respond(fromHandle: String, accept: Boolean) {
-        launchWork(success = if (accept) "Teman ditambahkan." else "Permintaan ditolak.") {
-            buddyRepository.respond(fromHandle, accept).onSuccess { buddyRepository.refresh() }
+    fun joinGroup(code: String) {
+        launchUnitWork(successMessage = "Berhasil bergabung ke grup.") {
+            buddyRepository.joinGroup(code).map { }
         }
     }
 
-    fun unlink(handle: String) {
-        launchWork(success = "Teman dihapus dari daftar.") {
-            buddyRepository.unlink(handle).onSuccess { buddyRepository.refresh() }
+    fun leaveGroup(groupId: String) {
+        launchUnitWork(successMessage = "Kamu keluar dari grup.") {
+            buddyRepository.leaveGroup(groupId)
+        }
+    }
+
+    fun rotateGroupCode(groupId: String) {
+        launchUnitWork(successMessage = "Kode grup diperbarui. Bagikan kode baru ke teman berikutnya.") {
+            buddyRepository.rotateGroupCode(groupId).map { }
+        }
+    }
+
+    fun setGroupNotifyEnabled(groupId: String, enabled: Boolean) {
+        viewModelScope.launch {
+            buddyRepository.setGroupNotifyEnabled(groupId, enabled)
+                .onFailure { error ->
+                    _uiState.update { it.copy(message = friendlyMessage(error)) }
+                }
         }
     }
 
     fun disable() {
-        launchWork(success = "Tracking Teman dinonaktifkan dan datamu dihapus dari server.") {
+        launchUnitWork(successMessage = "Tracking Grup dinonaktifkan.") {
             buddyRepository.disable()
         }
     }
@@ -94,42 +110,37 @@ class FriendsViewModel(
         _uiState.update { it.copy(message = null) }
     }
 
-    private fun launchWork(success: String? = null, block: suspend () -> Result<Unit>) {
+    private fun launchUnitWork(successMessage: String? = null, block: suspend () -> Result<Unit>) {
+        launchMessageWork { block().map { successMessage } }
+    }
+
+    private fun launchMessageWork(block: suspend () -> Result<String?>) {
         if (_uiState.value.isWorking) return
         viewModelScope.launch {
             _uiState.update { it.copy(isWorking = true, message = null) }
-            val result = block()
-            _uiState.update { state ->
-                state.copy(
-                    isWorking = false,
-                    message = result.fold(
-                        onSuccess = { success },
-                        onFailure = { friendlyMessage(it) },
-                    ),
-                )
-            }
+            block()
+                .onSuccess { msg -> _uiState.update { it.copy(isWorking = false, message = msg ?: it.message) } }
+                .onFailure { error -> _uiState.update { it.copy(isWorking = false, message = friendlyMessage(error)) } }
         }
     }
 
     companion object {
         fun friendlyMessage(error: Throwable): String {
-            if (error is BuddyApiException) {
-                return when (error.errorCode) {
-                    "code_not_found" -> "Kode undangan tidak ditemukan."
-                    "already_friends" -> "Kalian sudah berteman."
-                    "already_requested" -> "Permintaan sudah terkirim, tunggu temanmu menerimanya."
-                    "incoming_request_exists" -> "Orang ini sudah mengirim permintaan ke kamu. Terima di daftar permintaan."
-                    "friend_limit_reached" -> "Daftar temanmu penuh. Supporter bisa menambah hingga $SUPPORTER_FRIEND_LIMIT teman."
-                    "requester_limit_reached" -> "Daftar teman orang itu penuh."
-                    "self_request" -> "Itu kode undanganmu sendiri."
-                    "too_many_pending" -> "Orang ini punya terlalu banyak permintaan yang belum dijawab."
-                    "request_not_found" -> "Permintaan sudah tidak ada."
-                    "requester_gone" -> "Orang itu sudah tidak memakai Tracking Teman."
-                    "temporarily_unavailable" -> "Server sedang sibuk. Coba lagi beberapa saat lagi."
-                    else -> error.message.orEmpty().ifBlank { "Terjadi kesalahan pada server Tracking Teman." }
-                }
+            val api = error as? BuddyApiException
+                ?: return error.message?.takeIf { it.isNotBlank() } ?: "Terjadi kesalahan."
+            return when (api.errorCode) {
+                "invalid_nickname" -> "Nama panggilan 1-24 karakter: huruf, angka, spasi, titik, strip, garis bawah atau apostrof."
+                "invalid_group_name" -> "Nama grup 1-32 karakter yang valid."
+                "invalid_group_code" -> "Kode grup tidak ditemukan atau formatnya salah. Contoh: GR-ABCD-EFGH."
+                "group_not_found" -> "Kode grup tidak ditemukan."
+                "group_full" -> "Anggota grup ini sudah penuh."
+                "group_limit_reached" -> "Batas grup yang kamu buat sudah penuh. Donasi untuk membuat lebih banyak grup."
+                "already_member" -> "Kamu sudah menjadi anggota grup ini."
+                "not_group_owner" -> "Hanya pembuat grup yang dapat mengganti kode grup."
+                "not_a_member" -> "Kamu bukan anggota grup ini."
+                "rate_limited" -> "Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi."
+                else -> api.message?.takeIf { it.isNotBlank() } ?: "Gagal menghubungi server Tracking Grup."
             }
-            return error.message.orEmpty().ifBlank { "Terjadi kesalahan." }
         }
     }
 }

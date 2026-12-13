@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monochrome silhouette matching Moci Guard (evenOdd cutout for checkmark + accent dot) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M32,44.0 C32,34.2 34.4,27.8 37.6,27.5 C39.9,27.3 44.0,30.3 47.6,31.3 C51.7,30.0 56.3,30.0 60.4,31.3 C64.0,30.3 68.1,27.3 70.4,27.5 C73.6,27.8 76,34.2 76,44.0 L76,70.0 C76,74.69 72.19,78.5 67.5,78.5 L40.5,78.5 C35.81,78.5 32,74.69 32,70.0 Z M69.6,39.4 A2.5,2.5 0 1,0 69.6,44.4 A2.5,2.5 0 1,0 69.6,39.4 Z M42.5,59.9 C41.4,58.8 41.4,57.0 42.5,55.9 C43.6,54.8 45.4,54.8 46.5,55.9 L50.7,60.1 L61.3,49.1 C62.4,48.0 64.2,48.0 65.3,49.1 C66.4,50.2 66.4,52.0 65.3,53.1 L52.7,66.1 C51.6,67.2 49.8,67.2 48.7,66.1 Z" />
+</vector>

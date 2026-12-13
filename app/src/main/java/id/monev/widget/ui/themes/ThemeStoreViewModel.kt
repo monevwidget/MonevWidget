@@ -90,6 +90,7 @@ class ThemeStoreViewModel(
     private val ed25519PublicKeyConfigured: Boolean = BuildConfig.ED25519_PUBLIC_KEY_B64.isNotBlank(),
     private val pollIntervalMillis: Long = 3_000L,
     private val maxPollAttempts: Int = 100,
+    private val onThemeSynced: suspend () -> Unit = {},
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -111,6 +112,7 @@ class ThemeStoreViewModel(
             val outcome = themeRepository.renewLicenseIfDue().getOrNull()
             if (outcome is LicenseRenewalOutcome.Renewed) {
                 widgetUpdater.updateAllWidgets()
+                viewModelScope.launch { runCatching { onThemeSynced() } }
             }
         }
     }
@@ -146,6 +148,7 @@ class ThemeStoreViewModel(
                 .getOrElse { LicenseRenewalOutcome.Unchecked(lapse = null) }
             if (outcome is LicenseRenewalOutcome.Renewed) {
                 widgetUpdater.updateAllWidgets()
+                viewModelScope.launch { runCatching { onThemeSynced() } }
             }
             _uiState.update { state ->
                 state.copy(
@@ -228,6 +231,7 @@ class ThemeStoreViewModel(
             themeRepository.restoreLicense(code, userHash)
                 .onSuccess { payload ->
                     widgetUpdater.updateAllWidgets()
+                    viewModelScope.launch { runCatching { onThemeSynced() } }
                     _uiState.update {
                         it.copy(
                             isLicenseBusy = false,
@@ -271,6 +275,7 @@ class ThemeStoreViewModel(
             themeRepository.selectTheme(themeId)
                 .onSuccess {
                     widgetUpdater.updateAllWidgets()
+                    viewModelScope.launch { runCatching { onThemeSynced() } }
                     _uiState.update {
                         it.copy(
                             isSelectingTheme = false,
@@ -470,6 +475,7 @@ class ThemeStoreViewModel(
                 )
                 verifyResult.onSuccess { payload ->
                     widgetUpdater.updateAllWidgets()
+                    viewModelScope.launch { runCatching { onThemeSynced() } }
                     _uiState.update { state ->
                         state.copy(
                             donationSheet = state.donationSheet?.copy(

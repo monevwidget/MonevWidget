@@ -9,11 +9,13 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import id.monev.widget.domain.repository.Friend
+import id.monev.widget.domain.repository.BuddyGroup
+import id.monev.widget.domain.repository.GroupMember
 import id.monev.widget.ui.theme.MonevTheme
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
@@ -25,22 +27,23 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The rules the Tracking Teman screen had before the redesign: enabled states, limits and confirmations. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h1400dp-xxhdpi")
+@Config(sdk = [35], qualifiers = "w360dp-h1800dp-xxhdpi")
 class FriendsContentBehaviourTest {
     @get:Rule
     val composeRule = createComposeRule()
 
     private val enabled = mutableListOf<String>()
-    private val added = mutableListOf<String>()
-    private val responses = mutableListOf<Pair<String, Boolean>>()
-    private val unlinked = mutableListOf<String>()
+    private val created = mutableListOf<String>()
+    private val joined = mutableListOf<String>()
+    private val left = mutableListOf<String>()
+    private val rotated = mutableListOf<String>()
+    private val notified = mutableListOf<Pair<String, Boolean>>()
     private var disabled = 0
     private var shared = 0
     private var copied = 0
-    private val nudged = mutableListOf<Friend>()
+    private val nudged = mutableListOf<GroupMember>()
 
     private fun show(state: FriendsUiState, now: ZonedDateTime = FriendsFixtures.now) {
         composeRule.setContent {
@@ -50,12 +53,14 @@ class FriendsContentBehaviourTest {
                     snackbarHostState = remember { SnackbarHostState() },
                     actions = FriendsActions(
                         onEnable = { enabled += it },
-                        onAddFriend = { added += it },
-                        onRespond = { handle, accept -> responses += handle to accept },
-                        onUnlink = { unlinked += it },
+                        onCreateGroup = { created += it },
+                        onJoinGroup = { joined += it },
+                        onLeaveGroup = { left += it },
+                        onRotateGroupCode = { rotated += it },
+                        onToggleGroupNotify = { id, on -> notified += id to on },
                         onDisable = { disabled += 1 },
-                        onShareCode = { shared += 1 },
-                        onCopyCode = { copied += 1 },
+                        onShareGroupCode = { shared += 1 },
+                        onCopyGroupCode = { copied += 1 },
                         onNudge = { nudged += it },
                     ),
                     now = now,
@@ -68,13 +73,13 @@ class FriendsContentBehaviourTest {
     @Test
     fun enableNeedsANicknameAndKeepsItWithinTwentyFourCharacters() {
         show(FriendsFixtures.notEnabled)
-        composeRule.onNodeWithText("Aktifkan Tracking Teman").assertIsNotEnabled()
+        composeRule.onNodeWithText("Aktifkan Tracking Grup").assertIsNotEnabled()
 
         composeRule.onNode(hasSetTextAction()).performTextInput("a".repeat(30))
         composeRule.onNode(hasSetTextAction()).assertTextContains("a".repeat(24))
         composeRule.onNode(hasSetTextAction()).assert(!hasText("a".repeat(25), substring = true))
 
-        composeRule.onNodeWithText("Aktifkan Tracking Teman").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("Aktifkan Tracking Grup").assertIsEnabled().performClick()
         assertEquals(listOf("a".repeat(24)), enabled)
     }
 
@@ -97,63 +102,72 @@ class FriendsContentBehaviourTest {
     }
 
     @Test
-    fun shareAndCopyAreWired() {
-        show(FriendsFixtures.enabledNoFriends)
-        composeRule.onNodeWithText("Bagikan kode").performClick()
+    fun shareAndCopyGroupCodeAreWired() {
+        show(FriendsFixtures.withFriends)
+        composeRule.onNodeWithText("Bagikan").performClick()
         composeRule.onNodeWithText("Salin").performClick()
         assertEquals(1, shared)
         assertEquals(1, copied)
     }
 
     @Test
-    fun acceptAndDeclineSendTheRightAnswer() {
-        show(FriendsFixtures.withFriends)
-        composeRule.onNodeWithText("Terima").performClick()
-        composeRule.onNodeWithText("Tolak").performClick()
-        assertEquals(listOf("D2YF7KQM" to true, "D2YF7KQM" to false), responses)
-    }
-
-    @Test
-    fun requestsFriendsAndLeaveAreBlockedWhileWorking() {
-        show(FriendsFixtures.withFriends.copy(isWorking = true))
-        composeRule.onNodeWithText("Terima").assertIsNotEnabled()
-        composeRule.onNodeWithText("Tolak").assertIsNotEnabled()
-        composeRule.onNodeWithText("Kirim permintaan").assertIsNotEnabled()
-        composeRule.onNodeWithText("Nonaktifkan & hapus data saya").assertIsNotEnabled()
-    }
-
-    @Test
-    fun addFriendSendsTheCodeAndClearsTheField() {
+    fun joinAndCreateGroupActionsWork() {
         show(FriendsFixtures.enabledNoFriends)
-        composeRule.onNodeWithText("Kirim permintaan").assertIsNotEnabled()
+        composeRule.onNodeWithText("Gabung grup").assertIsNotEnabled()
+        composeRule.onNodeWithText("Buat grup").assertIsNotEnabled()
 
-        composeRule.onNode(hasSetTextAction()).performTextInput("MN-ABCD-EFGHIJKLMNOP")
-        composeRule.onNodeWithText("Kirim permintaan").assertIsEnabled().performClick()
+        val textFields = composeRule.onAllNodes(hasSetTextAction())
+        textFields[0].performTextInput("GR-ABCD-EFGHIJKLMNOP")
+        composeRule.onNodeWithText("Gabung grup").assertIsEnabled().performClick()
+        assertEquals(listOf("GR-ABCD-EFGHIJKL"), joined)
 
-        assertEquals(listOf("MN-ABCD-EFGHIJKL"), added) // cut at 16 characters like before
-        composeRule.onNodeWithText("Kirim permintaan").assertIsNotEnabled()
+        textFields[1].performTextInput("Tim Magang Beta")
+        composeRule.onNodeWithText("Buat grup").assertIsEnabled().performClick()
+        assertEquals(listOf("Tim Magang Beta"), created)
     }
 
     @Test
-    fun removingAFriendAsksFirst() {
+    fun toggleGroupNotificationsWiresCallback() {
         show(FriendsFixtures.withFriends)
-        composeRule.onNodeWithContentDescription("Hapus Budi Santoso dari daftar teman").performClick()
-        composeRule.onNodeWithText("Hapus Budi Santoso?").assertExists()
-        assertTrue(unlinked.isEmpty())
+        composeRule.onNodeWithText("Pengingat grup per jam (mulai 19:30)").performClick()
+        assertEquals(listOf("T7MN4P9K" to false), notified)
+    }
+
+    @Test
+    fun rotateCodeAsksFirstBeforeCallingRepository() {
+        show(FriendsFixtures.withFriends)
+        composeRule.onNodeWithText("Ganti kode").performClick()
+        composeRule.onNodeWithText("Ganti kode grup Tim Magang Data?").assertExists()
+        assertTrue(rotated.isEmpty())
 
         composeRule.onNodeWithText("Batal").performClick()
-        assertTrue(unlinked.isEmpty())
+        assertTrue(rotated.isEmpty())
 
-        composeRule.onNodeWithContentDescription("Hapus Budi Santoso dari daftar teman").performClick()
-        composeRule.onNodeWithText("Hapus").performClick()
-        assertEquals(listOf("H3NR8T2A"), unlinked)
+        composeRule.onNodeWithText("Ganti kode").performClick()
+        composeRule.onAllNodesWithText("Ganti kode")[1].performClick()
+        assertEquals(listOf("T7MN4P9K"), rotated)
     }
 
     @Test
-    fun leavingAsksFirstAndOnlyThenDisables() {
+    fun leaveGroupAsksFirst() {
+        show(FriendsFixtures.withFriends)
+        composeRule.onNodeWithText("Tutup & hapus grup").performClick()
+        composeRule.onNodeWithText("Keluar dari Tim Magang Data?").assertExists()
+        assertTrue(left.isEmpty())
+
+        composeRule.onNodeWithText("Batal").performClick()
+        assertTrue(left.isEmpty())
+
+        composeRule.onNodeWithText("Tutup & hapus grup").performClick()
+        composeRule.onNodeWithText("Keluar").performClick()
+        assertEquals(listOf("T7MN4P9K"), left)
+    }
+
+    @Test
+    fun disablingAsksFirstAndOnlyThenDisables() {
         show(FriendsFixtures.withFriends)
         composeRule.onNodeWithText("Nonaktifkan & hapus data saya").performClick()
-        composeRule.onNodeWithText("Nonaktifkan Tracking Teman?").assertExists()
+        composeRule.onNodeWithText("Nonaktifkan Tracking Grup?").assertExists()
         assertEquals(0, disabled)
 
         composeRule.onNodeWithText("Batal").performClick()
@@ -165,21 +179,21 @@ class FriendsContentBehaviourTest {
     }
 
     @Test
-    fun onlyAFriendWhoHasNotFilledIsNudgedAndOnlyFromHalfPastFive() {
+    fun onlyAnUnfilledPeerIsNudgedAndNeverSelf() {
         show(FriendsFixtures.withFriends)
-        composeRule.onNodeWithText("Colek via WhatsApp").performClick()
+        composeRule.onNodeWithText("Colek WA").performClick()
         assertEquals(listOf(FriendsFixtures.waitingFriend), nudged)
     }
 
     @Test
     fun noNudgeBeforeHalfPastFive() {
         show(FriendsFixtures.withFriends, now = FriendsFixtures.now.withHour(10))
-        composeRule.onNodeWithText("Colek via WhatsApp").assertDoesNotExist()
+        composeRule.onNodeWithText("Colek WA").assertDoesNotExist()
     }
 
     @Test
     fun noNudgeOnAHoliday() {
         show(FriendsFixtures.withFriends.copy(isWorkDay = false))
-        composeRule.onNodeWithText("Colek via WhatsApp").assertDoesNotExist()
+        composeRule.onNodeWithText("Colek WA").assertDoesNotExist()
     }
 }

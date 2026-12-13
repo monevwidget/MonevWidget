@@ -4,7 +4,24 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Mint cat ears peeking from top edge of card (stays cleanly inside 66dp circle safe zone) -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,70V38h9l11,17l11,-17h9v32h-8V52l-12,18h-0.4L42,52v18H34z" />
+        android:fillColor="#D5F0DF"
+        android:pathData="M32,44 L32,40 C32,33.2 34.4,27.8 37.6,27.5 C39.9,27.3 44.0,30.3 47.6,31.3 C51.7,30.0 56.3,30.0 60.4,31.3 C64.0,30.3 68.1,27.3 70.4,27.5 C73.6,27.8 76,33.2 76,40 L76,44 Z" />
+    <!-- Deep forest-green rounded guard card -->
+    <path
+        android:fillColor="#055937"
+        android:pathData="M40.5,35.5 L67.5,35.5 C72.19,35.5 76,39.31 76,44.0 L76,70.0 C76,74.69 72.19,78.5 67.5,78.5 L40.5,78.5 C35.81,78.5 32,74.69 32,70.0 L32,44.0 C32,39.31 35.81,35.5 40.5,35.5 Z" />
+    <!-- Amber accent badge dot -->
+    <path
+        android:fillColor="#E3BF5F"
+        android:pathData="M69.6,39.4 A2.5,2.5 0 1,0 69.6,44.4 A2.5,2.5 0 1,0 69.6,39.4 Z" />
+    <!-- Mint rounded checkmark -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#D4F1DF"
+        android:strokeWidth="5.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M44.6,57.8 L50.7,63.9 L63.4,50.8" />
 </vector>

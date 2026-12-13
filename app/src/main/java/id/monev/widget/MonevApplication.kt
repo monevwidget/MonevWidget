@@ -35,9 +35,11 @@ import id.monev.widget.domain.repository.BuddyRepository
 import id.monev.widget.domain.repository.DonationRepository
 import id.monev.widget.domain.repository.MonevRepository
 import id.monev.widget.domain.repository.ThemePreferenceRepository
+import id.monev.widget.domain.scheduler.GroupReminderScheduler
 import id.monev.widget.domain.scheduler.ReminderScheduler
 import id.monev.widget.domain.scheduler.WidgetUpdater
 import id.monev.widget.domain.update.UpdateManager
+import id.monev.widget.domain.usecase.AutoSubmitSchedule
 import id.monev.widget.domain.usecase.MonevStatsCalculator
 import id.monev.widget.ui.MonevUiDependencies
 import id.monev.widget.widget.GlanceWidgetUpdater
@@ -45,7 +47,10 @@ import id.monev.widget.widget.WidgetDependenciesBridge
 import id.monev.widget.worker.AutoSubmitNotifierImpl
 import id.monev.widget.worker.AutoSubmitSchedulerImpl
 import id.monev.widget.worker.DailyReminderSchedulerImpl
+import id.monev.widget.worker.GroupCheckScheduler
+import id.monev.widget.worker.MonevNotificationHelper
 import id.monev.widget.worker.ReminderWatchdogWorker
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -126,12 +131,26 @@ class MonevApplication : Application() {
         EncryptedBuddyStore(this)
     }
 
+    val groupReminderScheduler: GroupReminderScheduler by lazy {
+        GroupCheckScheduler(
+            context = this,
+            buddyStore = buddyStore,
+            zoneProvider = {
+                autoSubmitStore.getSettings().zoneId
+                    ?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+                    ?: ZoneId.systemDefault()
+            },
+        )
+    }
+
     val buddyRepository: BuddyRepository by lazy {
         BuddyRepositoryImpl(
             apiClient = BuddyApiClient(okHttpClient = okHttpClient),
             store = buddyStore,
             themeRepository = themePreferenceRepository,
             deviceSigner = deviceSigner,
+            groupReminderScheduler = groupReminderScheduler,
+            cachedDashboardProvider = { coreMonevRepository.getCachedSnapshot() },
         )
     }
 
@@ -159,7 +178,12 @@ class MonevApplication : Application() {
     }
 
     val autoSubmitNotifier: AutoSubmitNotifier by lazy {
-        AutoSubmitNotifierImpl(this)
+        AutoSubmitNotifierImpl(
+            context = this,
+            submitTimeProvider = {
+                AutoSubmitSchedule.formatTime(AutoSubmitSchedule.submitTime(autoSubmitStore.getSettings()))
+            },
+        )
     }
 
     val reminderScheduler: ReminderScheduler by lazy {
@@ -178,6 +202,9 @@ class MonevApplication : Application() {
             themePreferenceRepository = { themePreferenceRepository },
             reminderScheduler = { reminderScheduler },
             widgetUpdater = { widgetUpdater },
+            buddyRepository = { buddyRepository },
+            buddyStore = { buddyStore },
+            groupReminderScheduler = { groupReminderScheduler },
         )
 
         applicationScope.launch {
@@ -190,6 +217,9 @@ class MonevApplication : Application() {
             // Separate from the block above so a failure there can never skip re-arming (and vice versa).
             // No-op unless the user opted in; re-arms the one-shot alarms after a process restart.
             runCatching { autoSubmitScheduler.scheduleAll() }
+            runCatching { groupReminderScheduler.syncSchedule() }
+            runCatching { MonevNotificationHelper(this@MonevApplication).createChannelsIfNeeded() }
+            runCatching { (autoSubmitNotifier as? AutoSubmitNotifierImpl)?.ensureChannel() }
             // A bound license lives on while the app goes online about once a month, so every process start asks
             // for a renewal when one is due. It reads the stored state first and calls the server only then.
             runCatching { themePreferenceRepository.renewLicenseIfDue() }

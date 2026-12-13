@@ -3,8 +3,9 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Monochrome white silhouette cat-calendar badge for Android status bar -->
+    <!-- Monochrome cat-ear guard badge matching the app icon, with evenOdd checkmark cutout -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M5,4l3.5,2.5h7L19,4v12.5c0,2.21 -1.79,4 -4,4H9c-2.21,0 -4,-1.79 -4,-4V4zM8.5,12.5a1.25,1.25 0,1 0,0 2.5a1.25,1.25 0,1 0,0 -2.5zM15.5,12.5a1.25,1.25 0,1 0,0 2.5a1.25,1.25 0,1 0,0 -2.5zM10.5,16.5c0.45,0.6 0.95,0.9 1.5,0.9s1.05,-0.3 1.5,-0.9" />
+        android:fillType="evenOdd"
+        android:pathData="M4.5,8.2 C4.5,5.0 5.6,2.7 7.1,2.6 C8.1,2.5 9.6,3.7 10.6,4.0 C11.5,3.7 12.5,3.7 13.4,4.0 C14.4,3.7 15.9,2.5 16.9,2.6 C18.4,2.7 19.5,5.0 19.5,8.2 L19.5,18.0 C19.5,19.93 17.93,21.5 16.0,21.5 L8.0,21.5 C6.07,21.5 4.5,19.93 4.5,18.0 Z M8.2,13.6 C7.65,13.05 7.65,12.15 8.2,11.6 C8.75,11.05 9.65,11.05 10.2,11.6 L11.3,12.7 L14.5,9.3 C15.05,8.75 15.95,8.75 16.5,9.3 C17.05,9.85 17.05,10.75 16.5,11.3 L12.3,15.7 C11.75,16.25 10.85,16.25 10.3,15.7 Z" />
 </vector>

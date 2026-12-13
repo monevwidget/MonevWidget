@@ -63,39 +63,25 @@ Changes to `src/tiers.ts` only take effect after a manual `npm run deploy` (CI r
 
 ---
 
-## Tracking Teman (`/api/buddy/*`)
+## Tracking Grup (`/api/buddy/*`, Cloudflare D1)
 
-Opt-in, mutual friend tracking so interns can see who has filled the daily report. The server keeps only a nickname, the
-daily status (`FILLED`, `NOT_FILLED`, `HOLIDAY`, `REVISION`), the streak and the date: no Monev token, id, name or email.
+Opt-in group tracking backed by Cloudflare D1 (`BUDDY_DB`, migration `migrations/0001_groups.sql`) so cohorts can monitor daily attendance in two SQL queries instead of pairwise KV reads.
 
-- **Identity:** `POST /api/buddy/register` `{nickname, license_token?}` returns `{handle, secret}` once. `handle` (8 characters,
-  shown as `MN-XXXX-XXXX`) is the invite code. Every other call sends `Authorization: Buddy <handle>.<secret>`; only the
-  SHA-256 of the secret is stored and compared in constant time.
-- **Mutual opt-in:** `POST /request {code}` creates a pending request; the other side must `POST /respond {from, accept}`.
-  A status is readable only when both users are in each other's list. `POST /unlink {handle}` removes both sides and
-  `POST /leave` erases the account and every link.
-- **Reading:** `GET /friends` returns `me`, the friends with their latest status (or `null` once it expired after 48h) and `pending_in`.
-- **Writing:** `POST /status {date, status, streak}` writes only when the value changed.
-- **Cap:** 5 friends, 200 for supporters. A supporter is a device whose `license_token` verifies against `ED25519_PUBLIC_KEY`
-  (set it in `wrangler.toml`; unset means everyone gets the free cap). The cap is checked on both lists when a request is accepted.
-  For a v2 license the request must also carry `device_ts` and `device_sig`, the proof described under
-  *Version 2* below, and the license must not be revoked or moved. `POST /register` never refuses a license: the account
-  is created with the free cap, and `supporter` in the answer says whether the license counted. `POST /profile` answers
-  the refusal itself (`400 device_proof_required`, `403 invalid_device_proof`, `410 license_revoked`).
-  A v1 license still counts on its signature alone, so it can be copied; the impact is only a longer friend list.
-  The supporter cap is a number and not "unlimited" on purpose: `GET /friends` reads one KV key per friend, a single Worker
-  invocation may make at most 1,000 requests to external services, and the 100,000 reads per day are shared with donation polling.
-  Lifting it further needs a store that fetches every status in one query (D1).
-
-### KV write budget (read before deploying)
-
-Free-tier KV allows 1,000 writes per day ([limits](https://developers.cloudflare.com/kv/platform/limits)), which is probably
-shared by the whole account, so buddy traffic competes with donation fulfillment. Writes per action: register 1, request 1,
-accept 2, unlink up to 2, status 1 (only on change), donate/create 5 (transaction, two Mayar references, pending pointer, daily counter; a reused one writes
-nothing), reads 0. `POST /api/buddy/register` is unauthenticated, so anyone can burn
-the daily quota. If the quota is exhausted the Worker answers `503 temporarily_unavailable`; the Mayar webhook is then redelivered
-and the app keeps polling, nothing is lost (covered by `test/resilience.test.ts`). Mitigations, cheapest first: the `IP_RATE_LIMITER` binding (6 per minute per IP on `POST /api/buddy/register`),
-the Workers Paid plan, or move `src/buddy/store.ts` to D1 (the API does not use `list()`).
+- **Identity & Auth:** `POST /api/buddy/register` `{nickname, theme_id?, license_token?}` returns `{handle, secret}` once. Every authenticated route sends `Authorization: Buddy <handle>.<secret>`; only the SHA-256 of `secret` is stored.
+- **Groups:**
+  - `GET /api/buddy/groups` returns caller profile (`handle`, `nickname`, `supporter`, `theme_id`, `friend_limit`, `max_owned_groups`) plus all joined groups and each member's `{handle, nickname, theme_id, status}` (`status` expires to `null` after 48h).
+  - `POST /api/buddy/groups/create` `{name}` creates a group (`GR-XXXX-YYYY`) with `seat_limit = 200` for supporters (`max 5` owned groups) and `5` for free accounts (`max 1` owned group).
+  - `POST /api/buddy/groups/join` `{code}` joins atomically up to `seat_limit`.
+  - `POST /api/buddy/groups/rotate` `{group_id}` rotates the invite code without removing members (owner only).
+  - `POST /api/buddy/groups/leave` `{group_id}` exits a group (transfers ownership or deletes when empty).
+- **Status & Avatar (`theme_id`):** `POST /api/buddy/status` `{date, status, streak, theme_id?}` clamps `theme_id` to `default_cat` unless `supporter == true` and skips writes when unchanged.
+- **D1 Setup:**
+  ```bash
+  npx wrangler d1 create monevwidget-buddy
+  # paste database_id into wrangler.toml [[d1_databases]]
+  npx wrangler d1 migrations apply monevwidget-buddy --remote
+  ```
+- **Legacy Pairwise Routes:** `/api/buddy/friends`, `/request`, `/respond`, and `/unlink` return `410 legacy_friends_retired`.
 
 ### Staging first, then production
 

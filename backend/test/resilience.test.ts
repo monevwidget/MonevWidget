@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { bytesToBase64 } from "../src/crypto/ed25519.js";
 import { handleRequest } from "../src/router.js";
 import { InMemoryKVStore } from "../src/storage/kv.js";
+import { createTestBuddyDb } from "./helpers/sqliteD1.js";
 import type { Env, KVPutOptions, RuntimeDeps, TransactionRecord } from "../src/types.js";
 
 /** KV that starts failing every write once `failWrites` flips, like an exhausted free-tier quota. */
@@ -44,6 +45,7 @@ function pendingRecord(): TransactionRecord {
 describe("donation path when KV writes start failing (quota exhausted)", () => {
   async function arrange() {
     const kv = new QuotaKV(() => Date.parse("2026-12-09T08:00:00.000Z"));
+    const buddyDb = createTestBuddyDb();
     await kv.put("tx:tx-quota-0001", JSON.stringify(pendingRecord()));
     await kv.put("mayar_ref:mayar-tx-1", "tx-quota-0001");
     const env: Env = {
@@ -58,13 +60,14 @@ describe("donation path when KV writes start failing (quota exhausted)", () => {
           status: 200,
         }),
     );
-    const deps: RuntimeDeps = { kv, fetchImpl, now: () => Date.parse("2026-12-09T08:00:00.000Z") };
-    return { kv, env, deps };
+    const deps: RuntimeDeps = { kv, buddyDb, fetchImpl, now: () => Date.parse("2026-12-09T08:00:00.000Z") };
+    return { kv, buddyDb, env, deps };
   }
 
   it("answers the Mayar webhook with a retryable 5xx and keeps the transaction PENDING", async () => {
-    const { kv, env, deps } = await arrange();
+    const { kv, buddyDb, env, deps } = await arrange();
     kv.failWrites = true;
+    buddyDb.failWrites = true;
 
     const res = await handleRequest(
       new Request("https://donate.test/api/webhook/mayar?token=wh", {
@@ -104,8 +107,9 @@ describe("donation path when KV writes start failing (quota exhausted)", () => {
   });
 
   it("lets the status poll fail as a 5xx instead of losing the record or inventing a license", async () => {
-    const { kv, env, deps } = await arrange();
+    const { kv, buddyDb, env, deps } = await arrange();
     kv.failWrites = true;
+    buddyDb.failWrites = true;
 
     const res = await handleRequest(new Request("https://donate.test/api/donate/status?tx=tx-quota-0001"), env, deps);
     expect(res.status).toBeGreaterThanOrEqual(500);
@@ -124,8 +128,9 @@ describe("donation path when KV writes start failing (quota exhausted)", () => {
   });
 
   it("does not let a failing buddy registration touch donation reads", async () => {
-    const { kv, env, deps } = await arrange();
+    const { kv, buddyDb, env, deps } = await arrange();
     kv.failWrites = true;
+    buddyDb.failWrites = true;
 
     const res = await handleRequest(
       new Request("https://donate.test/api/buddy/register", {

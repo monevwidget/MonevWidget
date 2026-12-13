@@ -65,6 +65,7 @@ export interface RateLimiter {
 
 export interface Env {
   DONATIONS_KV?: KVNamespace;
+  BUDDY_DB?: D1Database;
   /** Per-caller brake, shared by every route through the prefix of the limiter key. Absent in local dev: nothing is limited. */
   IP_RATE_LIMITER?: RateLimiter;
   /** Account-wide brake for the routes that write to KV or call Mayar. */
@@ -102,6 +103,7 @@ export interface KVStore {
 
 export interface RuntimeDeps {
   kv?: KVStore;
+  buddyDb?: D1Database;
   fetchImpl?: typeof fetch;
   now?: () => number;
   uuid?: () => string;

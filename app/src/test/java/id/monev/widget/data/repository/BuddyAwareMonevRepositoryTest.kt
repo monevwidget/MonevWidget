@@ -2,6 +2,7 @@ package id.monev.widget.data.repository
 
 import id.monev.widget.domain.model.DashboardSnapshot
 import id.monev.widget.domain.model.ParticipantProfile
+import id.monev.widget.domain.repository.BuddyGroup
 import id.monev.widget.domain.repository.BuddyProfile
 import id.monev.widget.domain.repository.BuddyRepository
 import id.monev.widget.domain.repository.BuddyState
@@ -18,6 +19,7 @@ internal class RecordingBuddyRepository(
     var pushHandler: suspend (DashboardSnapshot) -> Result<Boolean> = { Result.success(true) },
 ) : BuddyRepository {
     val pushed = mutableListOf<DashboardSnapshot>()
+    var themePushedCount = 0
     private val _state = MutableStateFlow(BuddyState())
     override val stateFlow: Flow<BuddyState> = _state
 
@@ -28,9 +30,15 @@ internal class RecordingBuddyRepository(
         pushed.add(snapshot)
         return pushHandler(snapshot)
     }
-    override suspend fun sendRequest(code: String): Result<Unit> = Result.success(Unit)
-    override suspend fun respond(fromHandle: String, accept: Boolean): Result<Unit> = Result.success(Unit)
-    override suspend fun unlink(handle: String): Result<Unit> = Result.success(Unit)
+    override suspend fun pushCurrentTheme(snapshot: DashboardSnapshot?): Result<Boolean> {
+        themePushedCount++
+        return Result.success(true)
+    }
+    override suspend fun createGroup(name: String): Result<BuddyGroup> = Result.failure(UnsupportedOperationException())
+    override suspend fun joinGroup(code: String): Result<String> = Result.success("ABCD2345")
+    override suspend fun leaveGroup(groupId: String): Result<Unit> = Result.success(Unit)
+    override suspend fun rotateGroupCode(groupId: String): Result<String> = Result.success("EFGH6789")
+    override suspend fun setGroupNotifyEnabled(groupId: String, enabled: Boolean): Result<Unit> = Result.success(Unit)
     override suspend fun disable(): Result<Unit> = Result.success(Unit)
 }
 
@@ -106,6 +114,10 @@ class BuddyAwareMonevRepositoryTest {
             override fun saveLastPushed(payload: id.monev.widget.domain.usecase.BuddyStatusPayload?) = boom()
             override fun getCachedState() = boom()
             override fun saveCachedState(state: BuddyState) = boom()
+            override fun getNotifyGroupIds() = boom()
+            override fun saveNotifyGroupIds(groupIds: Set<String>) = boom()
+            override fun getLastGroupAlertSlot() = boom()
+            override fun saveLastGroupAlertSlot(slot: String?) = boom()
             override fun clear() = boom()
         }
         val buddy = BuddyRepositoryImpl(

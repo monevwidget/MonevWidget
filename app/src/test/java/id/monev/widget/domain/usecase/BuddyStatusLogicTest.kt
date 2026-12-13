@@ -4,8 +4,9 @@ import id.monev.widget.domain.model.AttendanceDay
 import id.monev.widget.domain.model.DashboardSnapshot
 import id.monev.widget.domain.model.DayStatus
 import id.monev.widget.domain.model.ParticipantProfile
-import id.monev.widget.domain.repository.Friend
+import id.monev.widget.domain.repository.BuddyGroup
 import id.monev.widget.domain.repository.FriendStatus
+import id.monev.widget.domain.repository.GroupMember
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -44,12 +45,13 @@ class BuddyStatusLogicTest {
     )
 
     @Test
-    fun `maps a filled day to FILLED with the streak`() {
+    fun `maps a filled day to FILLED with the streak and active cat theme`() {
         val payload = BuddyStatusLogic.payloadFrom(
             snapshot(todayStatus = DayStatus.APPROVED, checkedIn = true),
             wed,
+            themeId = "moci",
         )
-        assertEquals(BuddyStatusPayload("2026-12-09", FriendStatus.FILLED, 4), payload)
+        assertEquals(BuddyStatusPayload("2026-12-09", FriendStatus.FILLED, 4, "moci"), payload)
     }
 
     @Test
@@ -75,16 +77,18 @@ class BuddyStatusLogicTest {
     }
 
     @Test
-    fun `only sends changes and never a plain not-filled report`() {
-        val notFilled = BuddyStatusPayload("2026-12-09", FriendStatus.NOT_FILLED, 4)
-        val filled = BuddyStatusPayload("2026-12-09", FriendStatus.FILLED, 5)
+    fun `only sends changes including cat theme updates and never a plain not-filled report`() {
+        val notFilled = BuddyStatusPayload("2026-12-09", FriendStatus.NOT_FILLED, 4, "default_cat")
+        val filled = BuddyStatusPayload("2026-12-09", FriendStatus.FILLED, 5, "default_cat")
 
-        // A plain "not filled yet" is silence, not a write.
+        // A plain "not filled yet" is silence unless the cat theme changed.
         assertFalse(BuddyStatusLogic.shouldPush(notFilled, null))
         assertFalse(BuddyStatusLogic.shouldPush(notFilled, filled.copy(date = "2026-12-08")))
+        assertTrue(BuddyStatusLogic.shouldPush(notFilled.copy(themeId = "moci"), filled.copy(date = "2026-12-08")))
         // First real report of the day, and a change within the day.
         assertTrue(BuddyStatusLogic.shouldPush(filled, null))
         assertTrue(BuddyStatusLogic.shouldPush(filled, filled.copy(status = FriendStatus.REVISION)))
+        assertTrue(BuddyStatusLogic.shouldPush(filled.copy(themeId = "chlowie"), filled))
         // Identical report is skipped.
         assertFalse(BuddyStatusLogic.shouldPush(filled, filled))
         // Retracting an earlier same-day report is allowed.
@@ -93,19 +97,21 @@ class BuddyStatusLogicTest {
 
     @Test
     fun `a report from another day counts as unknown`() {
-        val friend = Friend("ABCDEFGH", "Dina", FriendStatus.FILLED, statusDate = "2026-12-08", streak = 3)
-        assertEquals(FriendStatus.UNKNOWN, BuddyStatusLogic.effectiveStatus(friend, LocalDate.of(2026, 12, 9)))
-        assertEquals(FriendStatus.FILLED, BuddyStatusLogic.effectiveStatus(friend, LocalDate.of(2026, 12, 8)))
+        val member = GroupMember("ABCDEFGH", "Dina", status = FriendStatus.FILLED, statusDate = "2026-12-08", streak = 3)
+        assertEquals(FriendStatus.UNKNOWN, BuddyStatusLogic.effectiveStatus(member, LocalDate.of(2026, 12, 9)))
+        assertEquals(FriendStatus.FILLED, BuddyStatusLogic.effectiveStatus(member, LocalDate.of(2026, 12, 8)))
     }
 
     @Test
-    fun `nudges only unfilled friends after 17_30 on a work day`() {
-        val unknown = Friend("ABCDEFGH", "Dina")
-        val filled = Friend("ABCDEFGH", "Dina", FriendStatus.FILLED, statusDate = "2026-12-09")
-        val holiday = Friend("ABCDEFGH", "Dina", FriendStatus.HOLIDAY, statusDate = "2026-12-09")
-        val revision = Friend("ABCDEFGH", "Dina", FriendStatus.REVISION, statusDate = "2026-12-09")
+    fun `nudges only unfilled members other than self after 17_30 on a work day`() {
+        val unknown = GroupMember("ABCDEFGH", "Dina")
+        val self = GroupMember("SELF1234", "Raka", status = FriendStatus.NOT_FILLED, statusDate = "2026-12-09")
+        val filled = GroupMember("ABCDEFGH", "Dina", status = FriendStatus.FILLED, statusDate = "2026-12-09")
+        val holiday = GroupMember("ABCDEFGH", "Dina", status = FriendStatus.HOLIDAY, statusDate = "2026-12-09")
+        val revision = GroupMember("ABCDEFGH", "Dina", status = FriendStatus.REVISION, statusDate = "2026-12-09")
 
-        assertTrue(BuddyStatusLogic.shouldNudge(unknown, wed.withHour(17).withMinute(30), isWorkDay = true))
+        assertTrue(BuddyStatusLogic.shouldNudge(unknown, wed.withHour(17).withMinute(30), isWorkDay = true, selfHandle = "SELF1234"))
+        assertFalse(BuddyStatusLogic.shouldNudge(self, wed.withHour(18), isWorkDay = true, selfHandle = "SELF1234"))
         assertFalse(BuddyStatusLogic.shouldNudge(unknown, wed.withHour(17).withMinute(29), isWorkDay = true))
         assertFalse(BuddyStatusLogic.shouldNudge(unknown, wed, isWorkDay = false))
         assertFalse(BuddyStatusLogic.shouldNudge(filled, wed, isWorkDay = true))
@@ -115,18 +121,65 @@ class BuddyStatusLogicTest {
     }
 
     @Test
-    fun `invite codes normalize like the backend`() {
-        assertEquals("ABCD2345", BuddyInvite.normalize("MN-ABCD-2345"))
-        assertEquals("ABCD2345", BuddyInvite.normalize("abcd 2345"))
-        assertEquals("ABCD2345", BuddyInvite.normalize("ABCD2345"))
-        assertNull(BuddyInvite.normalize("ABCD0IO1"))
-        assertNull(BuddyInvite.normalize("short"))
-        assertNull(BuddyInvite.normalize(null))
-        assertEquals("MN-ABCD-2345", BuddyInvite.format("ABCD2345"))
+    fun `hourly alerts include only confirmed NOT_FILLED members in opted-in groups and ignore UNKNOWN`() {
+        val today = LocalDate.of(2026, 12, 9)
+        val group1 = BuddyGroup(
+            groupId = "GR123456",
+            name = "Tim A",
+            ownerHandle = "SELF1234",
+            members = listOf(
+                GroupMember("SELF1234", "Raka", status = FriendStatus.NOT_FILLED, statusDate = "2026-12-09"),
+                GroupMember("MEMB2222", "Budi", status = FriendStatus.NOT_FILLED, statusDate = "2026-12-09"),
+                GroupMember("MEMB3333", "Citra", status = FriendStatus.UNKNOWN, statusDate = "2026-12-09"),
+                GroupMember("MEMB4444", "Dina", status = FriendStatus.FILLED, statusDate = "2026-12-08"), // stale -> UNKNOWN
+                GroupMember("MEMB5555", "Eka", status = FriendStatus.FILLED, statusDate = "2026-12-09"),
+            ),
+        )
+        val group2 = BuddyGroup(
+            groupId = "GR654321",
+            name = "Tim B",
+            ownerHandle = "MEMB2222",
+            members = listOf(
+                GroupMember("MEMB6666", "Farah", status = FriendStatus.NOT_FILLED, statusDate = "2026-12-09"),
+            ),
+        )
+
+        val alerts = BuddyStatusLogic.collectNotFilledAlerts(
+            groups = listOf(group1, group2),
+            notifyGroupIds = setOf("GR123456"),
+            selfHandle = "SELF1234",
+            today = today,
+            isWorkDay = true,
+        )
+        assertEquals(1, alerts.size)
+        assertEquals(listOf("Budi"), alerts[0].missingMembers.map { it.nickname })
+        val summary = BuddyStatusLogic.formatGroupAlertSummary(alerts)!!
+        assertEquals("1 teman di Tim A belum absen", summary.first)
+        assertTrue(summary.second.contains("Budi"))
+
+        assertTrue(
+            BuddyStatusLogic.collectNotFilledAlerts(
+                groups = listOf(group1, group2),
+                notifyGroupIds = setOf("GR123456", "GR654321"),
+                selfHandle = "SELF1234",
+                today = today,
+                isWorkDay = false,
+            ).isEmpty(),
+        )
     }
 
     @Test
-    fun `nicknames are trimmed collapsed and validated`() {
+    fun `group codes and nicknames normalize like the backend`() {
+        assertEquals("ABCD2345", BuddyGroupCode.normalize("GR-ABCD-2345"))
+        assertEquals("ABCD2345", BuddyGroupCode.normalize("abcd 2345"))
+        assertEquals("GR-ABCD-2345", BuddyGroupCode.format("ABCD2345"))
+        assertNull(BuddyGroupCode.normalize("ABCD0IO1"))
+        assertNull(BuddyGroupCode.normalize("short"))
+
+        assertEquals("Tim Data", BuddyGroupCode.normalizeGroupName("  Tim   Data "))
+        assertNull(BuddyGroupCode.normalizeGroupName(""))
+        assertNull(BuddyGroupCode.normalizeGroupName("<script>"))
+
         assertEquals("Bad name", BuddyInvite.normalizeNickname("  Bad \n  name "))
         assertEquals("Rizki_1", BuddyInvite.normalizeNickname("Rizki_1"))
         assertNull(BuddyInvite.normalizeNickname(""))

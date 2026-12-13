@@ -10,6 +10,7 @@ import id.monev.widget.domain.repository.AutoSubmitStore
 import id.monev.widget.domain.repository.AutoSubmitUseCase
 import id.monev.widget.domain.repository.MonevRepository
 import id.monev.widget.domain.usecase.AutoSubmitGuard
+import id.monev.widget.domain.usecase.AutoSubmitSchedule
 import id.monev.widget.domain.usecase.AutoSubmitTrigger
 import id.monev.widget.domain.usecase.MonevStatsCalculator
 import java.time.LocalDate
@@ -127,7 +128,7 @@ class AutoSubmitViewModel(
         }
     }
 
-    /** Enabling needs exact alarms (otherwise 23:50 cannot be promised) and an explicit acceptance of the notice. */
+    /** Enabling needs exact alarms and an explicit acceptance of the notice. */
     fun requestEnable() {
         if (!scheduler.canScheduleExactAlarms()) {
             _uiState.update {
@@ -145,14 +146,34 @@ class AutoSubmitViewModel(
         _uiState.update { it.copy(showDisclaimer = false) }
     }
 
+    fun setSubmitTime(hour: Int, minute: Int) {
+        val clamped = AutoSubmitSchedule.clampSubmitTime(hour, minute)
+        val settings = store.updateSettings {
+            it.copy(submitHour = clamped.hour, submitMinute = clamped.minute)
+        }
+        if (settings.enabled) {
+            scheduler.scheduleAll()
+        }
+        val lastCallLabel = AutoSubmitSchedule.formatTime(AutoSubmitSchedule.lastCallTime(settings))
+        val submitLabel = AutoSubmitSchedule.formatTime(clamped)
+        _uiState.update {
+            it.copy(
+                settings = settings,
+                message = "Jadwal Auto-Input diatur ke pukul $submitLabel (pengingat pukul $lastCallLabel).",
+            )
+        }
+    }
+
     fun confirmEnable() {
         val settings = store.updateSettings { it.copy(enabled = true, consentAtEpochMillis = clockMillis()) }
         scheduler.scheduleAll()
+        val lastCallLabel = AutoSubmitSchedule.formatTime(AutoSubmitSchedule.lastCallTime(settings))
+        val submitLabel = AutoSubmitSchedule.formatTime(AutoSubmitSchedule.submitTime(settings))
         _uiState.update {
             it.copy(
                 settings = settings,
                 showDisclaimer = false,
-                message = "Auto-input aktif. Pemberitahuan pukul 23:30, pengiriman pukul 23:50.",
+                message = "Auto-input aktif. Pemberitahuan pukul $lastCallLabel, pengiriman pukul $submitLabel.",
             )
         }
     }

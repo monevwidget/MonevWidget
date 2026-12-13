@@ -26,16 +26,26 @@ export function generateSecret(random: RandomBytes = defaultRandomBytes): string
   return bytesToBase64Url(random(32));
 }
 
-/** Accepts `MN-ABCD-EFGH`, `abcd efgh` or `ABCDEFGH` and returns the canonical 8 characters, or null. */
-export function normalizeHandle(input: unknown): string | null {
+/** Accepts `MN-ABCD-EFGH`, `GR-ABCD-EFGH`, `abcd efgh`, or `ABCDEFGH` and returns the canonical 8 chars. */
+function normalizeCodeWithPrefix(input: unknown, prefix: "MN" | "GR"): string | null {
   if (typeof input !== "string") {
     return null;
   }
   let cleaned = input.toUpperCase().replace(/[\s-]+/g, "");
-  if (cleaned.startsWith("MN") && cleaned.length === HANDLE_LENGTH + 2) {
+  if (cleaned.startsWith(prefix) && cleaned.length === HANDLE_LENGTH + 2) {
     cleaned = cleaned.slice(2);
   }
   return HANDLE_REGEX.test(cleaned) ? cleaned : null;
+}
+
+/** Accepts `MN-ABCD-EFGH`, `abcd efgh` or `ABCDEFGH` and returns the canonical 8 characters, or null. */
+export function normalizeHandle(input: unknown): string | null {
+  return normalizeCodeWithPrefix(input, "MN");
+}
+
+/** Accepts `GR-ABCD-EFGH`, `abcd efgh` or `ABCDEFGH` and returns the canonical 8 characters, or null. */
+export function normalizeGroupCode(input: unknown): string | null {
+  return normalizeCodeWithPrefix(input, "GR");
 }
 
 export async function hashSecret(secret: string): Promise<string> {

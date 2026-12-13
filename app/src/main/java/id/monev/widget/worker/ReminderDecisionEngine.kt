@@ -28,6 +28,7 @@ object ReminderDecisionEngine {
             val message: String,
             val nextRetryHour: Int?,
             val isRevisionReminder: Boolean = false,
+            val isUrgent: Boolean = false,
         ) : AttendanceCheckDecision
 
         data class RetryLaterSilently(
@@ -164,6 +165,7 @@ object ReminderDecisionEngine {
                 title = "Cek Absen MagangHub",
                 message = "Belum bisa menyinkronkan absen hari ini (offline). Pastikan kamu sudah absen di Monev.",
                 nextRetryHour = nextRetryHourFor(now),
+                isUrgent = now.hour >= 21,
             )
         }
 
@@ -181,6 +183,7 @@ object ReminderDecisionEngine {
             message = message,
             nextRetryHour = nextRetryHourFor(now),
             isRevisionReminder = isRevision,
+            isUrgent = now.hour >= 21 || isRevision,
         )
     }
 }

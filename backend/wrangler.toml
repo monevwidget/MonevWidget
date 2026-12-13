@@ -43,6 +43,14 @@ binding = "DONATIONS_KV"
 id = "8262fa10e99b46819014692da23729a8"
 preview_id = "d357f70c8f7048cd8f98299cad6245c5"
 
+# D1 database storing Tracking Grup accounts, group rosters, and member statuses (`migrations/0001_groups.sql`).
+# Create via: npx wrangler d1 create monevwidget-buddy
+[[d1_databases]]
+binding = "BUDDY_DB"
+database_name = "monevwidget-buddy"
+database_id = "8386da03-f436-444f-b908-5cb879ef924f"
+migrations_dir = "migrations"
+
 # Required secrets (configure via `npx wrangler secret put <NAME>` — never commit values):
 # - MAYAR_API_KEY
 # - ED25519_PRIVATE_KEY
@@ -99,3 +107,9 @@ PAYMENT_TTL_SECONDS = "3600"
 [[env.staging.kv_namespaces]]
 binding = "DONATIONS_KV"
 id = "REPLACE_WITH_STAGING_KV_ID"
+
+[[env.staging.d1_databases]]
+binding = "BUDDY_DB"
+database_name = "monevwidget-buddy-staging"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

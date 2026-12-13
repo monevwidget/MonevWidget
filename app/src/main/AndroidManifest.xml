@@ -60,6 +60,7 @@
             <intent-filter>
                 <action android:name="id.monev.widget.action.DAILY_REMINDER" />
                 <action android:name="id.monev.widget.action.HOURLY_RETRY" />
+                <action android:name="id.monev.widget.action.GROUP_CHECK" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>

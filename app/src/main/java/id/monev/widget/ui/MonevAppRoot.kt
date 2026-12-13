@@ -48,6 +48,7 @@ import id.monev.widget.ui.themes.ThemeStoreViewModel
 import id.monev.widget.ui.update.updateBannerFor
 import id.monev.widget.ui.welcome.WelcomeScreen
 import id.monev.widget.widget.WidgetMascotState
+import id.monev.widget.worker.MonevNotificationHelper
 
 /** Top-level destinations for MonevWidget. */
 enum class MonevScreen {
@@ -66,6 +67,7 @@ enum class MonevScreen {
 fun MonevAppRoot(
     deps: MonevUiDependencies,
     modifier: Modifier = Modifier,
+    initialTarget: String? = null,
 ) {
     MonevTheme {
         var currentScreen by rememberSaveable { mutableStateOf<MonevScreen?>(null) }
@@ -73,15 +75,22 @@ fun MonevAppRoot(
         var sessionGeneration by rememberSaveable { mutableIntStateOf(0) }
         val context = LocalContext.current
 
-        LaunchedEffect(deps) {
+        LaunchedEffect(deps, initialTarget) {
             if (currentScreen == null) {
                 val hasSession = deps.monevRepository.hasValidSession()
                 currentScreen = when {
+                    hasSession && initialTarget == MonevNotificationHelper.TARGET_FRIENDS -> MonevScreen.Friends
                     hasSession -> MonevScreen.Dashboard
                     // A first-time user meets the welcome screen once; a logged-out or expired session goes straight to login.
                     !hasSeenWelcome(context) -> MonevScreen.Welcome
                     else -> MonevScreen.Login
                 }
+            } else if (
+                initialTarget == MonevNotificationHelper.TARGET_FRIENDS &&
+                currentScreen != MonevScreen.Welcome &&
+                currentScreen != MonevScreen.Login
+            ) {
+                currentScreen = MonevScreen.Friends
             }
         }
 
@@ -169,6 +178,7 @@ fun MonevAppRoot(
                                         donationRepository = deps.donationRepository,
                                         widgetUpdater = deps.widgetUpdater,
                                         ed25519PublicKeyConfigured = deps.ed25519PublicKeyConfigured,
+                                        onThemeSynced = { deps.buddyRepository.pushCurrentTheme() },
                                     ) as T
                                 }
                             }

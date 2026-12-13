@@ -121,4 +121,25 @@ class AutoSubmitGuardTest {
             AutoSubmitSchedule.nextTriggerMillis(witNow, AutoSubmitSchedule.SUBMIT),
         )
     }
+
+    @Test
+    fun `configurable schedule clamps to 17_00 through 23_55 and derives lastCall and early tolerance`() {
+        assertEquals(LocalTime.of(17, 0), AutoSubmitSchedule.clampSubmitTime(15, 30))
+        assertEquals(LocalTime.of(23, 55), AutoSubmitSchedule.clampSubmitTime(23, 59))
+        assertEquals(LocalTime.of(21, 15), AutoSubmitSchedule.clampSubmitTime(21, 15))
+
+        val custom = AutoSubmitSettings(enabled = true, submitHour = 21, submitMinute = 0)
+        assertEquals(LocalTime.of(21, 0), AutoSubmitSchedule.submitTime(custom))
+        assertEquals(LocalTime.of(20, 40), AutoSubmitSchedule.lastCallTime(custom))
+        assertEquals(LocalTime.of(20, 50), AutoSubmitSchedule.earliestScheduled(custom))
+
+        // Early run relative to custom 21:00 window is blocked; 20:50+ passes.
+        assertEquals(SkipReason.TOO_EARLY, AutoSubmitGuard.evaluate(inputs(now = at(20, 49, 59), settings = custom)))
+        assertNull(AutoSubmitGuard.evaluate(inputs(now = at(20, 50), settings = custom)))
+        // Same-day draft and duplicate rules still hold at custom hours.
+        assertEquals(
+            SkipReason.DRAFT_NOT_TODAY,
+            AutoSubmitGuard.evaluate(inputs(now = at(21, 0), settings = custom, draft = draft.copy(date = "2026-12-08"))),
+        )
+    }
 }

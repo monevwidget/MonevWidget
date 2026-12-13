@@ -56,7 +56,7 @@ object AutoSubmitGuard {
     /** Monev closes the day at 23:59; starting later than this leaves no room for the request. */
     val LATEST_START: LocalTime = LocalTime.of(23, 57)
 
-    /** A scheduled run before this is an early alarm and is ignored. */
+    /** A scheduled run before the dynamic tolerance window is an early alarm and is ignored. */
     val EARLIEST_SCHEDULED: LocalTime = LocalTime.of(23, 40)
 
     fun evaluate(i: AutoSubmitInputs): SkipReason? {
@@ -78,7 +78,9 @@ object AutoSubmitGuard {
         }
         if (draft.fingerprint() == i.settings.lastSubmittedFingerprint) return SkipReason.DRAFT_DUPLICATE
 
-        if (i.trigger == AutoSubmitTrigger.SCHEDULED && i.now.toLocalTime() < EARLIEST_SCHEDULED) {
+        if (i.trigger == AutoSubmitTrigger.SCHEDULED &&
+            i.now.toLocalTime() < AutoSubmitSchedule.earliestScheduled(i.settings)
+        ) {
             return SkipReason.TOO_EARLY
         }
         return null
@@ -99,8 +101,36 @@ object AutoSubmitGuard {
 
 /** Pure clock math for the two daily alarms; always computed in the participant's own timezone. */
 object AutoSubmitSchedule {
+    val MIN_SUBMIT: LocalTime = LocalTime.of(17, 0)
+    val MAX_SUBMIT: LocalTime = LocalTime.of(23, 55)
+    const val LAST_CALL_OFFSET_MINUTES = 20L
+    const val EARLY_TOLERANCE_MINUTES = 10L
+
     val LAST_CALL: LocalTime = LocalTime.of(23, 30)
     val SUBMIT: LocalTime = LocalTime.of(23, 50)
+
+    fun clampSubmitTime(hour: Int, minute: Int): LocalTime {
+        val safeHour = hour.coerceIn(0, 23)
+        val safeMinute = minute.coerceIn(0, 59)
+        val candidate = LocalTime.of(safeHour, safeMinute)
+        return when {
+            candidate.isBefore(MIN_SUBMIT) -> MIN_SUBMIT
+            candidate.isAfter(MAX_SUBMIT) -> MAX_SUBMIT
+            else -> candidate
+        }
+    }
+
+    fun submitTime(settings: AutoSubmitSettings): LocalTime =
+        clampSubmitTime(settings.submitHour, settings.submitMinute)
+
+    fun lastCallTime(settings: AutoSubmitSettings): LocalTime =
+        submitTime(settings).minusMinutes(LAST_CALL_OFFSET_MINUTES)
+
+    fun earliestScheduled(settings: AutoSubmitSettings): LocalTime =
+        submitTime(settings).minusMinutes(EARLY_TOLERANCE_MINUTES)
+
+    fun formatTime(time: LocalTime): String =
+        "%02d:%02d".format(time.hour, time.minute)
 
     /** Next occurrence of [time] strictly after [now], as epoch millis. */
     fun nextTriggerMillis(now: ZonedDateTime, time: LocalTime): Long {

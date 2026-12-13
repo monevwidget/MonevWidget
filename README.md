@@ -12,7 +12,7 @@ Aplikasi Android untuk peserta magang yang wajib mengisi absensi harian di [Mone
 - [Tangkapan layar](#tangkapan-layar)
 - [Unduh](#unduh)
 - [Fitur](#fitur)
-- [Donasi dan lisensi](#donasi-dan-lisensi)
+- [Donasi dan pengembangan](#donasi-dan-pengembangan)
 - [Privasi](#privasi)
 - [Batasan](#batasan)
 - [Pengembangan](#pengembangan)
@@ -22,13 +22,13 @@ Aplikasi Android untuk peserta magang yang wajib mengisi absensi harian di [Mone
 
 ## Tangkapan layar
 
-| Dashboard setelah absen tercatat | Mode gelap saat belum absen | Tracking Teman |
+| Widget layar utama (2×2) | Widget layar utama (4×2) | Tracking Grup & ikon tema kucing |
 |:---:|:---:|:---:|
-| <img src="docs/images/dashboard-checked-in.png" alt="Dashboard MonevWidget dengan status sudah absen hari ini" width="280"> | <img src="docs/images/dashboard-dark.png" alt="Dashboard MonevWidget dalam mode gelap dengan status belum absen" width="280"> | <img src="docs/images/friends.png" alt="Layar Tracking Teman dengan daftar teman" width="280"> |
+| <img src="docs/images/widget-2x2.png" alt="Widget MonevWidget ukuran 2x2 dengan tema kucing Moci dan status sudah absen" width="260"> | <img src="docs/images/widget-4x2.png" alt="Widget MonevWidget ukuran 4x2 dengan progress magang dan peringatan belum absen" width="280"> | <img src="docs/images/friends.png" alt="Layar Tracking Grup dengan kode grup, notifikasi per jam, dan ikon tema kucing tiap anggota" width="280"> |
 
-| Panduan menyiapkan pengingat | Auto-Input 23:50 |
-|:---:|:---:|
-| <img src="docs/images/reminders.png" alt="Panduan empat langkah untuk menyiapkan pengingat" width="280"> | <img src="docs/images/auto-input.png" alt="Layar Auto-Input 23:50" width="280"> |
+| Dashboard setelah absen tercatat | Mode gelap saat belum absen | Panduan pengingat | Auto-Input terjadwal |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/dashboard-checked-in.png" alt="Dashboard MonevWidget dengan status sudah absen hari ini" width="220"> | <img src="docs/images/dashboard-dark.png" alt="Dashboard MonevWidget dalam mode gelap dengan status belum absen" width="220"> | <img src="docs/images/reminders.png" alt="Panduan empat langkah untuk menyiapkan pengingat" width="220"> | <img src="docs/images/auto-input.png" alt="Layar Auto-Input dengan pilihan jam kirim" width="220"> |
 
 ## Unduh
 
@@ -47,34 +47,28 @@ Pembaruan berikutnya dapat dilakukan dari menu **Tentang Aplikasi**. Aplikasi me
 
 ## Fitur
 
-- **Widget layar utama.** Status absen hari ini, progres magang, sisa hari, dan rentetan absen (*streak*) terlihat tanpa membuka aplikasi. Widget berukuran 2×2 saat pertama dipasang dan dapat diperbesar sampai sekitar 4×2.
+- **Widget layar utama.** Status absen hari ini, progres magang, sisa hari, dan rentetan absen (*streak*) terlihat langsung tanpa membuka aplikasi. Mendukung tata letak 2×2 dan 4×2.
 - **Pengingat harian.** Pukul 17.00 waktu setempat, aplikasi memeriksa status absensi. Jika belum terisi, pengingat diulang setiap jam dari pukul 18.00 sampai 23.00, dan berhenti setelah absensi tercatat atau jika hari itu libur.
 - **Mode luring (*offline*).** Data dari pemeriksaan terakhir disimpan di ponsel, sehingga dashboard dan widget tetap dapat dibaca ketika koneksi internet tidak tersedia.
-- **Auto-Input 23:50.** Fitur ini ditujukan bagi pengguna yang berisiko lupa mengisi absen. Pengguna menulis draft laporan hari itu, dan draft dikirim sendiri pukul 23.50 jika absensi masih kosong. Fitur ini nonaktif secara bawaan; tombol **Uji coba** menjalankan pemeriksaan yang sama tanpa mengirim apa pun.
-- **Tracking Teman.** Pengguna dapat melihat status absen teman magang dan mengirim tautan WhatsApp kepada teman yang belum absen. Persetujuan diperlukan dari kedua pihak sebelum status absen saling terlihat. Pengguna gratis dapat terhubung dengan 5 teman, dan donatur dengan 200 teman.
-- **Tema kucing.** Selain satu kucing pendamping yang tersedia gratis, tujuh kucing lain, yaitu Moci, Chlowie, Mbul, Cimol, Supri, Bejo, dan Bleki, terbuka sebagai bonus donasi.
+- **Auto-Input terjadwal.** Jaring pengaman bagi pengguna yang berisiko lupa absen. Pengguna menulis draft laporan untuk hari itu dan dapat memilih jam kirim otomatis (rentang 17.00–23.55 WIB, default 23.50 WIB) dengan pengingat 20 menit sebelumnya. Hanya draft hari yang sama yang pernah dikirim. Fitur ini nonaktif secara bawaan, disertai tombol **Uji coba** untuk simulasi tanpa mengirim.
+- **Tracking Grup.** Buat grup atau gabung cukup dengan satu kode grup (`GR-XXXX-YYYY`), lengkap dengan avatar kucing tema masing-masing anggota, batas 48 jam kedaluwarsa status, tombol colek via WhatsApp, serta sakelar opsional pengingat per jam mulai 19.30 bila ada anggota yang terkonfirmasi belum absen. Akun gratis dapat membuat 1 grup (maksimal 5 anggota) dan tetap dapat bergabung ke grup teman mana pun.
+- **Tema kucing.** Selain tema bawaan gratis, tujuh tema kucing tambahan (Moci, Chlowie, Mbul, Cimol, Supri, Bejo, dan Bleki) tersedia untuk mempercantik widget dan ikon profil grup.
 - **Mode gelap.** Tampilan mengikuti pengaturan sistem Android.
 
-## Donasi dan lisensi
+## Donasi dan pengembangan
 
-MonevWidget gratis dan tidak menampilkan iklan. Pengguna yang ingin mendukung pengembangan dapat berdonasi sebesar Rp10.000 satu kali. Donasi tersebut membuka tujuh tema kucing dan batas Tracking Teman sebanyak 200 teman di ponsel donatur.
+MonevWidget gratis digunakan tanpa iklan maupun fitur berbayar wajib. Kontribusi sukarela sebesar Rp10.000 melalui QRIS Mayar.id ditujukan murni untuk membantu biaya server, domain, dan pengembangan aplikasi agar proyek ini tetap aktif dan terawat.
 
-Pembayaran dilakukan melalui QRIS dengan Mayar.id. Donasi yang sudah diterima kemudian diterbitkan sebagai lisensi yang terikat ke satu ponsel, dengan ketentuan:
-
-- Lisensi berlaku selama 30 hari dan diperpanjang sendiri selama ponsel terhubung ke internet minimal sekali sebulan.
-- Jika ponsel lebih dari 30 hari tidak terhubung ke internet, tema bonus terkunci sampai ponsel kembali daring.
-- Kode pemulihan yang ditampilkan setelah pembayaran dapat dipakai untuk memindahkan lisensi ke ponsel lain, paling banyak 5 kali.
-- Lisensi dapat dicabut jika pembayaran donasinya dibatalkan.
-- Lisensi dari versi 0.1.2 dan sebelumnya tidak berubah. Lisensi tersebut tidak terikat ke ponsel dan tidak memiliki masa berlaku.
+Sebagai bentuk terima kasih bagi kontributor, aplikasi membuka seluruh koleksi tema kucing dan menaikkan kuota pembuatan grup Tracking Grup hingga 5 grup (masing-masing sampai 200 anggota). Lisensi diterbitkan dengan tanda tangan Ed25519 yang terikat ke perangkat (dapat dipindahkan antar ponsel dengan kode pemulihan hingga 5 kali), sementara lisensi versi 0.1.2 dan sebelumnya tetap berlaku permanen tanpa perubahan.
 
 ## Privasi
 
 MonevWidget memakai akun SIAPkerja milik pengguna sendiri. Data yang disimpan di ponsel atau dikirim ke server dijelaskan pada bagian ini:
 
 - **Login.** Proses login berlangsung di halaman resmi Kementerian Ketenagakerjaan di dalam aplikasi. Kata sandi tidak disimpan oleh aplikasi; token sesi dan cookie disimpan di dalam penyimpanan terenkripsi yang dilindungi Android Keystore.
-- **Server donasi.** Untuk keperluan donasi, aplikasi mengirim hash SHA-256 dari ID peserta beserta jumlah donasinya. Kunci publik ponsel ikut dikirim untuk mengikat lisensi ke perangkat tersebut. Token SIAPkerja tidak dikirim ke server ini.
-- **Tracking Teman.** Jika fitur ini diaktifkan, server menyimpan nama panggilan, status absen hari ini, rentetan absen, dan tanggal. Menonaktifkan fitur ini menghapus data tersebut dari server.
-- **Pemeriksaan rilis.** Aplikasi membaca API publik GitHub paling banyak sekali sehari. Permintaan ini tidak menyertakan data lain selain alamat IP pengguna.
+- **Server donasi.** Untuk menerbitkan tanda terima dukungan sukarela, aplikasi mengirim hash SHA-256 dari ID peserta dan kunci publik perangkat. Token SIAPkerja tidak pernah dikirim.
+- **Tracking Grup.** Jika diaktifkan secara sukarela, server hanya menyimpan nama panggilan, pilihan ikon tema kucing, status absen hari ini, rentetan absen, dan tanggal keanggotaan grup. Menonaktifkan fitur ini menghapus seluruh data tersebut dari server.
+- **Pemeriksaan rilis.** Aplikasi membaca API publik GitHub paling banyak sekali sehari tanpa menyertakan data pribadi.
 - **Tanpa iklan dan pelacak.** Aplikasi tidak memuat SDK iklan maupun pelacak.
 
 Aplikasi meminta izin koneksi internet, notifikasi, alarm tepat waktu, pengaturan baterai, dan pemasangan pembaruan. Izin lokasi, kamera, mikrofon, dan kontak tidak diminta.
@@ -82,18 +76,21 @@ Aplikasi meminta izin koneksi internet, notifikasi, alarm tepat waktu, pengatura
 ## Batasan
 
 - Pada ponsel merek Tecno, Infinix, dan itel, alarm aplikasi dapat tertahan oleh sistem sampai aplikasi dibuka. Panduan **Siapkan Pengingat** di dalam aplikasi memandu pengaturan izin yang mengurangi risiko ini.
-- Waktu pengiriman Auto-Input bergantung pada alarm Android, sehingga pengiriman pukul 23.50 tidak dijamin tepat waktu.
+- Waktu pengiriman Auto-Input dan pengingat grup bergantung pada penjadwalan alarm Android, sehingga ketepatan hingga detik tidak dijamin pada perangkat dengan pembatasan daya agresif.
 - Karena aplikasi membaca data langsung dari Monev MagangHub, perubahan pada situs tersebut dapat mengganggu aplikasi sampai pembaruan tersedia.
-- Android menyegarkan widget sekali setiap 30 menit. Untuk melihat data terbaru, ketuk tombol segarkan pada widget.
+- Android menyegarkan widget secara berkala minimal setiap 30 menit. Untuk melihat data terbaru seketika, ketuk tombol segarkan pada widget.
 
 ## Pengembangan
 
-Aplikasi ditulis dalam Kotlin dengan Jetpack Compose, dan widget layar utama dibangun dengan Jetpack Glance. Penjadwalan alarm memakai AlarmManager serta WorkManager, sedangkan data lokal seperti sesi login dan preferensi tema disimpan di DataStore. Backend donasi berjalan di Cloudflare Workers dengan Cloudflare KV. Backend ini terhubung ke Mayar Headless API dan menandatangani lisensi dengan Ed25519.
+Aplikasi ditulis dalam Kotlin dengan Jetpack Compose, dan widget layar utama dibangun dengan Jetpack Glance. Penjadwalan alarm memakai AlarmManager serta WorkManager, sedangkan data lokal disimpan secara terenkripsi. Backend berjalan di Cloudflare Workers dengan Cloudflare KV dan Cloudflare D1 (`BUDDY_DB`), terhubung ke Mayar Headless API, serta menandatangani token dengan Ed25519.
 
 Build memerlukan JDK 17 sampai 23 dan Android SDK Platform 35.
 
 ```bash
-# Menjalankan unit test
+# Menjalankan unit test backend
+cd backend && npm run typecheck && npm test
+
+# Menjalankan unit test Android
 ./gradlew :app:testDebugUnitTest --console=plain
 
 # Membangun APK debug
@@ -106,7 +103,7 @@ Build memerlukan JDK 17 sampai 23 dan Android SDK Platform 35.
   -PMONEV_BUDDY_ENABLED=true
 ```
 
-Rilis resmi dibangun dan ditandatangani oleh GitHub Actions setiap tag `v*` diterbitkan. Petunjuk menyiapkan backend, termasuk pembuatan kunci dan penerapan Worker, tersedia di [`backend/README.md`](backend/README.md). Gambaran arsitektur aplikasi ada di [`PLAN.md`](PLAN.md).
+Rilis resmi dibangun dan ditandatangani oleh GitHub Actions setiap tag `v*` diterbitkan. Petunjuk menyiapkan backend, termasuk migrasi D1 dan penerapan Worker, tersedia di [`backend/README.md`](backend/README.md). Gambaran arsitektur aplikasi ada di [`PLAN.md`](PLAN.md).
 
 ```text
 MonevWidget/
@@ -114,10 +111,10 @@ MonevWidget/
 │   └── src/main/java/id/monev/widget/
 │       ├── data/           # Klien API, penyimpanan terenkripsi, verifikasi lisensi
 │       ├── domain/         # Model, kontrak repository, aturan bisnis
-│       ├── ui/             # Login, dashboard, tema, Tracking Teman, Auto-Input
+│       ├── ui/             # Login, dashboard, tema, Tracking Grup, Auto-Input
 │       ├── widget/         # Widget layar utama
-│       └── worker/         # Pengingat dan Auto-Input
-├── backend/                # Cloudflare Workers untuk donasi dan lisensi
+│       └── worker/         # Pengingat harian, pengingat grup, dan Auto-Input
+├── backend/                # Cloudflare Workers (KV + D1) untuk donasi, lisensi, dan grup
 ├── docs/images/            # Tangkapan layar untuk README
 └── tools/                  # Pipeline pembuatan aset kucing
 ```

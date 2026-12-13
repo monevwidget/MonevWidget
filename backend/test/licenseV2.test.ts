@@ -10,6 +10,7 @@ import {
 import { verifyLicenseToken } from "../src/crypto/ed25519.js";
 import { handleRequest } from "../src/router.js";
 import { InMemoryKVStore } from "../src/storage/kv.js";
+import { createTestBuddyDb } from "./helpers/sqliteD1.js";
 import type { Env, KVPutOptions, LicensePayload, LicensePayloadV2, RateLimiter, RuntimeDeps } from "../src/types.js";
 
 const TIER = "kopi_10k";
@@ -104,6 +105,7 @@ async function setup(extraEnv: Record<string, string> = {}, limiters: { ip?: Rat
   let nowMs = T0;
   let txSeq = 0;
   const kv = new CountingKV(() => nowMs);
+  const buddyDb = createTestBuddyDb();
   /** What Mayar would answer for each of its transaction ids. */
   const mayar = new Map<string, { status: string; amount: number }>();
 
@@ -145,6 +147,7 @@ async function setup(extraEnv: Record<string, string> = {}, limiters: { ip?: Rat
   };
   const deps: RuntimeDeps = {
     kv,
+    buddyDb,
     fetchImpl: fetchMock as unknown as typeof fetch,
     now: () => nowMs,
     uuid: () => `tx-uuid-${String(txSeq + 1).padStart(6, "0")}`,
@@ -221,7 +224,7 @@ async function setup(extraEnv: Record<string, string> = {}, limiters: { ip?: Rat
   const advance = (ms: number) => {
     nowMs += ms;
   };
-  return { call, create, pay, donate, stored, refresh, restore, kv, fetchMock, keys, advance, now: () => nowMs };
+  return { call, create, pay, donate, stored, refresh, restore, kv, buddyDb, fetchMock, keys, advance, now: () => nowMs };
 }
 
 describe("device keys and proofs", () => {
@@ -583,7 +586,7 @@ describe("supporter status on /api/buddy with a v2 license", () => {
     const withoutProof = await handleRequest(
       new Request("https://donate.test/api/buddy/profile", { method: "POST", headers: { "Content-Type": "application/json", ...auth }, body: JSON.stringify({ license_token: token }) }),
       { ED25519_PUBLIC_KEY: t.keys.rawPublic },
-      { kv: t.kv },
+      { kv: t.kv, buddyDb: t.buddyDb },
     );
     expect(withoutProof.status).toBe(400);
     expect(((await withoutProof.json()) as Record<string, unknown>).error).toBe("device_proof_required");
@@ -591,7 +594,7 @@ describe("supporter status on /api/buddy with a v2 license", () => {
     const withProof = await handleRequest(
       new Request("https://donate.test/api/buddy/profile", { method: "POST", headers: { "Content-Type": "application/json", ...auth }, body: JSON.stringify({ license_token: token, ...proof }) }),
       { ED25519_PUBLIC_KEY: t.keys.rawPublic },
-      { kv: t.kv, now: () => T0 },
+      { kv: t.kv, buddyDb: t.buddyDb, now: () => T0 },
     );
     expect(withProof.status).toBe(200);
     expect(((await withProof.json()) as Record<string, unknown>).supporter).toBe(true);
@@ -602,7 +605,7 @@ describe("supporter status on /api/buddy with a v2 license", () => {
     const revoked = await handleRequest(
       new Request("https://donate.test/api/buddy/profile", { method: "POST", headers: { "Content-Type": "application/json", ...auth }, body: JSON.stringify({ license_token: token, ...proof }) }),
       { ED25519_PUBLIC_KEY: t.keys.rawPublic },
-      { kv: t.kv, now: () => T0 },
+      { kv: t.kv, buddyDb: t.buddyDb, now: () => T0 },
     );
     expect(revoked.status).toBe(410);
     expect(((await revoked.json()) as Record<string, unknown>).error).toBe("license_revoked");
