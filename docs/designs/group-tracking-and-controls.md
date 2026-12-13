@@ -1,6 +1,6 @@
 # Group Tracking, Cat Avatars, Auto-Input Controls, and Repo Cleanup
 
-*   **Author:** MonevWidget (`alkhrzmy`)
+*   **Author:** MonevWidget Maintainers
 *   **Status:** Proposed
 *   **Date:** 2026-12-13
 
@@ -17,9 +17,9 @@ MonevWidget v0.1.4 already ships 1-to-1 friend tracking (`Tracking Teman`), opt-
 
 ## The Problem
 
-1. **Personal Data in Public Screenshots:** `app/src/test/java/id/monev/widget/ui/dashboard/DashboardFixtures.kt` (`fullName = "Gymnastiar Al Khoarizmy"`, `companyName = "Set. BNSP"`, `positionName = "Data Science"`) and `app/src/test/java/id/monev/widget/ui/friends/FriendsFixtures.kt` (`nickname = "Gymnastiar"`) expose real user identity and workplace inside `docs/images/dashboard-checked-in.png`, `docs/images/dashboard-dark.png`, and `docs/images/friends.png`.
+1. **Personal Data in Public Screenshots:** Sample identity and workplace fields in `app/src/test/java/id/monev/widget/ui/dashboard/DashboardFixtures.kt` (`fullName`, `companyName`, `positionName`) and `app/src/test/java/id/monev/widget/ui/friends/FriendsFixtures.kt` (`nickname`) exposed participant details inside `docs/images/dashboard-checked-in.png`, `docs/images/dashboard-dark.png`, and `docs/images/friends.png`.
 2. **Missing Widget Showcase:** `README.md` currently displays five in-app screens (`docs/images/*.png`) and no screenshots of the Android homescreen widget (2x2 or 4x2), even though the widget is the primary product surface.
-3. **GitHub Contributors Attribution:** 46 commits across `main`, `feat/*`, `release/*`, and tags `v0.1.0`..`v0.1.4` contained `Co-Authored-By: Claude Code` / `Co-Authored-By: Claude Sonnet 5.5` trailers, which caused GitHub to display `claude` in the Contributors panel even though `collaborators` only includes `alkhrzmy`.
+3. **GitHub Contributors Attribution:** 46 commits across `main`, `feat/*`, `release/*`, and tags `v0.1.0`..`v0.1.4` contained `Co-Authored-By: Claude Code` / `Co-Authored-By: Claude Sonnet 5.5` trailers, which caused GitHub to display `claude` in the Contributors panel.
 4. **High Friction in Pairwise Friend Tracking:** Pairwise `Tracking Teman` (`backend/src/handlers/buddy.ts`) requires `N * (N - 1) / 2` mutual request/accept handshakes, making the 200-friend supporter quota (`SUPPORTER_FRIEND_LIMIT = 200`) impractical for internship cohorts, while 1-KV-read-per-friend polling exceeds Cloudflare KV's 100,000 reads/day free-tier budget at 200 members.
 5. **Missing Social Signal for Cat Themes:** `FriendCard` (`FriendsScreen.kt`) renders a plain monogram circle instead of the member's selected cat theme.
 6. **Fixed Auto-Input Schedule:** `AutoSubmitSchedule` hardcodes `23:30` last-call and `23:50` submit, preventing users from choosing an earlier evening submission time.
@@ -169,7 +169,7 @@ MonevWidget v0.1.4 already ships 1-to-1 friend tracking (`Tracking Teman`), opt-
 
 #### 1. `app/src/test/java/id/monev/widget/ui/dashboard/DashboardFixtures.kt` & `app/src/test/java/id/monev/widget/ui/friends/FriendsFixtures.kt` (Modify)
 *   **Type / Scope:** Screenshot test fixtures.
-*   **Proposed Changes:** Replace `"Gymnastiar Al Khoarizmy"`, `"Set. BNSP"`, `"Data Science"`, and `"Gymnastiar"` with fictional sample values (`"Raka Pratama"`, `"PT Nusantara Digital"`, `"Analis Data"`, `"Raka"`) so Roborazzi baselines and public README screenshots carry zero personal data.
+*   **Proposed Changes:** Replace real sample strings in fixtures with fictional sample values (`"Raka Pratama"`, `"PT Nusantara Digital"`, `"Analis Data"`, `"Raka"`) so Roborazzi baselines and public README screenshots carry zero personal data.
 
 #### 2. `app/src/test/java/id/monev/widget/widget/WidgetScreenshotTest.kt` (Create), `docs/images/widget-2x2.png` (Create), `docs/images/widget-4x2.png` (Create), `docs/images/*.png` (Modify), & `README.md` (Modify)
 *   **Type / Scope:** Visual regression tests, documentation assets, and README showcase.
