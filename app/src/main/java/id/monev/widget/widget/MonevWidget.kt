@@ -53,6 +53,7 @@ import id.monev.widget.domain.model.DashboardSnapshot
 import id.monev.widget.domain.model.DayStatus
 import id.monev.widget.domain.repository.ThemePreferences
 import id.monev.widget.domain.scheduler.WidgetUpdater
+import id.monev.widget.worker.MonevNotificationHelper
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -131,7 +132,7 @@ class MonevWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun MonevWidgetContent(
+internal fun MonevWidgetContent(
     appearance: WidgetAppearance,
     snapshot: DashboardSnapshot?,
     syncText: String,
@@ -480,6 +481,18 @@ class RefreshWidgetActionCallback : ActionCallback {
                         (snapshot.hasCheckedInToday && snapshot.today?.status != DayStatus.NEEDS_REVISION))
                 ) {
                     WidgetDependenciesBridge.getReminderScheduler(context).cancelTodayRetries()
+                    val notifier = MonevNotificationHelper(context)
+                    notifier.cancelAttendanceReminder()
+                    val todayStr = snapshot.today?.date ?: LocalDate.now(
+                        WidgetThemeAssets.resolveParticipantZoneId(snapshot.profile.provinceCode),
+                    ).toString()
+                    if (!snapshot.isTodayHoliday &&
+                        snapshot.today?.status != DayStatus.HOLIDAY &&
+                        snapshot.hasCheckedInToday &&
+                        notifier.shouldCelebrateCheckIn(todayStr)
+                    ) {
+                        notifier.showAttendanceSuccessNotification(todayStr, snapshot.currentStreak)
+                    }
                 }
             }
         }

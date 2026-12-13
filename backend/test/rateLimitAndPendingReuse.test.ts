@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleRequest } from "../src/router.js";
 import { InMemoryKVStore } from "../src/storage/kv.js";
+import { createTestBuddyDb } from "./helpers/sqliteD1.js";
 import type { RateLimiter, RuntimeDeps } from "../src/types.js";
 
 /** Counts per key like the real binding does; `broken` makes it throw. */
@@ -32,6 +33,7 @@ function setup(
   let txSeq = 0;
   let mayarSeq = 0;
   const kv = new InMemoryKVStore(() => nowMs);
+  const buddyDb = createTestBuddyDb();
   const mayarCreate = vi.fn(async () => {
     mayarSeq += 1;
     return new Response(
@@ -53,6 +55,7 @@ function setup(
   const env = { MAYAR_API_BASE: "https://api.mayar.io/hl/v2", MAYAR_API_KEY: "test-mayar-key", ...extraEnv };
   const deps: RuntimeDeps = {
     kv,
+    buddyDb,
     fetchImpl: mayarCreate as unknown as typeof fetch,
     now: () => nowMs,
     uuid: () => `tx-${++txSeq}`,

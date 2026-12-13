@@ -4,18 +4,19 @@ import {
   generateHandle,
   generateSecret,
   hashSecret,
-  normalizeHandle,
+  normalizeGroupCode,
 } from "../buddy/auth.js";
-import { BuddyStore } from "../buddy/store.js";
+import { BuddyStore, resolveBuddyDb } from "../buddy/store.js";
 import { checkSupporterLicense } from "../buddy/supporter.js";
 import {
   BUDDY_STATUSES,
-  MAX_PENDING_REQUESTS,
-  PENDING_REQUEST_TTL_MS,
-  friendLimitFor,
+  DEFAULT_THEME_ID,
+  MAX_JOINED_GROUPS,
+  ownedGroupLimitFor,
+  resolveAllowedThemeId,
+  seatLimitFor,
   type BuddyIdentity,
   type BuddyStatus,
-  type BuddyStatusRecord,
 } from "../buddy/types.js";
 import { jsonError, jsonResponse } from "../http.js";
 import { enforceRateLimit } from "../rateLimit.js";
@@ -24,7 +25,10 @@ import type { Env, KVStore, RuntimeDeps } from "../types.js";
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const NICKNAME_REGEX = /^[\p{L}\p{N} ._'-]{1,24}$/u;
-const MAX_REGISTER_ATTEMPTS = 5;
+const GROUP_NAME_REGEX = /^[\p{L}\p{N} ._'-]{1,32}$/u;
+const MAX_CODE_ALLOC_ATTEMPTS = 5;
+
+const RETIRED_PAIRWISE_ROUTES = new Set(["/friends", "/request", "/respond", "/unlink"]);
 
 type JsonBody = Record<string, unknown>;
 
@@ -49,12 +53,22 @@ export function normalizeNickname(input: unknown): string | null {
   return NICKNAME_REGEX.test(collapsed) ? collapsed : null;
 }
 
-function profileJson(identity: Pick<BuddyIdentity, "handle" | "nickname" | "supporter">) {
+export function normalizeGroupName(input: unknown): string | null {
+  if (typeof input !== "string") {
+    return null;
+  }
+  const collapsed = input.trim().replace(/\s+/g, " ");
+  return GROUP_NAME_REGEX.test(collapsed) ? collapsed : null;
+}
+
+function profileJson(identity: Pick<BuddyIdentity, "handle" | "nickname" | "supporter" | "theme_id">) {
   return {
     handle: identity.handle,
     nickname: identity.nickname,
     supporter: identity.supporter,
-    friend_limit: friendLimitFor(identity),
+    theme_id: identity.theme_id,
+    friend_limit: seatLimitFor(identity),
+    max_owned_groups: ownedGroupLimitFor(identity),
   };
 }
 
@@ -66,34 +80,54 @@ function nowIsoMs(deps: RuntimeDeps): number {
   return deps.now ? deps.now() : Date.now();
 }
 
-function isFresh(at: string, nowMs: number): boolean {
-  const parsed = Date.parse(at);
-  return Number.isFinite(parsed) && nowMs - parsed < PENDING_REQUEST_TTL_MS;
+function resolveOptionalKv(env: Env, deps: RuntimeDeps): KVStore | null {
+  if (deps.kv || env.DONATIONS_KV) {
+    return resolveKVStore(env.DONATIONS_KV, deps.kv);
+  }
+  return null;
 }
 
-/** Routes `/api/buddy/*`. Method checks live here so the main router stays small. */
+/** Routes `/api/buddy/*`. D1 stores buddies, groups, and statuses; KV stays for donations and licenses. */
 export async function handleBuddy(
   request: Request,
   env: Env,
   deps: RuntimeDeps,
   path: string,
 ): Promise<Response> {
-  let kv;
+  let db;
   try {
-    kv = resolveKVStore(env.DONATIONS_KV, deps.kv);
+    db = resolveBuddyDb(env.BUDDY_DB, deps.buddyDb);
   } catch (err) {
     return jsonError(
       500,
       "server_misconfigured",
-      err instanceof Error ? err.message : "KV storage unavailable",
+      err instanceof Error ? err.message : "BUDDY_DB unavailable",
     );
   }
-  const store = new BuddyStore(kv);
+  const store = new BuddyStore(db);
 
   const route = path.slice("/api/buddy".length);
-  const expectedMethod = route === "/friends" ? "GET" : "POST";
-  const known = ["/register", "/profile", "/status", "/friends", "/request", "/respond", "/unlink", "/leave"];
-  if (!known.includes(route)) {
+  if (RETIRED_PAIRWISE_ROUTES.has(route)) {
+    return jsonError(
+      410,
+      "legacy_friends_retired",
+      "Pairwise friend tracking has moved to groups. Please update MonevWidget to continue.",
+    );
+  }
+
+  const routeMethods: Record<string, "GET" | "POST"> = {
+    "/register": "POST",
+    "/profile": "POST",
+    "/status": "POST",
+    "/leave": "POST",
+    "/groups": "GET",
+    "/groups/create": "POST",
+    "/groups/join": "POST",
+    "/groups/leave": "POST",
+    "/groups/rotate": "POST",
+  };
+  const expectedMethod = routeMethods[route];
+  if (!expectedMethod) {
     return jsonError(404, "not_found", `Route not found: ${request.method} ${path}`);
   }
   if (request.method !== expectedMethod) {
@@ -101,13 +135,17 @@ export async function handleBuddy(
   }
 
   if (route === "/register") {
-    // Register is the one unauthenticated write: cap it before the body is read.
-    const limited = await enforceRateLimit(request, env, deps, "buddy:register",
-      "Terlalu banyak permintaan. Tunggu 1 menit lalu coba lagi.");
+    const limited = await enforceRateLimit(
+      request,
+      env,
+      deps,
+      "buddy:register",
+      "Terlalu banyak permintaan. Tunggu 1 menit lalu coba lagi.",
+    );
     if (limited) {
       return limited;
     }
-    return handleRegister(request, env, deps, store, kv);
+    return handleRegister(request, env, deps, store, resolveOptionalKv(env, deps));
   }
 
   const auth = await authenticateBuddy(request, store);
@@ -118,19 +156,21 @@ export async function handleBuddy(
 
   switch (route) {
     case "/profile":
-      return handleProfile(request, env, kv, deps, store, me);
+      return handleProfile(request, env, resolveOptionalKv(env, deps), deps, store, me);
     case "/status":
       return handleStatus(request, deps, store, me);
-    case "/friends":
-      return handleFriends(deps, store, me);
-    case "/request":
-      return handleRequestFriend(request, deps, store, me);
-    case "/respond":
-      return handleRespond(request, deps, store, me);
-    case "/unlink":
-      return handleUnlink(request, store, me);
+    case "/groups":
+      return handleListGroups(deps, store, me);
+    case "/groups/create":
+      return handleCreateGroup(request, deps, store, me);
+    case "/groups/join":
+      return handleJoinGroup(request, deps, store, me);
+    case "/groups/leave":
+      return handleLeaveGroup(request, store, me);
+    case "/groups/rotate":
+      return handleRotateGroup(request, deps, store, me);
     default:
-      return handleLeave(store, me);
+      return handleLeaveAccount(store, me);
   }
 }
 
@@ -139,7 +179,7 @@ async function handleRegister(
   env: Env,
   deps: RuntimeDeps,
   store: BuddyStore,
-  kv: KVStore,
+  kv: KVStore | null,
 ): Promise<Response> {
   const body = await readJsonBody(request);
   if (body instanceof Response) {
@@ -156,7 +196,7 @@ async function handleRegister(
 
   const random = deps.randomBytes ?? defaultRandomBytes;
   let handle: string | null = null;
-  for (let attempt = 0; attempt < MAX_REGISTER_ATTEMPTS; attempt += 1) {
+  for (let attempt = 0; attempt < MAX_CODE_ALLOC_ATTEMPTS; attempt += 1) {
     const candidate = generateHandle(random);
     if (!(await store.getIdentity(candidate))) {
       handle = candidate;
@@ -164,20 +204,22 @@ async function handleRegister(
     }
   }
   if (!handle) {
-    return jsonError(503, "handle_unavailable", "Could not allocate an invite code, try again");
+    return jsonError(503, "handle_unavailable", "Could not allocate a user handle, try again");
   }
 
+  const supporter = (
+    await checkSupporterLicense(env, kv, body.license_token, body, nowIsoMs(deps))
+  ).supporter;
   const secret = generateSecret(random);
   const identity: BuddyIdentity = {
     handle,
     secret_hash: await hashSecret(secret),
     nickname,
-    supporter: (
-      await checkSupporterLicense(env, kv, body.license_token, body, nowIsoMs(deps))
-    ).supporter,
+    supporter,
+    theme_id: resolveAllowedThemeId(body.theme_id, supporter),
     created_at: nowIso(deps),
   };
-  await store.putIdentity(identity);
+  await store.createIdentity(identity);
 
   return jsonResponse({ ...profileJson(identity), secret }, 201);
 }
@@ -185,7 +227,7 @@ async function handleRegister(
 async function handleProfile(
   request: Request,
   env: Env,
-  kv: KVStore,
+  kv: KVStore | null,
   deps: RuntimeDeps,
   store: BuddyStore,
   me: BuddyIdentity,
@@ -210,9 +252,16 @@ async function handleProfile(
     }
     updated.supporter = true;
   }
+  if (body.theme_id !== undefined) {
+    updated.theme_id = resolveAllowedThemeId(body.theme_id, updated.supporter);
+  }
 
-  if (updated.nickname !== me.nickname || updated.supporter !== me.supporter) {
-    await store.putIdentity(updated);
+  if (
+    updated.nickname !== me.nickname ||
+    updated.supporter !== me.supporter ||
+    updated.theme_id !== me.theme_id
+  ) {
+    await store.updateIdentity(updated);
   }
   return jsonResponse(profileJson(updated));
 }
@@ -238,40 +287,38 @@ async function handleStatus(
     return jsonError(400, "invalid_streak", "streak must be an integer between 0 and 9999");
   }
 
-  // Skip the write when nothing changed: free-tier KV allows only 1,000 writes per day.
-  const current = await store.getStatus(me.handle);
-  if (current && current.date === date && current.status === status && current.streak === streak) {
-    return jsonResponse({ ok: true, changed: false });
-  }
+  const nextThemeId =
+    body.theme_id !== undefined
+      ? resolveAllowedThemeId(body.theme_id, me.supporter)
+      : me.supporter
+        ? me.theme_id
+        : DEFAULT_THEME_ID;
 
-  const record: BuddyStatusRecord = {
+  const changed = await store.upsertStatusIfChanged(
+    me.handle,
     date,
-    status: status as BuddyStatus,
+    status as BuddyStatus,
     streak,
-    updated_at: nowIso(deps),
-  };
-  await store.putStatus(me.handle, record);
-  return jsonResponse({ ok: true, changed: true });
+    nextThemeId,
+    nowIso(deps),
+    nowIsoMs(deps),
+  );
+  return jsonResponse({ ok: true, changed, theme_id: nextThemeId });
 }
 
-async function handleFriends(deps: RuntimeDeps, store: BuddyStore, me: BuddyIdentity): Promise<Response> {
-  const nowMs = deps.now ? deps.now() : Date.now();
-  const network = await store.getNetwork(me.handle);
-  const friends = await Promise.all(
-    network.friends.map(async (friend) => ({
-      handle: friend.handle,
-      nickname: friend.nickname,
-      status: await store.getStatus(friend.handle),
-    })),
-  );
+async function handleListGroups(
+  deps: RuntimeDeps,
+  store: BuddyStore,
+  me: BuddyIdentity,
+): Promise<Response> {
+  const groups = await store.getGroupsWithMembers(me.handle, nowIsoMs(deps));
   return jsonResponse({
     me: profileJson(me),
-    friends,
-    pending_in: network.pending.filter((p) => isFresh(p.at, nowMs)),
+    groups,
   });
 }
 
-async function handleRequestFriend(
+async function handleCreateGroup(
   request: Request,
   deps: RuntimeDeps,
   store: BuddyStore,
@@ -281,49 +328,70 @@ async function handleRequestFriend(
   if (body instanceof Response) {
     return body;
   }
-  const code = normalizeHandle(body.code);
-  if (!code) {
-    return jsonError(400, "invalid_code", "code is not a valid invite code");
-  }
-  if (code === me.handle) {
-    return jsonError(400, "self_request", "You cannot add yourself");
-  }
-
-  const target = await store.getIdentity(code);
-  if (!target) {
-    return jsonError(404, "code_not_found", "No user has this invite code");
+  const name = normalizeGroupName(body.name);
+  if (!name) {
+    return jsonError(
+      400,
+      "invalid_group_name",
+      "name must be 1-32 characters: letters, digits, space, dot, dash, underscore or apostrophe",
+    );
   }
 
-  const nowMs = deps.now ? deps.now() : Date.now();
-  const myNetwork = await store.getNetwork(me.handle);
-  if (myNetwork.friends.some((f) => f.handle === code)) {
-    return jsonError(409, "already_friends", "You are already connected");
+  const owned = await store.countOwnedGroups(me.handle);
+  if (owned >= ownedGroupLimitFor(me)) {
+    return jsonError(403, "group_limit_reached", "You have reached your maximum number of owned groups");
   }
-  if (myNetwork.pending.some((p) => p.from === code && isFresh(p.at, nowMs))) {
-    return jsonError(409, "incoming_request_exists", "This user already sent you a request: accept it instead");
-  }
-  if (myNetwork.friends.length >= friendLimitFor(me)) {
-    return jsonError(403, "friend_limit_reached", "Your friend list is full");
+  const joined = await store.countJoinedGroups(me.handle);
+  if (joined >= MAX_JOINED_GROUPS) {
+    return jsonError(403, "too_many_groups", "You have joined too many groups");
   }
 
-  const targetNetwork = await store.getNetwork(code);
-  if (targetNetwork.friends.some((f) => f.handle === me.handle)) {
-    return jsonError(409, "already_friends", "You are already connected");
+  const random = deps.randomBytes ?? defaultRandomBytes;
+  let groupId: string | null = null;
+  for (let attempt = 0; attempt < MAX_CODE_ALLOC_ATTEMPTS; attempt += 1) {
+    const candidate = generateHandle(random);
+    if (!(await store.getGroupMeta(candidate))) {
+      groupId = candidate;
+      break;
+    }
   }
-  const livePending = targetNetwork.pending.filter((p) => isFresh(p.at, nowMs));
-  if (livePending.some((p) => p.from === me.handle)) {
-    return jsonError(409, "already_requested", "Request already sent, waiting for the other side to accept");
-  }
-  if (livePending.length >= MAX_PENDING_REQUESTS) {
-    return jsonError(429, "too_many_pending", "This user has too many pending requests");
+  if (!groupId) {
+    return jsonError(503, "group_code_unavailable", "Could not allocate a group code, try again");
   }
 
-  livePending.push({ from: me.handle, nickname: me.nickname, at: nowIso(deps) });
-  await store.putNetwork(code, { friends: targetNetwork.friends, pending: livePending });
-  return jsonResponse({ ok: true, to: { handle: target.handle, nickname: target.nickname } }, 201);
+  const createdAtIso = nowIso(deps);
+  const seatLimit = seatLimitFor(me);
+  await store.createGroup({
+    groupId,
+    ownerHandle: me.handle,
+    name,
+    seatLimit,
+    createdAtIso,
+  });
+
+  return jsonResponse(
+    {
+      group: {
+        group_id: groupId,
+        name,
+        owner_handle: me.handle,
+        seat_limit: seatLimit,
+        created_at: createdAtIso,
+        members: [
+          {
+            handle: me.handle,
+            nickname: me.nickname,
+            theme_id: me.theme_id,
+            status: null,
+          },
+        ],
+      },
+    },
+    201,
+  );
 }
 
-async function handleRespond(
+async function handleJoinGroup(
   request: Request,
   deps: RuntimeDeps,
   store: BuddyStore,
@@ -333,94 +401,96 @@ async function handleRespond(
   if (body instanceof Response) {
     return body;
   }
-  const from = normalizeHandle(body.from);
-  if (!from || typeof body.accept !== "boolean") {
-    return jsonError(400, "invalid_request", "from (invite code) and accept (boolean) are required");
+  const groupId = normalizeGroupCode(body.code);
+  if (!groupId) {
+    return jsonError(400, "invalid_code", "code is not a valid group code");
+  }
+  const joined = await store.countJoinedGroups(me.handle);
+  if (joined >= MAX_JOINED_GROUPS) {
+    return jsonError(403, "too_many_groups", "You have joined too many groups");
   }
 
-  const nowMs = deps.now ? deps.now() : Date.now();
-  const myNetwork = await store.getNetwork(me.handle);
-  // A request older than the 7-day TTL no longer exists, even though its record may still be stored.
-  const pending = myNetwork.pending.find((p) => p.from === from && isFresh(p.at, nowMs));
-  if (!pending) {
-    return jsonError(404, "request_not_found", "No pending request from this user");
+  const outcome = await store.joinGroupAtomic(groupId, me.handle, nowIso(deps));
+  switch (outcome) {
+    case "not_found":
+      return jsonError(404, "group_not_found", "No group has this code");
+    case "already_member":
+      return jsonError(409, "already_in_group", "You are already a member of this group");
+    case "full":
+      return jsonError(403, "group_full", "This group has reached its member capacity");
+    case "joined":
+      return jsonResponse({ ok: true, group_id: groupId });
   }
-  const remaining = myNetwork.pending.filter((p) => p.from !== from && isFresh(p.at, nowMs));
-
-  if (!body.accept) {
-    await store.putNetwork(me.handle, { friends: myNetwork.friends, pending: remaining });
-    return jsonResponse({ ok: true, accepted: false });
-  }
-
-  const requester = await store.getIdentity(from);
-  if (!requester) {
-    await store.putNetwork(me.handle, { friends: myNetwork.friends, pending: remaining });
-    return jsonError(404, "requester_gone", "That user no longer exists");
-  }
-  // Both lists must have room; checking only one side would let a full list grow past its cap.
-  if (myNetwork.friends.length >= friendLimitFor(me)) {
-    return jsonError(403, "friend_limit_reached", "Your friend list is full");
-  }
-  const requesterNetwork = await store.getNetwork(from);
-  if (requesterNetwork.friends.length >= friendLimitFor(requester)) {
-    return jsonError(403, "requester_limit_reached", "The other user's friend list is full");
-  }
-
-  const myFriends = myNetwork.friends.filter((f) => f.handle !== from);
-  myFriends.push({ handle: requester.handle, nickname: requester.nickname });
-  const theirFriends = requesterNetwork.friends.filter((f) => f.handle !== me.handle);
-  theirFriends.push({ handle: me.handle, nickname: me.nickname });
-
-  await store.putNetwork(me.handle, { friends: myFriends, pending: remaining });
-  await store.putNetwork(from, {
-    friends: theirFriends,
-    pending: requesterNetwork.pending.filter((p) => p.from !== me.handle),
-  });
-  return jsonResponse({ ok: true, accepted: true, friend: { handle: requester.handle, nickname: requester.nickname } });
 }
 
-async function handleUnlink(request: Request, store: BuddyStore, me: BuddyIdentity): Promise<Response> {
+async function handleLeaveGroup(
+  request: Request,
+  store: BuddyStore,
+  me: BuddyIdentity,
+): Promise<Response> {
   const body = await readJsonBody(request);
   if (body instanceof Response) {
     return body;
   }
-  const other = normalizeHandle(body.handle);
-  if (!other) {
-    return jsonError(400, "invalid_code", "handle is not a valid invite code");
+  const groupId = normalizeGroupCode(body.group_id);
+  if (!groupId) {
+    return jsonError(400, "invalid_code", "group_id is not a valid group code");
   }
 
-  const myNetwork = await store.getNetwork(me.handle);
-  if (myNetwork.friends.some((f) => f.handle === other)) {
-    await store.putNetwork(me.handle, {
-      friends: myNetwork.friends.filter((f) => f.handle !== other),
-      pending: myNetwork.pending,
-    });
+  const outcome = await store.leaveGroup(groupId, me.handle);
+  if (outcome === "not_found") {
+    return jsonError(404, "group_not_found", "Group not found");
   }
-  // Remove the other direction too so the link can never survive on one side only.
-  const otherNetwork = await store.getNetwork(other);
-  if (otherNetwork.friends.some((f) => f.handle === me.handle)) {
-    await store.putNetwork(other, {
-      friends: otherNetwork.friends.filter((f) => f.handle !== me.handle),
-      pending: otherNetwork.pending,
-    });
+  if (outcome === "not_member") {
+    return jsonError(404, "not_in_group", "You are not a member of this group");
   }
   return jsonResponse({ ok: true });
 }
 
-/** Erases the caller's own records and removes them from every friend's list. */
-async function handleLeave(store: BuddyStore, me: BuddyIdentity): Promise<Response> {
-  const myNetwork = await store.getNetwork(me.handle);
-  for (const friend of myNetwork.friends) {
-    const theirs = await store.getNetwork(friend.handle);
-    if (theirs.friends.some((f) => f.handle === me.handle)) {
-      await store.putNetwork(friend.handle, {
-        friends: theirs.friends.filter((f) => f.handle !== me.handle),
-        pending: theirs.pending,
-      });
+async function handleRotateGroup(
+  request: Request,
+  deps: RuntimeDeps,
+  store: BuddyStore,
+  me: BuddyIdentity,
+): Promise<Response> {
+  const body = await readJsonBody(request);
+  if (body instanceof Response) {
+    return body;
+  }
+  const oldCode = normalizeGroupCode(body.group_id);
+  if (!oldCode) {
+    return jsonError(400, "invalid_code", "group_id is not a valid group code");
+  }
+
+  const group = await store.getGroupMeta(oldCode);
+  if (!group) {
+    return jsonError(404, "group_not_found", "Group not found");
+  }
+  if (group.owner_handle !== me.handle) {
+    return jsonError(403, "not_group_owner", "Only the group creator can rotate the invite code");
+  }
+
+  const random = deps.randomBytes ?? defaultRandomBytes;
+  let nextCode: string | null = null;
+  for (let attempt = 0; attempt < MAX_CODE_ALLOC_ATTEMPTS; attempt += 1) {
+    const candidate = generateHandle(random);
+    if (candidate !== oldCode && !(await store.getGroupMeta(candidate))) {
+      nextCode = candidate;
+      break;
     }
   }
-  await store.deleteNetwork(me.handle);
-  await store.deleteStatus(me.handle);
-  await store.deleteIdentity(me.handle);
+  if (!nextCode) {
+    return jsonError(503, "group_code_unavailable", "Could not allocate a new group code, try again");
+  }
+
+  const updated = await store.rotateGroupCode(oldCode, me.handle, nextCode);
+  if (!updated) {
+    return jsonError(409, "rotate_conflict", "Could not rotate group code, please retry");
+  }
+  return jsonResponse({ ok: true, old_group_id: oldCode, group_id: nextCode });
+}
+
+async function handleLeaveAccount(store: BuddyStore, me: BuddyIdentity): Promise<Response> {
+  await store.deleteBuddyAndOwnedGroups(me.handle);
   return jsonResponse({ ok: true });
 }

@@ -12,27 +12,23 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
@@ -50,6 +46,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -68,7 +66,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -77,12 +74,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.monev.widget.R
+import id.monev.widget.domain.repository.BuddyGroup
 import id.monev.widget.domain.repository.BuddyProfile
-import id.monev.widget.domain.repository.Friend
-import id.monev.widget.domain.repository.FriendRequest
 import id.monev.widget.domain.repository.FriendStatus
+import id.monev.widget.domain.repository.GroupMember
 import id.monev.widget.domain.repository.ThemeCatalog
-import id.monev.widget.domain.usecase.BuddyInvite
+import id.monev.widget.domain.usecase.BuddyGroupCode
 import id.monev.widget.domain.usecase.BuddyStatusLogic
 import id.monev.widget.ui.components.ChunkyButton
 import id.monev.widget.ui.components.ChunkyButtonStyle
@@ -100,21 +97,23 @@ import kotlinx.coroutines.launch
 
 private const val WHATSAPP_PACKAGE = "com.whatsapp"
 
-/** Everything the Tracking Teman screen can do, so the stateless content renders without a view model. */
+/** Everything the Tracking Grup screen can do, so the stateless content renders without a view model. */
 internal data class FriendsActions(
     val onNavigateBack: () -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onEnable: (String) -> Unit = {},
-    val onAddFriend: (String) -> Unit = {},
-    val onRespond: (fromHandle: String, accept: Boolean) -> Unit = { _, _ -> },
-    val onUnlink: (String) -> Unit = {},
+    val onCreateGroup: (String) -> Unit = {},
+    val onJoinGroup: (String) -> Unit = {},
+    val onLeaveGroup: (groupId: String) -> Unit = {},
+    val onRotateGroupCode: (groupId: String) -> Unit = {},
+    val onToggleGroupNotify: (groupId: String, enabled: Boolean) -> Unit = { _, _ -> },
     val onDisable: () -> Unit = {},
-    val onShareCode: (BuddyProfile) -> Unit = {},
-    val onCopyCode: (BuddyProfile) -> Unit = {},
-    val onNudge: (Friend) -> Unit = {},
+    val onShareGroupCode: (BuddyGroup) -> Unit = {},
+    val onCopyGroupCode: (BuddyGroup) -> Unit = {},
+    val onNudge: (GroupMember) -> Unit = {},
 )
 
-/** Opt-in friend tracking: who has filled today's report, with a one-tap WhatsApp nudge. */
+/** Opt-in group attendance tracking: create/join groups by code, see each member's cat theme and status, and nudge via WhatsApp. */
 @Composable
 fun FriendsScreen(
     viewModel: FriendsViewModel,
@@ -141,28 +140,26 @@ fun FriendsScreen(
             onNavigateBack = onNavigateBack,
             onRefresh = viewModel::refresh,
             onEnable = viewModel::enable,
-            onAddFriend = viewModel::addFriend,
-            onRespond = viewModel::respond,
-            onUnlink = viewModel::unlink,
+            onCreateGroup = viewModel::createGroup,
+            onJoinGroup = viewModel::joinGroup,
+            onLeaveGroup = viewModel::leaveGroup,
+            onRotateGroupCode = viewModel::rotateGroupCode,
+            onToggleGroupNotify = viewModel::setGroupNotifyEnabled,
             onDisable = viewModel::disable,
-            onShareCode = { profile -> shareInvite(context, profile) },
-            onCopyCode = { profile ->
-                copyInviteCode(context, profile)
-                // Android 13 and newer confirm a copy on their own; older versions stay silent.
+            onShareGroupCode = { group -> shareGroupInvite(context, group) },
+            onCopyGroupCode = { group ->
+                copyGroupCode(context, group)
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.friends_invite_copied)) }
+                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.friends_group_copied)) }
                 }
             },
-            onNudge = { friend -> nudgeViaWhatsApp(context, friend) },
+            onNudge = { member -> nudgeViaWhatsApp(context, member) },
         ),
         modifier = modifier,
     )
 }
 
-/**
- * The Tracking Teman screen without a view model, so previews and screenshot tests can render any state.
- * [now] is read once per composition, exactly like before; tests pass a fixed time.
- */
+/** Stateless screen body rendered by previews and Roborazzi screenshot tests. */
 @Composable
 internal fun FriendsContent(
     uiState: FriendsUiState,
@@ -174,7 +171,8 @@ internal fun FriendsContent(
     animate: Boolean = true,
 ) {
     var confirmDisable by rememberSaveable { mutableStateOf(false) }
-    var confirmUnlink by remember { mutableStateOf<Friend?>(null) }
+    var confirmLeaveGroup by remember { mutableStateOf<BuddyGroup?>(null) }
+    var confirmRotateGroup by remember { mutableStateOf<BuddyGroup?>(null) }
     val profile = uiState.buddy.profile
 
     Scaffold(
@@ -217,47 +215,51 @@ internal fun FriendsContent(
                     ConsentCard(isWorking = uiState.isWorking, onEnable = actions.onEnable)
                 }
             } else {
-                item(key = "my_code") {
-                    InviteCodeCard(
+                val ownedCount = uiState.buddy.groups.count { it.ownerHandle == profile.handle }
+                item(key = "identity") {
+                    IdentityHeaderCard(
                         profile = profile,
-                        friendCount = uiState.buddy.friends.size,
-                        onShare = { actions.onShareCode(profile) },
-                        onCopy = { actions.onCopyCode(profile) },
+                        ownedGroupCount = ownedCount,
+                        themeId = profile.themeId,
+                        animate = animate,
                     )
                 }
-                if (uiState.buddy.pending.isNotEmpty()) {
-                    item(key = "pending_title") {
-                        SectionHeader(title = stringResource(R.string.friends_section_pending))
+                item(key = "manage_title") {
+                    SectionHeader(title = stringResource(R.string.friends_section_manage))
+                }
+                item(key = "manage_groups") {
+                    GroupActionsCard(
+                        isWorking = uiState.isWorking,
+                        ownedCount = ownedCount,
+                        maxOwnedGroups = profile.maxOwnedGroups,
+                        onJoinGroup = actions.onJoinGroup,
+                        onCreateGroup = actions.onCreateGroup,
+                    )
+                }
+                item(key = "groups_title") {
+                    SectionHeader(title = stringResource(R.string.friends_section_groups))
+                }
+                if (uiState.buddy.groups.isEmpty()) {
+                    item(key = "groups_empty") {
+                        FriendsEmptyState(themeId = profile.themeId, animate = animate)
                     }
-                    items(uiState.buddy.pending, key = { "pending_${it.fromHandle}" }) { request ->
-                        PendingRequestCard(
-                            request = request,
-                            enabled = !uiState.isWorking,
-                            onAccept = { actions.onRespond(request.fromHandle, true) },
-                            onDecline = { actions.onRespond(request.fromHandle, false) },
+                } else {
+                    items(uiState.buddy.groups, key = { "group_${it.groupId}" }) { group ->
+                        GroupCard(
+                            group = group,
+                            selfHandle = profile.handle,
+                            now = now,
+                            isWorkDay = uiState.isWorkDay,
+                            notifyEnabled = group.groupId in uiState.buddy.notifyGroupIds,
+                            isWorking = uiState.isWorking,
+                            onToggleNotify = { enabled -> actions.onToggleGroupNotify(group.groupId, enabled) },
+                            onShareCode = { actions.onShareGroupCode(group) },
+                            onCopyCode = { actions.onCopyGroupCode(group) },
+                            onRequestRotateCode = { confirmRotateGroup = group },
+                            onRequestLeave = { confirmLeaveGroup = group },
+                            onNudge = actions.onNudge,
                         )
                     }
-                }
-                item(key = "friends_title") {
-                    SectionHeader(title = stringResource(R.string.friends_section_friends))
-                }
-                if (uiState.buddy.friends.isEmpty()) {
-                    item(key = "friends_empty") { FriendsEmptyState(themeId = themeId, animate = animate) }
-                }
-                items(uiState.buddy.friends, key = { "friend_${it.handle}" }) { friend ->
-                    FriendCard(
-                        friend = friend,
-                        now = now,
-                        canNudge = BuddyStatusLogic.shouldNudge(friend, now, uiState.isWorkDay),
-                        onNudge = { actions.onNudge(friend) },
-                        onRemove = { confirmUnlink = friend },
-                    )
-                }
-                item(key = "add_title") {
-                    SectionHeader(title = stringResource(R.string.friends_section_add))
-                }
-                item(key = "add") {
-                    AddFriendCard(isWorking = uiState.isWorking, onAdd = actions.onAddFriend)
                 }
                 item(key = "leave") {
                     LeaveSection(enabled = !uiState.isWorking, onLeave = { confirmDisable = true })
@@ -266,24 +268,53 @@ internal fun FriendsContent(
         }
     }
 
-    confirmUnlink?.let { friend ->
+    confirmLeaveGroup?.let { group ->
+        val isOwner = group.ownerHandle == profile?.handle
         AlertDialog(
-            onDismissRequest = { confirmUnlink = null },
+            onDismissRequest = { confirmLeaveGroup = null },
             containerColor = MaterialTheme.colorScheme.surface,
             shape = MaterialTheme.shapes.large,
-            title = { Text(stringResource(R.string.friends_unlink_title, friend.nickname)) },
-            text = { Text(stringResource(R.string.friends_unlink_message)) },
+            title = { Text(stringResource(R.string.friends_leave_group_title, group.name)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (isOwner) R.string.friends_leave_group_message_owner
+                        else R.string.friends_leave_group_message_member,
+                    ),
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        actions.onUnlink(friend.handle)
-                        confirmUnlink = null
+                        actions.onLeaveGroup(group.groupId)
+                        confirmLeaveGroup = null
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.friends_unlink_confirm)) }
+                ) { Text(stringResource(R.string.friends_leave_group_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmUnlink = null }) { Text(stringResource(R.string.friends_cancel)) }
+                TextButton(onClick = { confirmLeaveGroup = null }) { Text(stringResource(R.string.friends_cancel)) }
+            },
+        )
+    }
+
+    confirmRotateGroup?.let { group ->
+        AlertDialog(
+            onDismissRequest = { confirmRotateGroup = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = MaterialTheme.shapes.large,
+            title = { Text(stringResource(R.string.friends_rotate_title, group.name)) },
+            text = { Text(stringResource(R.string.friends_rotate_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        actions.onRotateGroupCode(group.groupId)
+                        confirmRotateGroup = null
+                    },
+                ) { Text(stringResource(R.string.friends_rotate_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRotateGroup = null }) { Text(stringResource(R.string.friends_cancel)) }
             },
         )
     }
@@ -298,8 +329,8 @@ internal fun FriendsContent(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        actions.onDisable()
                         confirmDisable = false
+                        actions.onDisable()
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text(stringResource(R.string.friends_disable_confirm)) }
@@ -311,7 +342,6 @@ internal fun FriendsContent(
     }
 }
 
-/** A tappable "Pelajari" row that reveals detail below it. Kept private here until a shared expander exists. */
 @Composable
 private fun FriendsLearnMore(
     expanded: Boolean,
@@ -357,7 +387,6 @@ private fun friendsFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = MaterialTheme.colorScheme.primary,
 )
 
-/** The cat and one sentence about what Tracking Teman is. The data details sit behind "Pelajari" in the card below. */
 @Composable
 private fun ConsentHero(themeId: String, animate: Boolean) {
     Column(
@@ -394,7 +423,6 @@ private fun ConsentCard(isWorking: Boolean, onEnable: (String) -> Unit) {
     var nickname by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable { mutableStateOf(false) }
     MonevCard(modifier = Modifier.fillMaxWidth()) {
-        // One line says what leaves the phone. The exact lists sit behind "Pelajari", one tap away, instead of filling the card.
         Text(
             text = stringResource(R.string.friends_consent_brief),
             style = MaterialTheme.typography.bodySmall,
@@ -433,141 +461,378 @@ private fun ConsentCard(isWorking: Boolean, onEnable: (String) -> Unit) {
     }
 }
 
-/** The one thing a friend needs from you: a big readable code, with copy and share right under it. */
 @Composable
-private fun InviteCodeCard(profile: BuddyProfile, friendCount: Int, onShare: () -> Unit, onCopy: () -> Unit) {
+private fun IdentityHeaderCard(
+    profile: BuddyProfile,
+    ownedGroupCount: Int,
+    themeId: String,
+    animate: Boolean,
+) {
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
     MonevCard(
         modifier = Modifier.fillMaxWidth(),
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         border = null,
     ) {
-        Text(
-            text = stringResource(R.string.friends_invite_label),
-            style = MaterialTheme.typography.labelLarge,
-            color = onContainer,
-        )
-        Text(
-            text = BuddyInvite.format(profile.handle),
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp),
-            color = onContainer,
-            modifier = Modifier.padding(top = MonevSpacing.Xs),
-        )
-        FlowRow(
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.size(52.dp),
+            ) {
+                MascotView(
+                    themeId = themeId,
+                    state = WidgetMascotState.HAPPY_GREEN,
+                    size = 48.dp,
+                    animate = animate,
+                    contentDescription = null,
+                    modifier = Modifier.padding(2.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+                    verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.friends_identity_as, profile.nickname),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = onContainer,
+                    )
+                    if (profile.supporter) {
+                        StatusChip(text = stringResource(R.string.friends_supporter), tone = MonevTone.Info)
+                    }
+                }
+                Text(
+                    text = stringResource(
+                        R.string.friends_identity_groups_quota,
+                        ownedGroupCount,
+                        profile.maxOwnedGroups,
+                        profile.friendLimit,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = onContainer,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupActionsCard(
+    isWorking: Boolean,
+    ownedCount: Int,
+    maxOwnedGroups: Int,
+    onJoinGroup: (String) -> Unit,
+    onCreateGroup: (String) -> Unit,
+) {
+    var joinCode by rememberSaveable { mutableStateOf("") }
+    var groupName by rememberSaveable { mutableStateOf("") }
+    val canCreateMore = ownedCount < maxOwnedGroups
+
+    MonevCard(modifier = Modifier.fillMaxWidth()) {
+        Text(text = stringResource(R.string.friends_join_title), style = MaterialTheme.typography.titleSmall)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = MonevSpacing.Sm),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
-            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
-            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(R.string.friends_count, friendCount, profile.friendLimit),
-                style = MaterialTheme.typography.titleSmall,
-                color = onContainer,
+            OutlinedTextField(
+                value = joinCode,
+                onValueChange = { joinCode = it.take(16) },
+                label = { Text(stringResource(R.string.friends_join_label)) },
+                placeholder = { Text(stringResource(R.string.friends_join_placeholder)) },
+                singleLine = true,
+                colors = friendsFieldColors(),
+                modifier = Modifier.weight(1f),
             )
-            if (profile.supporter) {
-                StatusChip(text = stringResource(R.string.friends_supporter), tone = MonevTone.Info)
+            ChunkyButton(
+                text = stringResource(R.string.friends_join_action),
+                onClick = {
+                    onJoinGroup(joinCode)
+                    joinCode = ""
+                },
+                enabled = !isWorking && joinCode.isNotBlank(),
+            )
+        }
+
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant,
+            modifier = Modifier.padding(vertical = MonevSpacing.Md),
+        )
+
+        Text(text = stringResource(R.string.friends_create_title), style = MaterialTheme.typography.titleSmall)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+        ) {
+            OutlinedTextField(
+                value = groupName,
+                onValueChange = { groupName = it.take(32) },
+                label = { Text(stringResource(R.string.friends_create_label)) },
+                placeholder = { Text(stringResource(R.string.friends_create_placeholder)) },
+                singleLine = true,
+                enabled = canCreateMore && !isWorking,
+                colors = friendsFieldColors(),
+                modifier = Modifier.weight(1f),
+            )
+            ChunkyButton(
+                text = stringResource(R.string.friends_create_action),
+                onClick = {
+                    onCreateGroup(groupName)
+                    groupName = ""
+                },
+                enabled = canCreateMore && !isWorking && groupName.isNotBlank(),
+                style = ChunkyButtonStyle.Tonal,
+            )
+        }
+        if (!canCreateMore) {
+            Text(
+                text = stringResource(R.string.friends_create_limit_reached, ownedCount, maxOwnedGroups),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = MonevSpacing.Xs),
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupCard(
+    group: BuddyGroup,
+    selfHandle: String,
+    now: ZonedDateTime,
+    isWorkDay: Boolean,
+    notifyEnabled: Boolean,
+    isWorking: Boolean,
+    onToggleNotify: (Boolean) -> Unit,
+    onShareCode: () -> Unit,
+    onCopyCode: () -> Unit,
+    onRequestRotateCode: () -> Unit,
+    onRequestLeave: () -> Unit,
+    onNudge: (GroupMember) -> Unit,
+) {
+    val isOwner = group.ownerHandle == selfHandle
+    MonevCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+                    verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(text = group.name, style = MaterialTheme.typography.titleMedium)
+                    if (isOwner) {
+                        StatusChip(text = stringResource(R.string.friends_group_owner), tone = MonevTone.Info)
+                    }
+                    StatusChip(
+                        text = stringResource(R.string.friends_group_seats, group.members.size, group.seatLimit),
+                        tone = MonevTone.Neutral,
+                    )
+                }
             }
         }
-        Text(
-            text = stringResource(R.string.friends_invite_as, profile.nickname),
-            style = MaterialTheme.typography.bodySmall,
-            color = onContainer,
+
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Md),
+        ) {
+            Column(modifier = Modifier.padding(MonevSpacing.Md), verticalArrangement = Arrangement.spacedBy(MonevSpacing.Sm)) {
+                Text(
+                    text = stringResource(R.string.friends_group_code_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = BuddyGroupCode.format(group.groupId),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+                    verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
+                ) {
+                    ChunkyButton(
+                        text = stringResource(R.string.friends_group_share),
+                        onClick = onShareCode,
+                        enabled = !isWorking,
+                    )
+                    ChunkyButton(
+                        text = stringResource(R.string.friends_group_copy),
+                        onClick = onCopyCode,
+                        style = ChunkyButtonStyle.Outline,
+                        enabled = !isWorking,
+                    )
+                    if (isOwner) {
+                        ChunkyButton(
+                            text = stringResource(R.string.friends_group_rotate),
+                            onClick = onRequestRotateCode,
+                            style = ChunkyButtonStyle.Tonal,
+                            enabled = !isWorking,
+                        )
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Md)
+                .heightIn(min = MonevSpacing.TouchTarget)
+                .toggleable(value = notifyEnabled, role = Role.Switch, onValueChange = onToggleNotify),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
+                Text(text = stringResource(R.string.friends_group_notify_title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = stringResource(R.string.friends_group_notify_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = notifyEnabled,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        }
+
+        group.members.forEach { member ->
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(vertical = MonevSpacing.Sm),
+            )
+            GroupMemberRow(
+                member = member,
+                isSelf = member.handle == selfHandle,
+                now = now,
+                canNudge = BuddyStatusLogic.shouldNudge(
+                    member = member,
+                    now = now,
+                    isWorkDay = isWorkDay,
+                    selfHandle = selfHandle,
+                ),
+                onNudge = { onNudge(member) },
+            )
+        }
+
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant,
             modifier = Modifier.padding(top = MonevSpacing.Sm),
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .padding(top = MonevSpacing.Lg),
-            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+        TextButton(
+            onClick = onRequestLeave,
+            enabled = !isWorking,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.heightIn(min = MonevSpacing.TouchTarget),
         ) {
-            ChunkyButton(
-                text = stringResource(R.string.friends_invite_share),
-                onClick = onShare,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            )
-            ChunkyButton(
-                text = stringResource(R.string.friends_invite_copy),
-                onClick = onCopy,
-                style = ChunkyButtonStyle.Outline,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
+            Text(
+                stringResource(
+                    if (isOwner) R.string.friends_group_delete_owner else R.string.friends_group_leave,
+                ),
             )
         }
     }
 }
 
 @Composable
-private fun AddFriendCard(isWorking: Boolean, onAdd: (String) -> Unit) {
-    var code by rememberSaveable { mutableStateOf("") }
-    MonevCard(modifier = Modifier.fillMaxWidth()) {
-        OutlinedTextField(
-            value = code,
-            onValueChange = { code = it.take(16) },
-            label = { Text(stringResource(R.string.friends_add_label)) },
-            placeholder = { Text(stringResource(R.string.friends_add_placeholder)) },
-            singleLine = true,
-            colors = friendsFieldColors(),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        ChunkyButton(
-            text = stringResource(R.string.friends_add_action),
-            onClick = {
-                onAdd(code)
-                code = ""
-            },
-            enabled = !isWorking && code.isNotBlank(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = MonevSpacing.Md),
-        )
-    }
-}
-
-/** An incoming request: who it is, and two equal buttons that cannot be mixed up. */
-@Composable
-private fun PendingRequestCard(request: FriendRequest, enabled: Boolean, onAccept: () -> Unit, onDecline: () -> Unit) {
-    MonevCard(modifier = Modifier.fillMaxWidth()) {
-        Text(text = request.nickname, style = MaterialTheme.typography.titleSmall)
-        Text(
-            text = stringResource(R.string.friends_pending_message),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .padding(top = MonevSpacing.Md),
-            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+private fun GroupMemberRow(
+    member: GroupMember,
+    isSelf: Boolean,
+    now: ZonedDateTime,
+    canNudge: Boolean,
+    onNudge: () -> Unit,
+) {
+    val status = BuddyStatusLogic.effectiveStatus(member, now.toLocalDate())
+    val look = statusLook(status)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.size(44.dp),
         ) {
-            ChunkyButton(
-                text = stringResource(R.string.friends_accept),
-                onClick = onAccept,
-                enabled = enabled,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
+            MascotView(
+                themeId = member.themeId,
+                state = memberMascotState(status),
+                size = 40.dp,
+                animate = false,
+                contentDescription = null,
+                modifier = Modifier.padding(2.dp),
             )
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
+            Text(
+                text = if (isSelf) stringResource(R.string.friends_member_self_tag, member.nickname) else member.nickname,
+                style = MaterialTheme.typography.titleSmall,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+                verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusChip(text = stringResource(look.label), tone = look.tone)
+                if (member.streak > 0 && status == FriendStatus.FILLED) {
+                    Text(
+                        text = stringResource(R.string.friends_streak, member.streak),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            member.updatedAtIso?.let { iso ->
+                Text(
+                    text = stringResource(R.string.friends_updated, relativeTimeText(iso, now)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (canNudge) {
             ChunkyButton(
-                text = stringResource(R.string.friends_decline),
-                onClick = onDecline,
-                style = ChunkyButtonStyle.Outline,
-                enabled = enabled,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
+                text = stringResource(R.string.friends_nudge),
+                onClick = onNudge,
+                style = ChunkyButtonStyle.Tonal,
             )
         }
     }
 }
 
-/** Nothing to compare yet: the cat says so and points at the two ways to add someone. */
+private fun memberMascotState(status: FriendStatus): WidgetMascotState = when (status) {
+    FriendStatus.FILLED -> WidgetMascotState.HAPPY_GREEN
+    FriendStatus.NOT_FILLED -> WidgetMascotState.ALERT_RED
+    FriendStatus.REVISION -> WidgetMascotState.FIX_REVISION
+    FriendStatus.HOLIDAY,
+    FriendStatus.UNKNOWN,
+    -> WidgetMascotState.CHILL_HOLIDAY
+}
+
 @Composable
 private fun FriendsEmptyState(themeId: String, animate: Boolean) {
     Column(
@@ -604,83 +869,6 @@ private fun statusLook(status: FriendStatus): FriendStatusLook = when (status) {
     FriendStatus.UNKNOWN -> FriendStatusLook(MonevTone.Neutral, R.string.friends_status_unknown)
 }
 
-/** One friend: name, today's status as a chip, when it was last updated, and the nudge when it makes sense. */
-@Composable
-private fun FriendCard(
-    friend: Friend,
-    now: ZonedDateTime,
-    canNudge: Boolean,
-    onNudge: () -> Unit,
-    onRemove: () -> Unit,
-) {
-    val status = BuddyStatusLogic.effectiveStatus(friend, now.toLocalDate())
-    val look = statusLook(status)
-    MonevCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clearAndSetSemantics {},
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = friend.nickname.take(1).uppercase(),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs)) {
-                Text(text = friend.nickname, style = MaterialTheme.typography.titleSmall)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
-                    verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    StatusChip(text = stringResource(look.label), tone = look.tone)
-                    if (friend.streak > 0 && status == FriendStatus.FILLED) {
-                        Text(
-                            text = stringResource(R.string.friends_streak, friend.streak),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                friend.updatedAtIso?.let { iso ->
-                    Text(
-                        text = stringResource(R.string.friends_updated, relativeTimeText(iso, now)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            IconButton(onClick = onRemove) {
-                Icon(
-                    imageVector = Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.friends_remove_description, friend.nickname),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (canNudge) {
-            ChunkyButton(
-                text = stringResource(R.string.friends_nudge),
-                onClick = onNudge,
-                style = ChunkyButtonStyle.Tonal,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = MonevSpacing.Md),
-            )
-        }
-    }
-}
-
-/** The destructive exit, kept apart from the rest and in the error colour. It still asks before it does anything. */
 @Composable
 private fun LeaveSection(enabled: Boolean, onLeave: () -> Unit) {
     Column(
@@ -690,7 +878,6 @@ private fun LeaveSection(enabled: Boolean, onLeave: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
     ) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        // What leaving deletes is said by the confirmation dialog, so the button carries no paragraph of its own.
         TextButton(
             onClick = onLeave,
             enabled = enabled,
@@ -715,26 +902,25 @@ private fun relativeTimeText(iso: String, now: ZonedDateTime): String {
     }
 }
 
-private fun shareInvite(context: Context, profile: BuddyProfile) {
+private fun shareGroupInvite(context: Context, group: BuddyGroup) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, BuddyStatusLogic.inviteText(profile))
+        putExtra(Intent.EXTRA_TEXT, BuddyStatusLogic.groupInviteText(group))
     }
-    val chooser = Intent.createChooser(send, context.getString(R.string.friends_invite_chooser))
+    val chooser = Intent.createChooser(send, context.getString(R.string.friends_group_chooser))
     context.startActivity(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-private fun copyInviteCode(context: Context, profile: BuddyProfile) {
+private fun copyGroupCode(context: Context, group: BuddyGroup) {
     val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-    val label = context.getString(R.string.friends_invite_clip_label)
-    clipboard.setPrimaryClip(ClipData.newPlainText(label, BuddyInvite.format(profile.handle)))
+    val label = context.getString(R.string.friends_group_clip_label)
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, BuddyGroupCode.format(group.groupId)))
 }
 
-/** One tap: opens WhatsApp with the message ready (the user picks the chat), or any share target if WhatsApp is absent. */
-private fun nudgeViaWhatsApp(context: Context, friend: Friend) {
+private fun nudgeViaWhatsApp(context: Context, member: GroupMember) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, BuddyStatusLogic.nudgeText(friend))
+        putExtra(Intent.EXTRA_TEXT, BuddyStatusLogic.nudgeText(member))
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     try {

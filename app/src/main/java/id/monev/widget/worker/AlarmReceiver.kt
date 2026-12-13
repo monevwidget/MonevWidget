@@ -33,8 +33,12 @@ class AlarmReceiver : BroadcastReceiver() {
                     triggerSource = AttendanceCheckWorker.TRIGGER_ALARM_RETRY,
                 )
             }
+            GroupCheckScheduler.ACTION_GROUP_CHECK -> {
+                GroupCheckWorker.enqueueOneShotCheck(context)
+            }
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> {
                 scheduler.rescheduleAll()
+                WidgetDependenciesBridge.getGroupReminderScheduler(context).syncSchedule()
             }
         }
     }

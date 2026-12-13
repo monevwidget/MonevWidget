@@ -22,10 +22,10 @@
     <string name="store_section_themes">Tema kucingmu</string>
     <string name="store_thanks_title">Terima kasih, kamu supporter</string>
     <string name="store_thanks_message">Semua tema bonus sudah terbuka permanen.</string>
-    <string name="store_thanks_message_friends">Semua tema bonus sudah terbuka permanen, dan Tracking Teman sampai %1$d teman.</string>
+    <string name="store_thanks_message_friends">Semua tema bonus sudah terbuka permanen, dan Tracking Grup sampai %1$d anggota per grup.</string>
     <!-- The same card for a license bound to this phone: it lasts as long as the phone goes online about once a month. -->
     <string name="store_thanks_message_bound">Semua tema bonus terbuka di HP ini.</string>
-    <string name="store_thanks_message_bound_friends">Semua tema bonus terbuka di HP ini, dan Tracking Teman sampai %1$d teman.</string>
+    <string name="store_thanks_message_bound_friends">Semua tema bonus terbuka di HP ini, dan Tracking Grup sampai %1$d anggota per grup.</string>
     <string name="store_recovery_label">Kode pemulihan</string>
     <string name="store_recovery_hint">Catat kode ini untuk memindahkan lisensi ke HP lain.</string>
     <string name="store_recovery_copy">Salin kode</string>
@@ -76,7 +76,7 @@
     <!-- QRIS donation sheet -->
     <string name="store_qr_title">Donasi lewat QRIS</string>
     <string name="store_qr_caption">Donasi sekali, dan semua tema bonus terbuka di HP ini.</string>
-    <string name="store_qr_caption_friends">Donasi sekali: semua tema bonus di HP ini, dan Tracking Teman sampai %1$d teman.</string>
+    <string name="store_qr_caption_friends">Donasi sekali: semua tema bonus di HP ini, dan Tracking Grup sampai %1$d anggota per grup.</string>
     <string name="store_qr_nokey">Kunci publik Ed25519 belum dipasang di build ini, jadi pembuatan QRIS dimatikan.</string>
     <string name="store_qr_close">Tutup</string>
     <string name="store_qr_creating">Membuat kode QRIS Mayar.id...</string>
@@ -94,10 +94,10 @@
     <string name="store_qr_txid">ID transaksi: %1$s</string>
     <string name="store_qr_success_title">Donasi diterima</string>
     <string name="store_qr_success_message">Terima kasih! Semua tema bonus sudah terbuka permanen.</string>
-    <!-- Shown only in builds that ship Tracking Teman. %1$d is SUPPORTER_FRIEND_LIMIT. -->
-    <string name="store_qr_success_message_friends">Terima kasih! Semua tema bonus sudah terbuka permanen, dan Tracking Teman sampai %1$d teman.</string>
+    <!-- Shown only in builds that ship Tracking Grup. %1$d is SUPPORTER_FRIEND_LIMIT. -->
+    <string name="store_qr_success_message_friends">Terima kasih! Semua tema bonus sudah terbuka permanen, dan Tracking Grup sampai %1$d anggota per grup.</string>
     <!-- The same moment for a license bound to this phone, followed by the code that moves it to another phone. -->
     <string name="store_qr_success_message_bound">Terima kasih! Semua tema bonus terbuka di HP ini.</string>
-    <string name="store_qr_success_message_bound_friends">Terima kasih! Semua tema bonus terbuka di HP ini, dan Tracking Teman sampai %1$d teman.</string>
+    <string name="store_qr_success_message_bound_friends">Terima kasih! Semua tema bonus terbuka di HP ini, dan Tracking Grup sampai %1$d anggota per grup.</string>
     <string name="store_qr_done">Selesai, pilih tema</string>
 </resources>

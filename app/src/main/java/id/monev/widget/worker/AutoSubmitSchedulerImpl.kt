@@ -38,14 +38,23 @@ class AutoSubmitSchedulerImpl(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) alarmManager.canScheduleExactAlarms() else true
 
     override fun scheduleAll() {
-        if (!store.getSettings().enabled || !canScheduleExactAlarms()) {
+        val settings = store.getSettings()
+        if (!settings.enabled || !canScheduleExactAlarms()) {
             cancelAll()
             return
         }
-        val zone = store.getSettings().zoneId?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
+        val zone = settings.zoneId?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
         val now = ZonedDateTime.ofInstant(Instant.ofEpochMilli(clockMillis()), zone)
-        arm(AutoSubmitActions.LAST_CALL, REQUEST_LAST_CALL, AutoSubmitSchedule.nextTriggerMillis(now, AutoSubmitSchedule.LAST_CALL))
-        arm(AutoSubmitActions.SUBMIT, REQUEST_SUBMIT, AutoSubmitSchedule.nextTriggerMillis(now, AutoSubmitSchedule.SUBMIT))
+        arm(
+            AutoSubmitActions.LAST_CALL,
+            REQUEST_LAST_CALL,
+            AutoSubmitSchedule.nextTriggerMillis(now, AutoSubmitSchedule.lastCallTime(settings)),
+        )
+        arm(
+            AutoSubmitActions.SUBMIT,
+            REQUEST_SUBMIT,
+            AutoSubmitSchedule.nextTriggerMillis(now, AutoSubmitSchedule.submitTime(settings)),
+        )
     }
 
     override fun cancelAll() {

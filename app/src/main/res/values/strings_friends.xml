@@ -1,47 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tracking Teman: top bar -->
-    <string name="friends_title">Tracking Teman</string>
+    <!-- Tracking Grup: navigation and shared chrome -->
+    <string name="friends_title">Tracking Grup</string>
     <string name="friends_back">Kembali</string>
     <string name="friends_refresh">Perbarui</string>
 
-    <!-- Tracking Teman: expander used by the consent card -->
+    <!-- Collapsible "Pelajari" row -->
     <string name="friends_learn_more">Pelajari</string>
     <string name="friends_state_expanded">Terbuka</string>
     <string name="friends_state_collapsed">Tertutup</string>
 
-    <!-- Tracking Teman: consent (feature still off) -->
-    <string name="friends_consent_title">Lihat siapa yang sudah absen</string>
-    <string name="friends_consent_summary">Tambah teman magang, lalu colek yang belum absen.</string>
-    <string name="friends_consent_free">Gratis sampai 5 teman</string>
-    <string name="friends_consent_sent">Yang dikirim ke server: nama panggilan, status hari ini (sudah atau belum absen, libur, atau perlu revisi), streak, dan tanggal.</string>
-    <string name="friends_consent_brief">Yang dikirim: nama panggilan, status absen, dan streak. Token login dan data SIAPkerja tidak pernah dikirim.</string>
-    <string name="friends_consent_mutual">Pertemanan harus disetujui kedua pihak. Kamu bisa menghapus teman atau menonaktifkan fitur kapan saja, dan datamu lalu dihapus dari server.</string>
+    <!-- Consent (before opt-in) -->
+    <string name="friends_consent_title">Pantau absen bersama grup</string>
+    <string name="friends_consent_summary">Buat grup atau gabung lewat kode grup, lalu saling mengingatkan yang belum absen.</string>
+    <string name="friends_consent_free">Gratis 1 grup (5 anggota) · Donatur 5 grup (200 anggota)</string>
+    <string name="friends_consent_sent">Yang dikirim ke server: nama panggilan, ikon tema kucing aktif, status hari ini (sudah atau belum absen, libur, atau perlu revisi), streak, dan tanggal.</string>
+    <string name="friends_consent_brief">Yang dikirim: nama panggilan, tema kucing, status absen, dan streak. Token login dan data SIAPkerja tidak pernah dikirim.</string>
+    <string name="friends_consent_mutual">Statusmu hanya terlihat oleh anggota grup yang sama. Keluar dari grup atau nonaktifkan fitur akan menghapus datamu di server.</string>
     <string name="friends_nickname_label">Nama panggilan</string>
-    <string name="friends_enable_action">Aktifkan Tracking Teman</string>
+    <string name="friends_enable_action">Aktifkan Tracking Grup</string>
     <string name="friends_enable_working">Mengaktifkan...</string>
 
-    <!-- Tracking Teman: my invite code -->
-    <string name="friends_invite_label">Kode undanganmu</string>
-    <string name="friends_invite_as">Temanmu melihat kamu sebagai %1$s</string>
-    <string name="friends_invite_share">Bagikan kode</string>
-    <string name="friends_invite_copy">Salin</string>
-    <string name="friends_invite_copied">Kode disalin</string>
-    <string name="friends_invite_clip_label">Kode undangan</string>
-    <string name="friends_invite_chooser">Bagikan kode undangan</string>
-    <string name="friends_count">%1$d/%2$d teman</string>
+    <!-- Identity header and limits -->
+    <string name="friends_identity_as">Kamu tampil sebagai %1$s</string>
+    <string name="friends_identity_groups_quota">%1$d/%2$d grup dibuat · maks %3$d anggota/grup</string>
     <string name="friends_supporter">Supporter</string>
 
-    <!-- Tracking Teman: pending requests -->
-    <string name="friends_section_pending">Permintaan masuk</string>
-    <string name="friends_pending_message">ingin berteman denganmu</string>
-    <string name="friends_accept">Terima</string>
-    <string name="friends_decline">Tolak</string>
+    <!-- Join & create groups -->
+    <string name="friends_section_manage">Gabung atau buat grup</string>
+    <string name="friends_join_title">Gabung grup dengan kode</string>
+    <string name="friends_join_label">Kode grup</string>
+    <string name="friends_join_placeholder">GR-XXXX-YYYY</string>
+    <string name="friends_join_action">Gabung grup</string>
+    <string name="friends_create_title">Buat grup baru</string>
+    <string name="friends_create_label">Nama grup</string>
+    <string name="friends_create_placeholder">Tim Magang Data</string>
+    <string name="friends_create_action">Buat grup</string>
+    <string name="friends_create_limit_reached">Batas grup buatanmu (%1$d/%2$d) penuh. Donasi Rp10.000 untuk membuat sampai 5 grup berisi 200 anggota.</string>
 
-    <!-- Tracking Teman: friends -->
-    <string name="friends_section_friends">Teman</string>
-    <string name="friends_empty_title">Belum ada teman</string>
-    <string name="friends_empty_message">Bagikan kode undanganmu, atau masukkan kode temanmu di bawah.</string>
+    <!-- Group list -->
+    <string name="friends_section_groups">Grup saya</string>
+    <string name="friends_group_owner">Pemilik</string>
+    <string name="friends_group_seats">%1$d/%2$d anggota</string>
+    <string name="friends_group_code_label">Kode grup</string>
+    <string name="friends_group_share">Bagikan</string>
+    <string name="friends_group_copy">Salin</string>
+    <string name="friends_group_rotate">Ganti kode</string>
+    <string name="friends_group_copied">Kode grup disalin.</string>
+    <string name="friends_group_chooser">Bagikan kode grup</string>
+    <string name="friends_group_clip_label">Kode grup Tracking Grup</string>
+    <string name="friends_group_notify_title">Pengingat grup per jam (mulai 19:30)</string>
+    <string name="friends_group_notify_subtitle">Beri notifikasi jika ada anggota grup ini yang terkonfirmasi belum absen.</string>
+    <string name="friends_group_leave">Keluar dari grup</string>
+    <string name="friends_group_delete_owner">Tutup &amp; hapus grup</string>
+
+    <!-- Empty group list -->
+    <string name="friends_empty_title">Belum bergabung ke grup</string>
+    <string name="friends_empty_message">Buat grup baru untuk mengundang teman lewat satu kode, atau masukkan kode grup dari temanmu di atas.</string>
+
+    <!-- Members -->
+    <string name="friends_member_self_tag">%1$s (Kamu)</string>
     <string name="friends_status_filled">Sudah absen</string>
     <string name="friends_status_not_filled">Belum absen</string>
     <string name="friends_status_holiday">Libur</string>
@@ -54,25 +72,20 @@
     <string name="friends_time_hours">%1$d jam lalu</string>
     <string name="friends_time_days">%1$d hari lalu</string>
     <string name="friends_time_unknown">-</string>
-    <string name="friends_nudge">Colek via WhatsApp</string>
-    <string name="friends_nudge_chooser">Colek teman</string>
-    <string name="friends_remove_description">Hapus %1$s dari daftar teman</string>
+    <string name="friends_nudge">Colek WA</string>
+    <string name="friends_nudge_chooser">Colek anggota grup</string>
 
-    <!-- Tracking Teman: add a friend -->
-    <string name="friends_section_add">Tambah teman</string>
-    <string name="friends_add_label">Kode undangan teman</string>
-    <string name="friends_add_placeholder">MN-XXXX-XXXX</string>
-    <string name="friends_add_action">Kirim permintaan</string>
-
-    <!-- Tracking Teman: leave -->
+    <!-- Opt out and confirmations -->
     <string name="friends_leave_action">Nonaktifkan &amp; hapus data saya</string>
-
-    <!-- Tracking Teman: confirm dialogs -->
-    <string name="friends_unlink_title">Hapus %1$s?</string>
-    <string name="friends_unlink_message">Kalian tidak akan saling melihat status lagi.</string>
-    <string name="friends_unlink_confirm">Hapus</string>
-    <string name="friends_disable_title">Nonaktifkan Tracking Teman?</string>
-    <string name="friends_disable_message">Akun dan semua tautan temanmu dihapus dari server. Kamu bisa mengaktifkannya lagi nanti dengan kode baru.</string>
+    <string name="friends_leave_group_title">Keluar dari %1$s?</string>
+    <string name="friends_leave_group_message_member">Kamu tidak lagi melihat status anggota grup ini.</string>
+    <string name="friends_leave_group_message_owner">Karena kamu pembuat grup, keluar akan membubarkan grup ini dan menonaktifkan kodenya untuk semua anggota.</string>
+    <string name="friends_leave_group_confirm">Keluar</string>
+    <string name="friends_rotate_title">Ganti kode grup %1$s?</string>
+    <string name="friends_rotate_message">Anggota yang sudah bergabung tetap di dalam grup, tetapi kode lama tidak bisa dipakai lagi untuk anggota baru.</string>
+    <string name="friends_rotate_confirm">Ganti kode</string>
+    <string name="friends_disable_title">Nonaktifkan Tracking Grup?</string>
+    <string name="friends_disable_message">Akun dan seluruh keanggotaan grupmu dihapus dari server. Kamu bisa mengaktifkannya lagi nanti.</string>
     <string name="friends_disable_confirm">Nonaktifkan</string>
     <string name="friends_cancel">Batal</string>
 </resources>

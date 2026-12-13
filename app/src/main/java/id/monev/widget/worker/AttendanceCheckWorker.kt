@@ -8,6 +8,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import id.monev.widget.data.local.SharedPrefsAlarmHeartbeatStore
+import id.monev.widget.domain.model.DayStatus
 import id.monev.widget.domain.usecase.AlarmHealth
 import id.monev.widget.widget.WidgetDependenciesBridge
 import id.monev.widget.widget.WidgetThemeAssets
@@ -69,6 +70,16 @@ class AttendanceCheckWorker(
                 notificationHelper.cancelSessionExpiredNotification()
                 notificationHelper.cancelAttendanceReminder()
                 scheduler.cancelTodayRetries()
+                val todayStr = now.toLocalDate().toString()
+                if (snapshot != null &&
+                    !snapshot.isFromCache &&
+                    !snapshot.isTodayHoliday &&
+                    snapshot.today?.status != DayStatus.HOLIDAY &&
+                    snapshot.hasCheckedInToday &&
+                    notificationHelper.shouldCelebrateCheckIn(todayStr)
+                ) {
+                    notificationHelper.showAttendanceSuccessNotification(todayStr, snapshot.currentStreak)
+                }
             }
             ReminderDecisionEngine.AttendanceCheckDecision.InactiveOrNotStarted,
             ReminderDecisionEngine.AttendanceCheckDecision.Unauthenticated, -> {
@@ -87,6 +98,8 @@ class AttendanceCheckWorker(
                 notificationHelper.showAttendanceReminder(
                     title = decision.title,
                     message = decision.message,
+                    isUrgent = decision.isUrgent,
+                    remindedDate = now.toLocalDate().toString(),
                 )
                 val nextHour = decision.nextRetryHour
                 if (nextHour != null) {

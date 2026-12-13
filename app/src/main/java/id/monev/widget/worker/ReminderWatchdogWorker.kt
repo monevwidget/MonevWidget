@@ -36,13 +36,25 @@ class ReminderWatchdogWorker(
                 runCatching { WidgetDependenciesBridge.getReminderScheduler(applicationContext).scheduleDailyReminder() }
             }
             runCatching { (applicationContext as? MonevApplication)?.autoSubmitScheduler?.scheduleAll() }
+            runCatching { WidgetDependenciesBridge.getGroupReminderScheduler(applicationContext).syncSchedule() }
 
             val provinceCode = runCatching { repo.getCachedSnapshot()?.profile?.provinceCode }.getOrNull()
             val zone: ZoneId = MonevStatsCalculator.resolveZoneId(provinceCode)
+            val now = ZonedDateTime.now(zone)
             val lastCheck = SharedPrefsAlarmHeartbeatStore(applicationContext).read().lastCheckRanMillis
-            if (WatchdogPolicy.shouldRunFallbackCheck(ZonedDateTime.now(zone), lastCheck, hasSession)) {
+            if (WatchdogPolicy.shouldRunFallbackCheck(now, lastCheck, hasSession)) {
                 // MANUAL is not an alarm trigger: the check still decides by itself whether anyone must be reminded.
                 AttendanceCheckWorker.enqueueOneShotCheck(applicationContext, AttendanceCheckWorker.TRIGGER_MANUAL)
+            }
+            val buddyStore = WidgetDependenciesBridge.getBuddyStoreOrNull(applicationContext)
+            val activeSlot = GroupCheckScheduler.activeSlotKey(now)
+            if (activeSlot != null &&
+                buddyStore != null &&
+                buddyStore.getCredentials() != null &&
+                buddyStore.getNotifyGroupIds().isNotEmpty() &&
+                buddyStore.getLastGroupAlertSlot() != activeSlot
+            ) {
+                GroupCheckWorker.enqueueOneShotCheck(applicationContext)
             }
         } catch (e: CancellationException) {
             throw e

@@ -14,7 +14,8 @@ class BootReceiver : BroadcastReceiver() {
         if (action !in HANDLED_ACTIONS) return
 
         WidgetDependenciesBridge.getReminderScheduler(context).rescheduleAll()
-        // No-op unless the user opted in to the 23:50 safety net.
+        WidgetDependenciesBridge.getGroupReminderScheduler(context).syncSchedule()
+        // No-op unless the user opted in to the configurable Auto-Input safety net.
         (context.applicationContext as? MonevApplication)?.autoSubmitScheduler?.scheduleAll()
 
         val now = ZonedDateTime.now()

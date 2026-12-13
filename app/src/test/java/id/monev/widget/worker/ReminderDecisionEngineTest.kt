@@ -85,6 +85,23 @@ class ReminderDecisionEngineTest {
         decision17 as ReminderDecisionEngine.AttendanceCheckDecision.RemindAndScheduleRetry
         assertEquals(18, decision17.nextRetryHour)
         assertFalse(decision17.isRevisionReminder)
+        assertFalse(decision17.isUrgent)
+
+        val at2000 = ZonedDateTime.of(2026, 12, 8, 20, 0, 0, 0, wibZone)
+        val decision20 = ReminderDecisionEngine.evaluate(
+            syncResult = Result.success(notCheckedIn),
+            now = at2000,
+            sessionExpiredAlreadyNotified = false,
+        ) as ReminderDecisionEngine.AttendanceCheckDecision.RemindAndScheduleRetry
+        assertFalse(decision20.isUrgent)
+
+        val at2100 = ZonedDateTime.of(2026, 12, 8, 21, 0, 0, 0, wibZone)
+        val decision21 = ReminderDecisionEngine.evaluate(
+            syncResult = Result.success(notCheckedIn),
+            now = at2100,
+            sessionExpiredAlreadyNotified = false,
+        ) as ReminderDecisionEngine.AttendanceCheckDecision.RemindAndScheduleRetry
+        assertTrue(decision21.isUrgent)
 
         val at2300 = ZonedDateTime.of(2026, 12, 8, 23, 0, 0, 0, wibZone)
         val decision23 = ReminderDecisionEngine.evaluate(
@@ -95,6 +112,7 @@ class ReminderDecisionEngineTest {
         assertTrue(decision23 is ReminderDecisionEngine.AttendanceCheckDecision.RemindAndScheduleRetry)
         decision23 as ReminderDecisionEngine.AttendanceCheckDecision.RemindAndScheduleRetry
         assertNull(decision23.nextRetryHour)
+        assertTrue(decision23.isUrgent)
     }
 
     @Test

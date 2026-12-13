@@ -12,9 +12,9 @@ import id.monev.widget.domain.usecase.ReadinessReport
 internal object DashboardFixtures {
     val profile = ParticipantProfile(
         id = "p-1",
-        fullName = "Gymnastiar Al Khoarizmy",
-        companyName = "Set. BNSP",
-        positionName = "Data Science",
+        fullName = "Raka Pratama",
+        companyName = "PT Nusantara Digital",
+        positionName = "Analis Data",
         startDate = "2026-11-16",
         endDate = "2027-05-15",
         participantStatus = "ACTIVE",

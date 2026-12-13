@@ -63,7 +63,7 @@ class MonevStatsCalculator {
         val clockMillis = if (lastSyncedEpochMillis > 0L) lastSyncedEpochMillis else System.currentTimeMillis()
         val today = todayOverride
             ?: parseLocalDate(homeStatus?.date)
-            ?: LocalDate.ofInstant(Instant.ofEpochMilli(clockMillis), zoneId)
+            ?: Instant.ofEpochMilli(clockMillis).atZone(zoneId).toLocalDate()
 
         val offDays = profile.offDays.mapNotNull { raw ->
             runCatching { DayOfWeek.valueOf(raw.trim().uppercase()) }.getOrNull()

@@ -117,7 +117,7 @@ class MonevRepositoryImpl(
 
         val nowMillis = clockMillis()
         val zoneId = MonevStatsCalculator.resolveZoneId(userDto.internshipLocationProvinceCode)
-        val today = LocalDate.ofInstant(Instant.ofEpochMilli(nowMillis), zoneId)
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
         val startDate = MonevStatsCalculator.parseLocalDate(userDto.internshipStartDate)
         val endDate = MonevStatsCalculator.parseLocalDate(userDto.internshipEndDate)
 

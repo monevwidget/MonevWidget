@@ -61,7 +61,7 @@ class BuddyDeviceProofTest {
     private fun enqueueRegister(supporter: Boolean) {
         server.enqueue(
             MockResponse().setResponseCode(201).setBody(
-                """{"handle":"ABCD2345","secret":"${"s".repeat(43)}","nickname":"Rizki","supporter":$supporter,"friend_limit":${if (supporter) 50 else 5}}""",
+                """{"handle":"ABCD2345","secret":"${"s".repeat(43)}","nickname":"Rizki","supporter":$supporter,"theme_id":"default_cat","friend_limit":${if (supporter) 200 else 5},"max_owned_groups":${if (supporter) 5 else 1}}""",
             ),
         )
     }

@@ -20,19 +20,41 @@ import id.monev.widget.domain.repository.AutoSubmitPreflight
 import id.monev.widget.domain.repository.AutoSubmitReport
 import id.monev.widget.domain.usecase.SkipReason
 
-/** Notifications of the safety net: the 23:30 last call and the Berhasil / GAGAL result. */
+/** Notifications of the safety net: the configurable last call and the Berhasil / GAGAL result. */
 class AutoSubmitNotifierImpl(
     context: Context,
+    private val submitTimeProvider: () -> String = { "23:50" },
 ) : AutoSubmitNotifier {
     private val appContext = context.applicationContext
 
     fun ensureChannel() {
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channel = NotificationChannel(CHANNEL_ID, "Auto-Input Absen", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Pemberitahuan pukul 23:30 dan hasil pengiriman otomatis pukul 23:50."
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
+        val attrs = NotificationSoundHelper.notificationAudioAttributes
+
+        val lastCallChannel = NotificationChannel(CHANNEL_ID, "Auto-Input Absen", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Pemberitahuan pengingat terakhir sebelum pengiriman otomatis."
             enableVibration(true)
+            setSound(NotificationSoundHelper.rawSoundUri(appContext, R.raw.notif_monev_pulse), attrs)
         }
-        manager.createNotificationChannel(channel)
+        val successChannel = NotificationChannel(CHANNEL_SUCCESS, "Auto-Input Berhasil", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "Konfirmasi absen dan laporan harian berhasil dikirim ke Monev."
+            setSound(NotificationSoundHelper.rawSoundUri(appContext, R.raw.notif_monev_coin), attrs)
+        }
+        val alertChannel = NotificationChannel(CHANNEL_ALERT, "Auto-Input Gagal atau Terlewat", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Peringatan mendesak jika pengiriman otomatis gagal atau draft belum siap."
+            enableVibration(true)
+            setSound(NotificationSoundHelper.rawSoundUri(appContext, R.raw.notif_reminder_21), attrs)
+        }
+        val runningChannel = NotificationChannel(CHANNEL_RUNNING, "Proses Auto-Input", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "Notifikasi sementara saat Auto-Input berjalan di latar belakang."
+            setSound(null, null)
+        }
+
+        manager.createNotificationChannel(lastCallChannel)
+        manager.createNotificationChannel(successChannel)
+        manager.createNotificationChannel(alertChannel)
+        manager.createNotificationChannel(runningChannel)
     }
 
     @SuppressLint("MissingPermission")
@@ -43,7 +65,7 @@ class AutoSubmitNotifierImpl(
         val title: String
         val text: String
         if (preflight.hasDraft) {
-            title = "Laporanmu akan dikirim otomatis pukul 23:50"
+            title = "Laporanmu akan dikirim otomatis pukul ${submitTimeProvider()}"
             text = "Draft: \"${preflight.draftPreview.orEmpty()}...\" Kirim sekarang, edit di aplikasi, atau lewati hari ini."
         } else {
             title = "Absen hari ini belum terisi"
@@ -94,7 +116,8 @@ class AutoSubmitNotifierImpl(
         }
         ensureChannel()
         val failed = report is AutoSubmitReport.Failed || report is AutoSubmitReport.Skipped
-        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+        val resultChannelId = if (failed) CHANNEL_ALERT else CHANNEL_SUCCESS
+        val notification = NotificationCompat.Builder(appContext, resultChannelId)
             .setSmallIcon(R.drawable.widget_ic_notification)
             .setContentTitle(title)
             .setContentText(text)
@@ -145,7 +168,11 @@ class AutoSubmitNotifierImpl(
         )
 
     companion object {
-        const val CHANNEL_ID = "monev_auto_submit"
+        private const val LEGACY_CHANNEL_ID = "monev_auto_submit"
+        const val CHANNEL_ID = "monev_auto_submit_v2"
+        const val CHANNEL_SUCCESS = "monev_auto_submit_success"
+        const val CHANNEL_ALERT = "monev_auto_submit_urgent"
+        const val CHANNEL_RUNNING = "monev_auto_submit_running"
         const val NOTIFICATION_ID_LAST_CALL = 1003
         const val NOTIFICATION_ID_RESULT = 1004
         private const val REQUEST_OPEN_APP = 2301

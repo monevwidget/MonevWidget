@@ -13,6 +13,15 @@ interface ReminderScheduler {
     fun canScheduleExactAlarms(): Boolean
 }
 
+/** Schedules hourly evening group checks starting at 19:30 when group alerts are opted in. */
+interface GroupReminderScheduler {
+    fun syncSchedule()
+
+    fun scheduleNextCheck()
+
+    fun cancelAll()
+}
+
 /** Triggers immediate re-rendering of all placed MonevWidget instances. */
 interface WidgetUpdater {
     suspend fun updateAllWidgets()

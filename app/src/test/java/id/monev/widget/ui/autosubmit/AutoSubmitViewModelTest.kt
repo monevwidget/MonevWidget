@@ -277,4 +277,27 @@ class AutoSubmitViewModelTest {
         assertEquals(failed, vm.uiState.value.sendResult)
         assertNull(monev.lastForceRefreshArg)
     }
+
+    @Test
+    fun `setSubmitTime clamps hours persists settings and reschedules when enabled`() = runTest(dispatcher) {
+        val store = InMemoryAutoSubmitStore(AutoSubmitSettings(enabled = true, consentAtEpochMillis = 1L))
+        val scheduler = FakeScheduler()
+        val vm = viewModel(store = store, scheduler = scheduler)
+        runCurrent()
+
+        vm.setSubmitTime(21, 30)
+        assertEquals(21, store.getSettings().submitHour)
+        assertEquals(30, store.getSettings().submitMinute)
+        assertEquals(1, scheduler.scheduled)
+        assertTrue(vm.uiState.value.message.orEmpty().contains("21:30"))
+        assertTrue(vm.uiState.value.message.orEmpty().contains("21:10"))
+
+        vm.setSubmitTime(12, 0)
+        assertEquals(17, store.getSettings().submitHour)
+        assertEquals(0, store.getSettings().submitMinute)
+
+        vm.setSubmitTime(23, 59)
+        assertEquals(23, store.getSettings().submitHour)
+        assertEquals(55, store.getSettings().submitMinute)
+    }
 }

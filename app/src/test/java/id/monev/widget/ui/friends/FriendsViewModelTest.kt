@@ -1,12 +1,15 @@
 package id.monev.widget.ui.friends
 
 import id.monev.widget.data.repository.RecordingBuddyRepository
+import id.monev.widget.domain.model.DashboardSnapshot
+import id.monev.widget.domain.model.ParticipantProfile
 import id.monev.widget.domain.repository.BuddyApiException
+import id.monev.widget.domain.repository.BuddyGroup
 import id.monev.widget.domain.repository.BuddyProfile
 import id.monev.widget.domain.repository.BuddyRepository
 import id.monev.widget.domain.repository.BuddyState
-import id.monev.widget.domain.repository.Friend
 import id.monev.widget.domain.repository.FriendStatus
+import id.monev.widget.domain.repository.GroupMember
 import id.monev.widget.ui.FakeMonevRepository
 import id.monev.widget.ui.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,7 +30,11 @@ private class ScriptedBuddyRepository(initial: BuddyState = BuddyState()) : Budd
     val state = MutableStateFlow(initial)
     override val stateFlow: Flow<BuddyState> = state
     var enableResult: Result<BuddyProfile> = Result.success(BuddyProfile("ABCD2345", "Rizki"))
-    var requestResult: Result<Unit> = Result.success(Unit)
+    var createResult: Result<BuddyGroup> = Result.success(
+        BuddyGroup("GR123456", "Tim Data", "ABCD2345"),
+    )
+    var joinResult: Result<String> = Result.success("GR123456")
+    var rotateResult: Result<String> = Result.success("NEW67890")
     val calls = mutableListOf<String>()
 
     override suspend fun getState(): BuddyState = state.value
@@ -40,18 +47,26 @@ private class ScriptedBuddyRepository(initial: BuddyState = BuddyState()) : Budd
         calls.add("refresh")
         return Result.success(state.value)
     }
-    override suspend fun pushStatus(snapshot: id.monev.widget.domain.model.DashboardSnapshot): Result<Boolean> =
-        Result.success(false)
-    override suspend fun sendRequest(code: String): Result<Unit> {
-        calls.add("request:$code")
-        return requestResult
+    override suspend fun pushStatus(snapshot: DashboardSnapshot): Result<Boolean> = Result.success(false)
+    override suspend fun pushCurrentTheme(snapshot: DashboardSnapshot?): Result<Boolean> = Result.success(false)
+    override suspend fun createGroup(name: String): Result<BuddyGroup> {
+        calls.add("create:$name")
+        return createResult
     }
-    override suspend fun respond(fromHandle: String, accept: Boolean): Result<Unit> {
-        calls.add("respond:$fromHandle:$accept")
+    override suspend fun joinGroup(code: String): Result<String> {
+        calls.add("join:$code")
+        return joinResult
+    }
+    override suspend fun leaveGroup(groupId: String): Result<Unit> {
+        calls.add("leave:$groupId")
         return Result.success(Unit)
     }
-    override suspend fun unlink(handle: String): Result<Unit> {
-        calls.add("unlink:$handle")
+    override suspend fun rotateGroupCode(groupId: String): Result<String> {
+        calls.add("rotate:$groupId")
+        return rotateResult
+    }
+    override suspend fun setGroupNotifyEnabled(groupId: String, enabled: Boolean): Result<Unit> {
+        calls.add("notify:$groupId:$enabled")
         return Result.success(Unit)
     }
     override suspend fun disable(): Result<Unit> {
@@ -97,56 +112,77 @@ class FriendsViewModelTest {
     }
 
     @Test
-    fun `refreshes friends on start when already enabled`() = runTest(dispatcher) {
+    fun `refreshes groups on start when already enabled`() = runTest(dispatcher) {
+        val group = BuddyGroup(
+            groupId = "GR123456",
+            name = "Tim Data",
+            ownerHandle = "ABCD2345",
+            members = listOf(GroupMember("ZZZZ2222", "Dina", themeId = "moci", status = FriendStatus.FILLED, statusDate = "2026-12-09")),
+        )
         val buddy = ScriptedBuddyRepository(
             BuddyState(
                 profile = BuddyProfile("ABCD2345", "Rizki"),
-                friends = listOf(Friend("ZZZZ2222", "Dina", FriendStatus.FILLED, "2026-12-09")),
+                groups = listOf(group),
             ),
         )
         val viewModel = FriendsViewModel(buddy, FakeMonevRepository())
         runCurrent()
 
         assertEquals(listOf("refresh"), buddy.calls)
-        assertEquals("Dina", viewModel.uiState.value.buddy.friends.single().nickname)
+        assertEquals("Dina", viewModel.uiState.value.buddy.groups.single().members.single().nickname)
     }
 
     @Test
-    fun `maps backend error codes to readable Indonesian messages`() = runTest(dispatcher) {
+    fun `maps backend group error codes to readable Indonesian messages`() = runTest(dispatcher) {
         val buddy = ScriptedBuddyRepository(BuddyState(profile = BuddyProfile("ABCD2345", "Rizki")))
-        buddy.requestResult = Result.failure(BuddyApiException(403, "friend_limit_reached", "full"))
+        buddy.joinResult = Result.failure(BuddyApiException(403, "group_full", "full"))
         val viewModel = FriendsViewModel(buddy, FakeMonevRepository())
         runCurrent()
 
-        viewModel.addFriend("MN-ZZZZ-2222")
+        viewModel.joinGroup("GR-ZZZZ-2222")
         runCurrent()
 
         assertTrue(viewModel.uiState.value.message.orEmpty().contains("penuh"))
-        assertEquals("Itu kode undanganmu sendiri.", FriendsViewModel.friendlyMessage(BuddyApiException(400, "self_request", "x")))
+        assertEquals("Kode grup tidak ditemukan.", FriendsViewModel.friendlyMessage(BuddyApiException(404, "group_not_found", "x")))
         assertEquals("pesan asli", FriendsViewModel.friendlyMessage(BuddyApiException(418, "unknown_code", "pesan asli")))
         assertEquals("Terjadi kesalahan.", FriendsViewModel.friendlyMessage(RuntimeException()))
     }
 
     @Test
-    fun `accepting a request refreshes the list and disabling clears the state`() = runTest(dispatcher) {
+    fun `group actions forward cleanly and disabling clears the state`() = runTest(dispatcher) {
         val buddy = ScriptedBuddyRepository(BuddyState(profile = BuddyProfile("ABCD2345", "Rizki")))
         val viewModel = FriendsViewModel(buddy, FakeMonevRepository())
         runCurrent()
         buddy.calls.clear()
 
-        viewModel.respond("WWWW5555", accept = true)
+        viewModel.createGroup("Tim A")
         runCurrent()
-        assertEquals(listOf("respond:WWWW5555:true", "refresh"), buddy.calls)
-
+        viewModel.rotateGroupCode("GR123456")
+        runCurrent()
+        viewModel.setGroupNotifyEnabled("GR123456", true)
+        runCurrent()
+        viewModel.leaveGroup("GR123456")
+        runCurrent()
         viewModel.disable()
         runCurrent()
+
+        assertEquals(
+            listOf(
+                "create:Tim A",
+                "rotate:GR123456",
+                "notify:GR123456:true",
+                "leave:GR123456",
+                "disable",
+            ),
+            buddy.calls,
+        )
         assertFalse(viewModel.uiState.value.buddy.isEnabled)
     }
 
     @Test
     fun `holiday disables nudging through the cached snapshot`() = runTest(dispatcher) {
-        val snapshot = id.monev.widget.domain.model.DashboardSnapshot(
-            profile = id.monev.widget.domain.model.ParticipantProfile(
+        val snapshot = DashboardSnapshot(
+            profile = ParticipantProfile(
                 id = "1",
                 fullName = "P",
                 startDate = "2026-11-16",

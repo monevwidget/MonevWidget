@@ -7,10 +7,11 @@ import androidx.security.crypto.MasterKey
 import id.monev.widget.data.remote.BuddyCredentials
 import id.monev.widget.domain.repository.BuddyState
 import id.monev.widget.domain.repository.FriendStatus
+import id.monev.widget.domain.repository.ThemeCatalog
 import id.monev.widget.domain.usecase.BuddyStatusPayload
 import kotlinx.serialization.json.Json
 
-/** Local persistence for Tracking Teman: the device secret, the last status sent, and the last friends snapshot. */
+/** Local persistence for Tracking Grup: credentials, last status & theme sent, cached state, and alert opt-ins. */
 interface BuddyLocalStore {
     fun getCredentials(): BuddyCredentials?
 
@@ -23,6 +24,14 @@ interface BuddyLocalStore {
     fun getCachedState(): BuddyState?
 
     fun saveCachedState(state: BuddyState)
+
+    fun getNotifyGroupIds(): Set<String>
+
+    fun saveNotifyGroupIds(groupIds: Set<String>)
+
+    fun getLastGroupAlertSlot(): String?
+
+    fun saveLastGroupAlertSlot(slot: String?)
 
     /** Forgets everything, used when the feature is switched off or the server no longer knows this device. */
     fun clear()
@@ -64,10 +73,11 @@ class EncryptedBuddyStore(
         val parts = prefs.getString(KEY_LAST_PUSHED, null)?.split('|')
         val status = parts?.getOrNull(1)?.let { runCatching { FriendStatus.valueOf(it) }.getOrNull() }
         val streak = parts?.getOrNull(2)?.toIntOrNull()
-        if (parts == null || parts.size != 3 || status == null || streak == null) {
+        val themeId = parts?.getOrNull(3)?.takeIf { it.isNotBlank() } ?: ThemeCatalog.DEFAULT_THEME_ID
+        if (parts == null || parts.size !in 3..4 || status == null || streak == null) {
             null
         } else {
-            BuddyStatusPayload(date = parts[0], status = status, streak = streak)
+            BuddyStatusPayload(date = parts[0], status = status, streak = streak, themeId = themeId)
         }
     }
 
@@ -77,7 +87,10 @@ class EncryptedBuddyStore(
             if (payload == null) {
                 editor.remove(KEY_LAST_PUSHED)
             } else {
-                editor.putString(KEY_LAST_PUSHED, "${payload.date}|${payload.status.name}|${payload.streak}")
+                editor.putString(
+                    KEY_LAST_PUSHED,
+                    "${payload.date}|${payload.status.name}|${payload.streak}|${payload.themeId}",
+                )
             }
             editor.commit()
         }
@@ -92,6 +105,32 @@ class EncryptedBuddyStore(
     override fun saveCachedState(state: BuddyState) {
         synchronized(lock) {
             prefs.edit().putString(KEY_STATE, json.encodeToString(BuddyState.serializer(), state)).commit()
+        }
+    }
+
+    override fun getNotifyGroupIds(): Set<String> = readSafely {
+        prefs.getStringSet(KEY_NOTIFY_GROUPS, null)?.toSet()
+    } ?: emptySet()
+
+    override fun saveNotifyGroupIds(groupIds: Set<String>) {
+        synchronized(lock) {
+            prefs.edit().putStringSet(KEY_NOTIFY_GROUPS, groupIds.toSet()).commit()
+        }
+    }
+
+    override fun getLastGroupAlertSlot(): String? = readSafely {
+        prefs.getString(KEY_LAST_GROUP_ALERT_SLOT, null)?.takeIf { it.isNotBlank() }
+    }
+
+    override fun saveLastGroupAlertSlot(slot: String?) {
+        synchronized(lock) {
+            val editor = prefs.edit()
+            if (slot.isNullOrBlank()) {
+                editor.remove(KEY_LAST_GROUP_ALERT_SLOT)
+            } else {
+                editor.putString(KEY_LAST_GROUP_ALERT_SLOT, slot)
+            }
+            editor.commit()
         }
     }
 
@@ -131,5 +170,7 @@ class EncryptedBuddyStore(
         private const val KEY_SECRET = "secret"
         private const val KEY_LAST_PUSHED = "last_pushed"
         private const val KEY_STATE = "state_json"
+        private const val KEY_NOTIFY_GROUPS = "notify_group_ids"
+        private const val KEY_LAST_GROUP_ALERT_SLOT = "last_group_alert_slot"
     }
 }

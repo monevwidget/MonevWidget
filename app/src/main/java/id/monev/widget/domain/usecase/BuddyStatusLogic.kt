@@ -2,30 +2,40 @@ package id.monev.widget.domain.usecase
 
 import id.monev.widget.domain.model.DashboardSnapshot
 import id.monev.widget.domain.model.DayStatus
-import id.monev.widget.domain.repository.BuddyProfile
-import id.monev.widget.domain.repository.Friend
+import id.monev.widget.domain.repository.BuddyGroup
+import id.monev.widget.domain.repository.BuddyGroup as Group
 import id.monev.widget.domain.repository.FriendStatus
+import id.monev.widget.domain.repository.GroupMember
+import id.monev.widget.domain.repository.ThemeCatalog
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
 
-/** What one device tells its friends for a day. [status] is never [FriendStatus.UNKNOWN]. */
+/** What one device tells its groups for a day. [status] is never [FriendStatus.UNKNOWN]. */
 data class BuddyStatusPayload(
     val date: String,
     val status: FriendStatus,
     val streak: Int,
+    val themeId: String = ThemeCatalog.DEFAULT_THEME_ID,
 )
 
-/** Pure rules for Tracking Teman: what to report, when to send it, how to read a friend's status. */
+/** Confirmed missing members inside one opted-in group. */
+data class GroupMissingAlert(
+    val groupId: String,
+    val groupName: String,
+    val missingMembers: List<GroupMember>,
+)
+
+/** Pure rules for Tracking Grup: status reporting, member nudging, and hourly group alerts. */
 object BuddyStatusLogic {
-    /** Nudging a friend before this time would just be nagging. */
+    /** Nudging a peer before this time would just be nagging. */
     val NUDGE_START: LocalTime = LocalTime.of(17, 30)
 
-    /**
-     * Maps a dashboard snapshot to today's report, or null when nothing trustworthy can be said:
-     * a stale offline cache (its day is not today), an expired session, or an inactive participant.
-     */
-    fun payloadFrom(snapshot: DashboardSnapshot, now: ZonedDateTime): BuddyStatusPayload? {
+    fun payloadFrom(
+        snapshot: DashboardSnapshot,
+        now: ZonedDateTime,
+        themeId: String = ThemeCatalog.DEFAULT_THEME_ID,
+    ): BuddyStatusPayload? {
         val today = snapshot.today ?: return null
         if (snapshot.sessionExpired) return null
         val lifecycle = snapshot.profile.participantStatus
@@ -40,50 +50,126 @@ object BuddyStatusLogic {
             snapshot.hasCheckedInToday -> FriendStatus.FILLED
             else -> FriendStatus.NOT_FILLED
         }
-        return BuddyStatusPayload(date = today.date, status = status, streak = snapshot.currentStreak)
+        val cleanTheme = ThemeCatalog.findById(themeId)?.id ?: ThemeCatalog.DEFAULT_THEME_ID
+        return BuddyStatusPayload(
+            date = today.date,
+            status = status,
+            streak = snapshot.currentStreak,
+            themeId = cleanTheme,
+        )
     }
 
     /**
-     * Only send what changed. A plain "not filled yet" is not sent at all (friends read the absence of news
-     * as unknown), which saves one server write per user per day; it is sent only to retract an earlier
-     * report of the same day.
+     * Only send what changed. A plain "not filled yet" is not sent on its own unless the cat theme changed
+     * or we are retracting an earlier report of the same day.
      */
     fun shouldPush(candidate: BuddyStatusPayload, lastPushed: BuddyStatusPayload?): Boolean {
         if (candidate == lastPushed) return false
-        if (candidate.status == FriendStatus.NOT_FILLED && lastPushed?.date != candidate.date) return false
+        if (candidate.status == FriendStatus.NOT_FILLED) {
+            if (lastPushed == null) return false
+            val sameDayRetraction = lastPushed.date == candidate.date && lastPushed.status != FriendStatus.NOT_FILLED
+            val themeChanged = lastPushed.themeId != candidate.themeId
+            if (!sameDayRetraction && !themeChanged) return false
+        }
         return true
     }
 
     /** A report from another day says nothing about today. */
-    fun effectiveStatus(friend: Friend, today: LocalDate): FriendStatus =
-        if (friend.statusDate == today.toString()) friend.status else FriendStatus.UNKNOWN
+    fun effectiveStatus(member: GroupMember, today: LocalDate): FriendStatus =
+        if (member.statusDate == today.toString()) member.status else FriendStatus.UNKNOWN
 
-    fun shouldNudge(friend: Friend, now: ZonedDateTime, isWorkDay: Boolean): Boolean {
+    fun shouldNudge(
+        member: GroupMember,
+        now: ZonedDateTime,
+        isWorkDay: Boolean,
+        selfHandle: String? = null,
+    ): Boolean {
         if (!isWorkDay || now.toLocalTime() < NUDGE_START) return false
-        return when (effectiveStatus(friend, now.toLocalDate())) {
+        if (selfHandle != null && member.handle == selfHandle) return false
+        return when (effectiveStatus(member, now.toLocalDate())) {
             FriendStatus.NOT_FILLED, FriendStatus.UNKNOWN -> true
             FriendStatus.FILLED, FriendStatus.HOLIDAY, FriendStatus.REVISION -> false
         }
     }
 
-    fun nudgeText(friend: Friend): String =
-        "Hei ${friend.nickname}, jangan lupa isi absen dan logbook Monev hari ini ya! (pengingat dari MonevWidget)"
+    /**
+     * Collects confirmed [FriendStatus.NOT_FILLED] members for opted-in groups only.
+     * Strictly excludes [FriendStatus.UNKNOWN] (devices that never synced today) and [selfHandle].
+     */
+    fun collectNotFilledAlerts(
+        groups: List<Group>,
+        notifyGroupIds: Set<String>,
+        selfHandle: String?,
+        today: LocalDate,
+        isWorkDay: Boolean,
+    ): List<GroupMissingAlert> {
+        if (!isWorkDay || notifyGroupIds.isEmpty()) return emptyList()
+        return groups.mapNotNull { group ->
+            if (group.groupId !in notifyGroupIds) return@mapNotNull null
+            val missing = group.members.filter { member ->
+                member.handle != selfHandle && effectiveStatus(member, today) == FriendStatus.NOT_FILLED
+            }
+            if (missing.isEmpty()) null else GroupMissingAlert(group.groupId, group.name, missing)
+        }
+    }
 
-    fun inviteText(profile: BuddyProfile): String =
-        "Tambahkan aku di Tracking Teman MonevWidget. Kode undangan: ${BuddyInvite.format(profile.handle)}"
+    fun formatGroupAlertSummary(alerts: List<GroupMissingAlert>): Pair<String, String>? {
+        if (alerts.isEmpty()) return null
+        val totalMissing = alerts.sumOf { it.missingMembers.size }
+        val title = if (alerts.size == 1) {
+            "$totalMissing teman di ${alerts[0].groupName} belum absen"
+        } else {
+            "$totalMissing teman di ${alerts.size} grup belum absen"
+        }
+        val namesPreview = alerts
+            .flatMap { it.missingMembers }
+            .distinctBy { it.handle }
+            .take(5)
+            .joinToString(", ") { it.nickname }
+        val suffix = if (totalMissing > 5) " (+lainnya)" else ""
+        val message = "Terkonfirmasi belum mengisi Monev hari ini: $namesPreview$suffix. Ketuk untuk colek."
+        return title to message
+    }
+
+    fun nudgeText(member: GroupMember): String =
+        "Hei ${member.nickname}, jangan lupa isi absen dan logbook Monev hari ini ya! (pengingat dari MonevWidget)"
+
+    fun groupInviteText(group: BuddyGroup): String =
+        "Gabung ke grup \"${group.name}\" di Tracking Grup MonevWidget pakai kode: ${BuddyGroupCode.format(group.groupId)}"
 }
 
-/** Invite code helpers shared by the UI and the repository; same rules as the backend's `normalizeHandle`. */
+/** Group join code helpers (`GR-XXXX-YYYY`) aligned with backend `normalizeGroupCode`. */
+object BuddyGroupCode {
+    private const val CODE_LENGTH = 8
+    private val CODE_REGEX = Regex("^[A-HJ-NP-Z2-9]{8}$")
+    private val GROUP_NAME_REGEX = Regex("^[\\p{L}\\p{N} ._'-]{1,32}$")
+
+    fun format(code: String): String =
+        if (code.length == CODE_LENGTH) "GR-${code.take(4)}-${code.drop(4)}" else code
+
+    fun normalize(input: String?): String? {
+        var cleaned = input.orEmpty().uppercase().replace(Regex("[\\s-]+"), "")
+        if (cleaned.startsWith("GR") && cleaned.length == CODE_LENGTH + 2) {
+            cleaned = cleaned.drop(2)
+        }
+        return cleaned.takeIf { CODE_REGEX.matches(it) }
+    }
+
+    fun normalizeGroupName(input: String?): String? {
+        val collapsed = input.orEmpty().trim().replace(Regex("\\s+"), " ")
+        return collapsed.takeIf { GROUP_NAME_REGEX.matches(it) }
+    }
+}
+
+/** User handle and nickname validation aligned with the backend. */
 object BuddyInvite {
     private const val HANDLE_LENGTH = 8
     private val HANDLE_REGEX = Regex("^[A-HJ-NP-Z2-9]{8}$")
     private val NICKNAME_REGEX = Regex("^[\\p{L}\\p{N} ._'-]{1,24}$")
 
-    /** `ABCDEFGH` -> `MN-ABCD-EFGH`. */
     fun format(handle: String): String =
         if (handle.length == HANDLE_LENGTH) "MN-${handle.take(4)}-${handle.drop(4)}" else handle
 
-    /** Accepts `MN-ABCD-EFGH`, `abcd efgh` or `ABCDEFGH`; returns the 8 canonical characters or null. */
     fun normalize(input: String?): String? {
         var cleaned = input.orEmpty().uppercase().replace(Regex("[\\s-]+"), "")
         if (cleaned.startsWith("MN") && cleaned.length == HANDLE_LENGTH + 2) {
@@ -92,7 +178,6 @@ object BuddyInvite {
         return cleaned.takeIf { HANDLE_REGEX.matches(it) }
     }
 
-    /** Trims and collapses whitespace like the backend; null when the name is not 1-24 valid characters. */
     fun normalizeNickname(input: String?): String? {
         val collapsed = input.orEmpty().trim().replace(Regex("\\s+"), " ")
         return collapsed.takeIf { NICKNAME_REGEX.matches(it) }

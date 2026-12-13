@@ -32,6 +32,7 @@ class AutoSubmitContentBehaviourTest {
     val composeRule = createComposeRule()
 
     private val toggles = mutableListOf<Boolean>()
+    private val timesChanged = mutableListOf<Pair<Int, Int>>()
     private val skips = mutableListOf<Boolean>()
     private var saved = 0
     private var dryRuns = 0
@@ -51,6 +52,7 @@ class AutoSubmitContentBehaviourTest {
                     snackbarHostState = remember { SnackbarHostState() },
                     actions = AutoSubmitActions(
                         onToggleEnabled = { toggles += it },
+                        onChangeSubmitTime = { hour, minute -> timesChanged += hour to minute },
                         onSkipTodayChange = { skips += it },
                         onSaveDraft = { saved += 1 },
                         onDryRun = { dryRuns += 1 },
@@ -227,5 +229,12 @@ class AutoSubmitContentBehaviourTest {
 
         composeRule.onNodeWithText("Saya mengerti, aktifkan").performClick()
         assertEquals(1, confirmedEnables)
+    }
+
+    @Test
+    fun presetScheduleChipsUpdateTriggerTime() {
+        show(AutoSubmitFixtures.disabled)
+        composeRule.onNodeWithText("22:00").performClick()
+        assertEquals(listOf(22 to 0), timesChanged)
     }
 }

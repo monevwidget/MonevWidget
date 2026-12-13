@@ -54,4 +54,8 @@ data class AutoSubmitSettings(
     val lastResultSummary: String? = null,
     /** The participant's timezone id (`Asia/Jakarta`, ...), learned from the profile; the alarms use it. */
     val zoneId: String? = null,
+    /** User-configured submission hour (24h, clamped to 17..23). Default: 23. */
+    val submitHour: Int = 23,
+    /** User-configured submission minute (0..59, clamped at 23:55 max). Default: 50. */
+    val submitMinute: Int = 50,
 )

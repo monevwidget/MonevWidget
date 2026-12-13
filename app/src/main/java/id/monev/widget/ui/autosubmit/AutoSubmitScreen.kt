@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,8 +54,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,6 +87,7 @@ import id.monev.widget.domain.repository.AutoSubmitReport
 import id.monev.widget.domain.repository.FailureKind
 import id.monev.widget.domain.repository.ThemeCatalog
 import id.monev.widget.domain.usecase.AutoSubmitGuard
+import id.monev.widget.domain.usecase.AutoSubmitSchedule
 import id.monev.widget.ui.components.ChunkyButton
 import id.monev.widget.ui.components.ChunkyButtonStyle
 import id.monev.widget.ui.components.MascotView
@@ -104,6 +108,7 @@ internal const val DECLARATION =
 internal data class AutoSubmitActions(
     val onNavigateBack: () -> Unit = {},
     val onToggleEnabled: (Boolean) -> Unit = {},
+    val onChangeSubmitTime: (hour: Int, minute: Int) -> Unit = { _, _ -> },
     val onSkipTodayChange: (Boolean) -> Unit = {},
     val onFieldChange: (DraftField, String) -> Unit = { _, _ -> },
     val onSaveDraft: () -> Unit = {},
@@ -117,7 +122,7 @@ internal data class AutoSubmitActions(
     val onCopyDetails: (String) -> Unit = {},
 )
 
-/** Opt-in settings and same-day draft editor for the 23:50 safety net. */
+/** Opt-in settings, configurable trigger time, and same-day draft editor for Auto-Input. */
 @Composable
 fun AutoSubmitScreen(
     viewModel: AutoSubmitViewModel,
@@ -144,6 +149,7 @@ fun AutoSubmitScreen(
         actions = AutoSubmitActions(
             onNavigateBack = onNavigateBack,
             onToggleEnabled = { on -> if (on) viewModel.requestEnable() else viewModel.disable() },
+            onChangeSubmitTime = viewModel::setSubmitTime,
             onSkipTodayChange = viewModel::setSkipToday,
             onFieldChange = viewModel::onFieldChange,
             onSaveDraft = viewModel::saveDraft,
@@ -180,6 +186,10 @@ internal fun AutoSubmitContent(
     animate: Boolean = true,
 ) {
     val minLength = AutoSubmitGuard.MIN_FIELD_LENGTH
+    val submitTime = AutoSubmitSchedule.submitTime(state.settings)
+    val submitLabel = AutoSubmitSchedule.formatTime(submitTime)
+    val lastCallLabel = AutoSubmitSchedule.formatTime(AutoSubmitSchedule.lastCallTime(state.settings))
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
     val sendHint = when {
         state.isSending || state.canSendNow -> null
         !state.settings.enabled -> stringResource(R.string.autosubmit_send_need_enable)
@@ -211,11 +221,26 @@ internal fun AutoSubmitContent(
             contentPadding = PaddingValues(horizontal = MonevSpacing.Lg, vertical = MonevSpacing.Md),
             verticalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
         ) {
-            item(key = "intro") { SummaryCard(themeId = themeId, animate = animate) }
+            item(key = "intro") {
+                SummaryCard(
+                    themeId = themeId,
+                    animate = animate,
+                    submitLabel = submitLabel,
+                    lastCallLabel = lastCallLabel,
+                )
+            }
 
-            item(key = "toggle") { SwitchCard(state = state, actions = actions) }
+            item(key = "toggle") {
+                SwitchCard(
+                    state = state,
+                    submitLabel = submitLabel,
+                    lastCallLabel = lastCallLabel,
+                    actions = actions,
+                    onOpenTimePicker = { showTimePicker = true },
+                )
+            }
 
-            item(key = "delay_note") { AlarmDelayCard() }
+            item(key = "delay_note") { AlarmDelayCard(lastCallLabel = lastCallLabel, submitLabel = submitLabel) }
 
             item(key = "draft_title") { SectionHeader(title = stringResource(R.string.autosubmit_draft_title)) }
             item(key = "draft") {
@@ -276,12 +301,47 @@ internal fun AutoSubmitContent(
             containerColor = MaterialTheme.colorScheme.surface,
             shape = MaterialTheme.shapes.large,
             title = { Text(stringResource(R.string.autosubmit_notice_title)) },
-            text = { EnableNoticeBody() },
+            text = { EnableNoticeBody(submitLabel = submitLabel) },
             confirmButton = {
                 TextButton(onClick = actions.onConfirmEnable) { Text(stringResource(R.string.autosubmit_notice_action)) }
             },
             dismissButton = {
                 TextButton(onClick = actions.onDismissDisclaimer) { Text(stringResource(R.string.autosubmit_cancel)) }
+            },
+        )
+    }
+
+    if (showTimePicker) {
+        val pickerState = rememberTimePickerState(
+            initialHour = submitTime.hour,
+            initialMinute = submitTime.minute,
+            is24Hour = true,
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = MaterialTheme.shapes.large,
+            title = { Text(stringResource(R.string.autosubmit_schedule_picker_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(MonevSpacing.Sm)) {
+                    TimePicker(state = pickerState)
+                    Text(
+                        text = stringResource(R.string.autosubmit_schedule_picker_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        actions.onChangeSubmitTime(pickerState.hour, pickerState.minute)
+                        showTimePicker = false
+                    },
+                ) { Text(stringResource(R.string.autosubmit_schedule_picker_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text(stringResource(R.string.autosubmit_cancel)) }
             },
         )
     }
@@ -345,7 +405,12 @@ private fun autoSubmitSwitchColors() = SwitchDefaults.colors(
 
 /** One sentence about what this does; the rest of the old intro lives behind "Pelajari". */
 @Composable
-private fun SummaryCard(themeId: String, animate: Boolean) {
+private fun SummaryCard(
+    themeId: String,
+    animate: Boolean,
+    submitLabel: String,
+    lastCallLabel: String,
+) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     MonevCard(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -357,7 +422,7 @@ private fun SummaryCard(themeId: String, animate: Boolean) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = stringResource(R.string.autosubmit_summary_title), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    text = stringResource(R.string.autosubmit_summary_text),
+                    text = stringResource(R.string.autosubmit_summary_text, submitLabel),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -368,8 +433,12 @@ private fun SummaryCard(themeId: String, animate: Boolean) {
             onToggle = { expanded = !expanded },
             modifier = Modifier.padding(top = MonevSpacing.Xs),
         ) {
+            Text(
+                text = stringResource(R.string.autosubmit_summary_reminder, lastCallLabel),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             listOf(
-                R.string.autosubmit_summary_reminder,
                 R.string.autosubmit_summary_today_only,
                 R.string.autosubmit_summary_location,
             ).forEach { res ->
@@ -408,9 +477,18 @@ private fun SwitchRow(
     }
 }
 
+private val SCHEDULE_PRESETS = listOf(21 to 0, 22 to 0, 23 to 0, 23 to 50)
+
 @Composable
-private fun SwitchCard(state: AutoSubmitUiState, actions: AutoSubmitActions) {
+private fun SwitchCard(
+    state: AutoSubmitUiState,
+    submitLabel: String,
+    lastCallLabel: String,
+    actions: AutoSubmitActions,
+    onOpenTimePicker: () -> Unit,
+) {
     val showExactAlarmWarning = !state.canScheduleExactAlarms && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val currentSubmit = AutoSubmitSchedule.submitTime(state.settings)
     MonevCard(modifier = Modifier.fillMaxWidth()) {
         SwitchRow(
             title = stringResource(R.string.autosubmit_toggle_title),
@@ -424,6 +502,41 @@ private fun SwitchCard(state: AutoSubmitUiState, actions: AutoSubmitActions) {
                 }
             },
         )
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant,
+            modifier = Modifier.padding(vertical = MonevSpacing.Xs),
+        )
+        Text(
+            text = stringResource(R.string.autosubmit_schedule_title, submitLabel),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text(
+            text = stringResource(R.string.autosubmit_schedule_subtitle, lastCallLabel),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = MonevSpacing.Xs),
+        )
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MonevSpacing.Sm),
+            horizontalArrangement = Arrangement.spacedBy(MonevSpacing.Sm),
+            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Xs),
+        ) {
+            SCHEDULE_PRESETS.forEach { (hour, minute) ->
+                val selected = currentSubmit.hour == hour && currentSubmit.minute == minute
+                FilterChip(
+                    selected = selected,
+                    onClick = { actions.onChangeSubmitTime(hour, minute) },
+                    label = { Text("%02d:%02d".format(hour, minute)) },
+                )
+            }
+            FilterChip(
+                selected = false,
+                onClick = onOpenTimePicker,
+                label = { Text(stringResource(R.string.autosubmit_schedule_pick)) },
+            )
+        }
         if (showExactAlarmWarning) {
             val colors = MonevTone.Alert.colors()
             Surface(
@@ -482,7 +595,7 @@ private fun SwitchCard(state: AutoSubmitUiState, actions: AutoSubmitActions) {
 
 /** Honest about the phone: some devices hold these alarms, so Auto-Input is never the only safety net. */
 @Composable
-private fun AlarmDelayCard() {
+private fun AlarmDelayCard(lastCallLabel: String, submitLabel: String) {
     val colors = MonevTone.Warning.colors()
     MonevCard(
         modifier = Modifier.fillMaxWidth(),
@@ -498,7 +611,7 @@ private fun AlarmDelayCard() {
                     color = colors.content,
                 )
                 Text(
-                    text = stringResource(R.string.autosubmit_delay_text),
+                    text = stringResource(R.string.autosubmit_delay_text, lastCallLabel, submitLabel),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.content,
                 )
@@ -902,14 +1015,17 @@ private fun ConfirmField(label: String, value: String) {
 
 /** The text of the notice shown before turning Auto-Input on. Everything stays visible; it scrolls on small screens. */
 @Composable
-internal fun EnableNoticeBody(modifier: Modifier = Modifier) {
+internal fun EnableNoticeBody(
+    modifier: Modifier = Modifier,
+    submitLabel: String = "23:50",
+) {
     val warning = MonevTone.Warning.colors()
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
     ) {
         Text(
-            text = stringResource(R.string.autosubmit_notice_lead),
+            text = stringResource(R.string.autosubmit_notice_lead, submitLabel),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -954,7 +1070,7 @@ internal fun EnableNoticeBody(modifier: Modifier = Modifier) {
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
-                    text = stringResource(R.string.autosubmit_notice_delay),
+                    text = stringResource(R.string.autosubmit_notice_delay, submitLabel),
                     style = MaterialTheme.typography.bodySmall,
                     color = warning.content,
                 )

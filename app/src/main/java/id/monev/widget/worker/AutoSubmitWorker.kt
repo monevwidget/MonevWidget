@@ -78,7 +78,7 @@ class AutoSubmitWorker(
     /** Needed on Android 11 and older, where expedited work runs as a short foreground service. */
     override suspend fun getForegroundInfo(): ForegroundInfo {
         AutoSubmitNotifierImpl(applicationContext).ensureChannel()
-        val notification: Notification = NotificationCompat.Builder(applicationContext, AutoSubmitNotifierImpl.CHANNEL_ID)
+        val notification: Notification = NotificationCompat.Builder(applicationContext, AutoSubmitNotifierImpl.CHANNEL_RUNNING)
             .setSmallIcon(R.drawable.widget_ic_notification)
             .setContentTitle("Auto-input absen")
             .setContentText("Memeriksa dan mengirim laporan harian...")

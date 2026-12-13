@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Auto-Input: top bar and expander -->
-    <string name="autosubmit_title">Auto-Input 23:50</string>
+    <string name="autosubmit_title">Auto-Input</string>
     <string name="autosubmit_back">Kembali</string>
     <string name="autosubmit_learn_more">Pelajari</string>
     <string name="autosubmit_state_expanded">Terbuka</string>
@@ -9,15 +9,21 @@
 
     <!-- Auto-Input: summary card -->
     <string name="autosubmit_summary_title">Jaring pengaman kalau lupa absen</string>
-    <string name="autosubmit_summary_text">Kalau absen masih kosong pukul 23:50, draft yang kamu tulis hari ini dikirim atas namamu.</string>
-    <string name="autosubmit_summary_reminder">Pukul 23:30 kamu diingatkan dan bisa kirim sekarang, edit, atau lewati.</string>
+    <string name="autosubmit_summary_text">Kalau absen masih kosong pukul %1$s, draft yang kamu tulis hari ini dikirim atas namamu.</string>
+    <string name="autosubmit_summary_reminder">Pukul %1$s kamu diingatkan dan bisa kirim sekarang, edit, atau lewati.</string>
     <string name="autosubmit_summary_today_only">Hanya draft yang kamu tulis untuk hari ini yang pernah dikirim. Tidak ada template yang diulang antar hari.</string>
     <string name="autosubmit_summary_location">Lokasi tidak dikirim.</string>
 
-    <!-- Auto-Input: switch card -->
+    <!-- Auto-Input: switch card and schedule -->
     <string name="autosubmit_toggle_title">Aktifkan Auto-Input</string>
     <string name="autosubmit_state_on">Aktif</string>
     <string name="autosubmit_state_off">Mati</string>
+    <string name="autosubmit_schedule_title">Jam kirim otomatis: %1$s WIB</string>
+    <string name="autosubmit_schedule_subtitle">Pengingat terakhir pukul %1$s. Rentang yang didukung 17:00–23:55.</string>
+    <string name="autosubmit_schedule_pick">Pilih jam lain</string>
+    <string name="autosubmit_schedule_picker_title">Atur jam kirim otomatis</string>
+    <string name="autosubmit_schedule_picker_hint">Rentang 17:00 – 23:55. Pengingat dikirim 20 menit sebelumnya.</string>
+    <string name="autosubmit_schedule_picker_save">Simpan jam</string>
     <string name="autosubmit_exact_alarm_warning">Alarm tepat waktu belum diizinkan, jadi Auto-Input tidak bisa diaktifkan.</string>
     <string name="autosubmit_exact_alarm_action">Buka pengaturan alarm</string>
     <string name="autosubmit_skip_today">Lewati hari ini (%1$s)</string>
@@ -25,7 +31,7 @@
 
     <!-- Auto-Input: honest note about alarms on some phones -->
     <string name="autosubmit_delay_title">Alarm bisa tertunda di beberapa HP</string>
-    <string name="autosubmit_delay_text">Di Tecno, Infinix, dan itel, alarm pukul 23:30 dan 23:50 bisa tertahan sampai aplikasi dibuka.</string>
+    <string name="autosubmit_delay_text">Di Tecno, Infinix, dan itel, alarm pukul %1$s dan %2$s bisa tertahan sampai aplikasi dibuka.</string>
     <string name="autosubmit_delay_advice">Kalau bisa, absen sendiri sebelum 23:59.</string>
 
     <!-- Auto-Input: draft -->
@@ -86,7 +92,7 @@
 
     <!-- Auto-Input: notice before turning it on -->
     <string name="autosubmit_notice_title">Baca dulu sebelum mengaktifkan</string>
-    <string name="autosubmit_notice_lead">Auto-Input mengirim absen dan laporan harian atas namamu pukul 23:50 bila kamu lupa, memakai draft yang KAMU tulis untuk hari itu.</string>
+    <string name="autosubmit_notice_lead">Auto-Input mengirim absen dan laporan harian atas namamu pukul %1$s bila kamu lupa, memakai draft yang KAMU tulis untuk hari itu.</string>
     <string name="autosubmit_notice_conditions_title">Hanya dikirim jika:</string>
     <string name="autosubmit_notice_cond_no_attendance">absen hari ini belum tercatat</string>
     <string name="autosubmit_notice_cond_workday">bukan hari libur</string>
@@ -95,7 +101,7 @@
     <string name="autosubmit_notice_cond_not_skipped">kamu tidak memilih lewati</string>
     <string name="autosubmit_notice_declaration">Portal Monev meminta pernyataan: \"%1$s\". Dengan mengaktifkan ini kamu menyatakan hal yang sama untuk draft yang kamu simpan.</string>
     <string name="autosubmit_notice_responsibility">Kamu tetap bertanggung jawab penuh atas isinya. Jangan aktifkan bila di hari itu kamu tidak bekerja atau isi draft tidak benar.</string>
-    <string name="autosubmit_notice_delay">Alarm pukul 23:50 bisa tertunda di beberapa HP, jadi jangan jadikan Auto-Input satu-satunya penjagamu.</string>
+    <string name="autosubmit_notice_delay">Alarm pukul %1$s bisa tertunda di beberapa HP, jadi jangan jadikan Auto-Input satu-satunya penjagamu.</string>
     <string name="autosubmit_notice_action">Saya mengerti, aktifkan</string>
     <string name="autosubmit_cancel">Batal</string>
 </resources>
