@@ -172,7 +172,7 @@ class BuddyRepositoryImplTest {
     }
 
     @Test
-    fun `pushes a changed status with theme once and skips duplicates and plain not-filled`() = runTest {
+    fun `pushes a changed status including NOT_FILLED once and skips duplicates`() = runTest {
         enqueueRegister()
         repository.enable("Rizki").getOrThrow()
         server.takeRequest()
@@ -192,11 +192,14 @@ class BuddyRepositoryImplTest {
             themeRepository = themes,
             clockMillis = { nowMillis },
         )
-        assertEquals(
-            false,
-            untouched.pushStatus(snapshot(status = DayStatus.NOT_FILLED, checkedIn = false)).getOrThrow(),
-        )
-        assertEquals(2, server.requestCount)
+        server.enqueue(MockResponse().setBody("""{"ok":true,"changed":true,"theme_id":"default_cat"}"""))
+        val notFilledSnapshot = snapshot(status = DayStatus.NOT_FILLED, checkedIn = false)
+        assertEquals(true, untouched.pushStatus(notFilledSnapshot).getOrThrow())
+        val notFilledReq = server.takeRequest()
+        assertEquals("""{"date":"2026-12-09","status":"NOT_FILLED","streak":6,"theme_id":"default_cat"}""", notFilledReq.body.readUtf8())
+        // Repeated identical NOT_FILLED sync is deduplicated.
+        assertEquals(false, untouched.pushStatus(notFilledSnapshot).getOrThrow())
+        assertEquals(3, server.requestCount)
     }
 
     @Test
@@ -352,5 +355,38 @@ class BuddyRepositoryImplTest {
         enqueueRegister()
         repository.enable("Rizki").getOrThrow()
         assertEquals("Rizki", store.storedState?.profile?.nickname)
+    }
+
+    @Test
+    fun `enable pushes cached dashboard status and updates self in groups on pushStatus`() = runTest {
+        val withCacheRepo = BuddyRepositoryImpl(
+            apiClient = BuddyApiClient(OkHttpClient(), server.url("/").toString()),
+            store = store,
+            themeRepository = themes,
+            clockMillis = { nowMillis },
+            groupReminderScheduler = scheduler,
+            cachedDashboardProvider = { snapshot(status = DayStatus.NOT_FILLED, checkedIn = false) },
+        )
+        enqueueRegister()
+        server.enqueue(MockResponse().setBody("""{"ok":true,"changed":true,"theme_id":"default_cat"}"""))
+        withCacheRepo.enable("Rizki").getOrThrow()
+        server.takeRequest() // register
+        val statusReq = server.takeRequest()
+        assertEquals("/api/buddy/status", statusReq.path)
+        assertTrue(statusReq.body.readUtf8().contains(""""status":"NOT_FILLED""""))
+
+        server.enqueue(
+            MockResponse().setResponseCode(201).setBody(
+                """{"group":{"group_id":"GR123456","name":"CIHUY","owner_handle":"ABCD2345","seat_limit":5,"created_at":"2026-12-09T08:00:00.000Z","members":[{"handle":"ABCD2345","nickname":"Rizki","theme_id":"default_cat","status":null}]}}""",
+            ),
+        )
+        val created = withCacheRepo.createGroup("CIHUY").getOrThrow()
+        assertEquals(FriendStatus.NOT_FILLED, created.members.single().status)
+
+        server.enqueue(MockResponse().setBody("""{"ok":true,"changed":true,"theme_id":"default_cat"}"""))
+        assertEquals(true, withCacheRepo.pushStatus(snapshot(status = DayStatus.APPROVED, checkedIn = true)).getOrThrow())
+        val updatedMember = withCacheRepo.getState().groups.single().members.single()
+        assertEquals(FriendStatus.FILLED, updatedMember.status)
+        assertEquals("2026-12-09", updatedMember.statusDate)
     }
 }

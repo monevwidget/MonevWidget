@@ -60,19 +60,12 @@ object BuddyStatusLogic {
     }
 
     /**
-     * Only send what changed. A plain "not filled yet" is not sent on its own unless the cat theme changed
-     * or we are retracting an earlier report of the same day.
+     * Only send what changed. Sending [FriendStatus.NOT_FILLED] once per day keeps members
+     * visibly active ("Belum absen") and lets 19:30+ group reminders distinguish them from
+     * offline devices ([FriendStatus.UNKNOWN] / "Belum ada kabar").
      */
-    fun shouldPush(candidate: BuddyStatusPayload, lastPushed: BuddyStatusPayload?): Boolean {
-        if (candidate == lastPushed) return false
-        if (candidate.status == FriendStatus.NOT_FILLED) {
-            if (lastPushed == null) return false
-            val sameDayRetraction = lastPushed.date == candidate.date && lastPushed.status != FriendStatus.NOT_FILLED
-            val themeChanged = lastPushed.themeId != candidate.themeId
-            if (!sameDayRetraction && !themeChanged) return false
-        }
-        return true
-    }
+    fun shouldPush(candidate: BuddyStatusPayload, lastPushed: BuddyStatusPayload?): Boolean =
+        candidate != lastPushed
 
     /** A report from another day says nothing about today. */
     fun effectiveStatus(member: GroupMember, today: LocalDate): FriendStatus =
