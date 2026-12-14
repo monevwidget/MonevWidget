@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import id.monev.widget.domain.repository.BuddyGroup
 import id.monev.widget.domain.repository.GroupMember
 import id.monev.widget.ui.theme.MonevTheme
@@ -41,6 +44,7 @@ class FriendsContentBehaviourTest {
     private val rotated = mutableListOf<String>()
     private val notified = mutableListOf<Pair<String, Boolean>>()
     private var disabled = 0
+    private var refreshed = 0
     private var shared = 0
     private var copied = 0
     private val nudged = mutableListOf<GroupMember>()
@@ -52,6 +56,7 @@ class FriendsContentBehaviourTest {
                     uiState = state,
                     snackbarHostState = remember { SnackbarHostState() },
                     actions = FriendsActions(
+                        onRefresh = { refreshed += 1 },
                         onEnable = { enabled += it },
                         onCreateGroup = { created += it },
                         onJoinGroup = { joined += it },
@@ -98,7 +103,16 @@ class FriendsContentBehaviourTest {
     @Test
     fun refreshIsOfferedWhenTheFeatureIsOn() {
         show(FriendsFixtures.enabledNoFriends)
-        composeRule.onNodeWithContentDescription("Perbarui").assertExists()
+        composeRule.onNodeWithContentDescription("Perbarui").assertExists().performClick()
+        assertEquals(1, refreshed)
+    }
+
+    @Test
+    fun pullToRefreshInvokesOnRefreshWhenFeatureIsOn() {
+        show(FriendsFixtures.withFriends)
+        composeRule.onNode(hasScrollAction()).performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+        assertEquals(1, refreshed)
     }
 
     @Test

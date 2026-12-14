@@ -42,15 +42,20 @@ class ReminderWatchdogWorker(
             val zone: ZoneId = MonevStatsCalculator.resolveZoneId(provinceCode)
             val now = ZonedDateTime.now(zone)
             val lastCheck = SharedPrefsAlarmHeartbeatStore(applicationContext).read().lastCheckRanMillis
-            if (WatchdogPolicy.shouldRunFallbackCheck(now, lastCheck, hasSession)) {
+            val triggeredFallback = WatchdogPolicy.shouldRunFallbackCheck(now, lastCheck, hasSession)
+            if (triggeredFallback) {
                 // MANUAL is not an alarm trigger: the check still decides by itself whether anyone must be reminded.
                 AttendanceCheckWorker.enqueueOneShotCheck(applicationContext, AttendanceCheckWorker.TRIGGER_MANUAL)
             }
             val buddyStore = WidgetDependenciesBridge.getBuddyStoreOrNull(applicationContext)
+            val hasBuddySession = runCatching { buddyStore?.getCredentials() != null }.getOrDefault(false)
+            if (!triggeredFallback && (hasSession || hasBuddySession)) {
+                WidgetSyncWorker.enqueueOneShotSync(applicationContext)
+            }
             val activeSlot = GroupCheckScheduler.activeSlotKey(now)
             if (activeSlot != null &&
+                hasBuddySession &&
                 buddyStore != null &&
-                buddyStore.getCredentials() != null &&
                 buddyStore.getNotifyGroupIds().isNotEmpty() &&
                 buddyStore.getLastGroupAlertSlot() != activeSlot
             ) {

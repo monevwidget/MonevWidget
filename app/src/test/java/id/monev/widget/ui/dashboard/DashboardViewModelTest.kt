@@ -228,4 +228,42 @@ class DashboardViewModelTest {
         assertEquals(0, scheduler.cancelTodayRetriesCount)
         assertEquals(2, widgetUpdater.updateCount)
     }
+
+    @Test
+    fun `refreshIfStale respects cooldown unless portal opened or window elapsed`() = runTest {
+        var nowMillis = 1_000_000L
+        val stale = sampleSnapshot(hasCheckedInToday = false, todayStatus = DayStatus.NOT_FILLED)
+        val updated = sampleSnapshot(hasCheckedInToday = true, todayStatus = DayStatus.APPROVED)
+        val monevRepo = FakeMonevRepository(initialSnapshot = stale)
+        var refreshCalls = 0
+        monevRepo.refreshHandler = {
+            refreshCalls++
+            if (refreshCalls == 1) Result.success(stale) else Result.success(updated)
+        }
+        val viewModel = DashboardViewModel(
+            monevRepository = monevRepo,
+            themeRepository = FakeThemePreferenceRepository(),
+            reminderScheduler = FakeReminderScheduler(),
+            widgetUpdater = FakeWidgetUpdater(),
+            clockMillis = { nowMillis },
+        )
+        assertEquals(1, refreshCalls)
+
+        // Immediate ON_RESUME right after launch does not trigger a duplicate sync.
+        nowMillis += 3_000L
+        viewModel.refreshIfStale()
+        assertEquals(1, refreshCalls)
+
+        // Returning from Chrome portal forces an immediate fresh sync even inside cooldown.
+        viewModel.markPortalOpened()
+        viewModel.refreshIfStale()
+        assertEquals(2, refreshCalls)
+        assertEquals(true, monevRepo.lastForceRefreshArg)
+        assertEquals(DashboardBannerKind.CHECKED_IN, viewModel.uiState.value.bannerKind)
+
+        // Subsequent resume after >= 15s triggers another sync cleanly.
+        nowMillis += DashboardViewModel.DEFAULT_RESUME_REFRESH_INTERVAL_MILLIS
+        viewModel.refreshIfStale()
+        assertEquals(3, refreshCalls)
+    }
 }

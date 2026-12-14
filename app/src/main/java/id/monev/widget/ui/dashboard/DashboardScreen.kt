@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -163,6 +164,7 @@ fun DashboardScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.recheckPlatformPermissions()
         readinessViewModel.refresh()
+        viewModel.refreshIfStale()
     }
 
     DashboardContent(
@@ -171,7 +173,10 @@ fun DashboardScreen(
         snackbarHostState = snackbarHostState,
         onRefresh = { viewModel.refresh(forceRefresh = true) },
         onDismissError = { viewModel.dismissError() },
-        onOpenPortal = { openMonevPortal(context) },
+        onOpenPortal = {
+            viewModel.markPortalOpened()
+            openMonevPortal(context)
+        },
         onReloginRequired = onReloginRequired,
         onPinWidget = {
             requestPinMonevWidget(context) { fallbackMessage ->
@@ -271,13 +276,18 @@ internal fun DashboardContent(
             return@Scaffold
         }
 
-        LazyColumn(
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = onRefresh,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = MonevSpacing.Lg, vertical = MonevSpacing.Md),
-            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = MonevSpacing.Lg, vertical = MonevSpacing.Md),
+                verticalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+            ) {
             if (!uiState.errorMessage.isNullOrBlank() && !uiState.sessionExpired) {
                 item(key = "error_banner") {
                     ErrorStatusBanner(
@@ -372,6 +382,7 @@ internal fun DashboardContent(
                     onOpenThemes = onNavigateToThemes,
                 )
             }
+        }
         }
     }
 }

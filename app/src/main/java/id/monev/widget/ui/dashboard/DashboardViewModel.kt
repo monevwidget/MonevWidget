@@ -11,6 +11,7 @@ import id.monev.widget.domain.repository.ThemeCatalog
 import id.monev.widget.domain.repository.ThemePreferenceRepository
 import id.monev.widget.domain.scheduler.ReminderScheduler
 import id.monev.widget.domain.scheduler.WidgetUpdater
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,6 +66,7 @@ class DashboardViewModel(
     private val themeRepository: ThemePreferenceRepository,
     private val reminderScheduler: ReminderScheduler,
     private val widgetUpdater: WidgetUpdater,
+    private val clockMillis: () -> Long = { System.currentTimeMillis() },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -73,6 +75,8 @@ class DashboardViewModel(
         ),
     )
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
+    private var lastRefreshAttemptMillis: Long = 0L
+    private var activeRefreshJob: Job? = null
 
     init {
         observeSnapshot()
@@ -123,8 +127,27 @@ class DashboardViewModel(
         }
     }
 
+    /** Marks cache stale so returning from Chrome/MagangHub triggers an immediate sync on resume. */
+    fun markPortalOpened() {
+        lastRefreshAttemptMillis = 0L
+    }
+
+    /** Refreshes the dashboard when returning to the screen after [maxAgeMillis]. */
+    fun refreshIfStale(maxAgeMillis: Long = DEFAULT_RESUME_REFRESH_INTERVAL_MILLIS) {
+        val state = _uiState.value
+        if (state.isRefreshing || activeRefreshJob?.isActive == true || state.sessionExpired) return
+        val elapsed = clockMillis() - lastRefreshAttemptMillis
+        if (elapsed in 0 until maxAgeMillis) return
+        refresh(forceRefresh = true)
+    }
+
     fun refresh(forceRefresh: Boolean = true) {
-        viewModelScope.launch {
+        if (_uiState.value.isRefreshing || activeRefreshJob?.isActive == true) {
+            if (!forceRefresh) return
+            activeRefreshJob?.cancel()
+        }
+        lastRefreshAttemptMillis = clockMillis()
+        activeRefreshJob = viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(
                     isRefreshing = true,
@@ -174,5 +197,9 @@ class DashboardViewModel(
 
     fun dismissError() {
         _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    companion object {
+        const val DEFAULT_RESUME_REFRESH_INTERVAL_MILLIS = 15_000L
     }
 }

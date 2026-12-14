@@ -53,7 +53,7 @@ import id.monev.widget.domain.model.DashboardSnapshot
 import id.monev.widget.domain.model.DayStatus
 import id.monev.widget.domain.repository.ThemePreferences
 import id.monev.widget.domain.scheduler.WidgetUpdater
-import id.monev.widget.worker.MonevNotificationHelper
+import id.monev.widget.worker.WidgetSyncWorker
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -458,49 +458,8 @@ class RefreshWidgetActionCallback : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters,
     ) {
-        val repo = WidgetDependenciesBridge.getMonevRepositoryOrNull(context)
-        if (repo != null) {
-            val hasSession = try {
-                repo.hasValidSession()
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
-                false
-            }
-            if (hasSession) {
-                val snapshot = try {
-                    repo.refreshSnapshot(forceRefresh = true).getOrNull()
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (_: Throwable) {
-                    null
-                }
-                if (snapshot != null &&
-                    !snapshot.isFromCache &&
-                    (snapshot.isTodayHoliday ||
-                        (snapshot.hasCheckedInToday && snapshot.today?.status != DayStatus.NEEDS_REVISION))
-                ) {
-                    WidgetDependenciesBridge.getReminderScheduler(context).cancelTodayRetries()
-                    val notifier = MonevNotificationHelper(context)
-                    notifier.cancelAttendanceReminder()
-                    val todayStr = snapshot.today?.date ?: LocalDate.now(
-                        WidgetThemeAssets.resolveParticipantZoneId(snapshot.profile.provinceCode),
-                    ).toString()
-                    if (!snapshot.isTodayHoliday &&
-                        snapshot.today?.status != DayStatus.HOLIDAY &&
-                        snapshot.hasCheckedInToday &&
-                        notifier.shouldCelebrateCheckIn(todayStr)
-                    ) {
-                        notifier.showAttendanceSuccessNotification(todayStr, snapshot.currentStreak)
-                    }
-                }
-            }
-        }
-        try {
-            WidgetDependenciesBridge.getWidgetUpdater(context).updateAllWidgets()
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (_: Throwable) {
+        val updatedAll = WidgetSyncWorker.performQuietSync(context = context, forceRefresh = true)
+        if (!updatedAll) {
             MonevWidget().update(context, glanceId)
         }
     }
