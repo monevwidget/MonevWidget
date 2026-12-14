@@ -24,6 +24,7 @@ import id.monev.widget.domain.scheduler.GroupReminderScheduler
 import id.monev.widget.domain.usecase.BuddyGroupCode
 import id.monev.widget.domain.usecase.BuddyInvite
 import id.monev.widget.domain.usecase.BuddyStatusLogic
+import id.monev.widget.domain.usecase.BuddyStatusPayload
 import id.monev.widget.domain.usecase.MonevStatsCalculator
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -69,7 +70,8 @@ class BuddyRepositoryImpl(
         val activeTheme = activeThemeId(prefs)
         val registered = apiClient.register(cleanName, supportingLicense(prefs), proofFor(prefs), activeTheme)
 
-        store.saveCredentials(BuddyCredentials(handle = registered.handle, secret = registered.secret))
+        val credentials = BuddyCredentials(handle = registered.handle, secret = registered.secret)
+        store.saveCredentials(credentials)
         store.saveLastPushed(null)
         store.saveNotifyGroupIds(emptySet())
         store.saveLastGroupAlertSlot(null)
@@ -82,6 +84,22 @@ class BuddyRepositoryImpl(
             maxOwnedGroups = registered.maxOwnedGroups,
         )
         publish(BuddyState(profile = profile, groups = emptyList(), notifyGroupIds = emptySet(), lastSyncedEpochMillis = clockMillis()))
+        val cachedSnapshot = try {
+            cachedDashboardProvider()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            null
+        }
+        if (cachedSnapshot != null) {
+            try {
+                pushStatusInternal(credentials, cachedSnapshot, registered.themeId)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                // Enabling succeeded; status can sync on the next dashboard or group refresh.
+            }
+        }
         profile
     }
 
@@ -146,7 +164,14 @@ class BuddyRepositoryImpl(
         val credentials = requireCredentials()
         syncProfileIfNeeded(credentials)
         val groupDto = authorized { apiClient.createGroup(credentials, cleanName) }
-        val group = groupDto.toDomain()
+        val group = store.getLastPushed()?.let { lastPushed ->
+            groupDto.toDomain().withSelfStatus(
+                selfHandle = credentials.handle,
+                payload = lastPushed,
+                updatedAtIso = Instant.ofEpochMilli(clockMillis()).toString(),
+                onlyIfUnknown = true,
+            )
+        } ?: groupDto.toDomain()
         val current = state.value
         val updatedGroups = listOf(group) + current.groups.filterNot { it.groupId == group.groupId }
         publish(current.copy(groups = updatedGroups, lastSyncedEpochMillis = clockMillis()))
@@ -238,6 +263,15 @@ class BuddyRepositoryImpl(
             )
         }
         store.saveLastPushed(payload)
+        val current = state.value
+        if (current.groups.isNotEmpty()) {
+            val nowIso = Instant.ofEpochMilli(clockMillis()).toString()
+            publish(
+                current.copy(
+                    groups = current.groups.map { it.withSelfStatus(credentials.handle, payload, nowIso) },
+                ),
+            )
+        }
         return true
     }
 
@@ -345,6 +379,28 @@ class BuddyRepositoryImpl(
         statusDate = status?.date,
         streak = status?.streak ?: 0,
         updatedAtIso = status?.updatedAt,
+    )
+
+    private fun BuddyGroup.withSelfStatus(
+        selfHandle: String,
+        payload: BuddyStatusPayload,
+        updatedAtIso: String,
+        onlyIfUnknown: Boolean = false,
+    ): BuddyGroup = copy(
+        members = members.map { member ->
+            val shouldUpdate = member.handle == selfHandle && (!onlyIfUnknown || member.status == FriendStatus.UNKNOWN)
+            if (shouldUpdate) {
+                member.copy(
+                    themeId = payload.themeId,
+                    status = payload.status,
+                    statusDate = payload.date,
+                    streak = payload.streak,
+                    updatedAtIso = updatedAtIso,
+                )
+            } else {
+                member
+            }
+        },
     )
 
     private fun publish(next: BuddyState): BuddyState {

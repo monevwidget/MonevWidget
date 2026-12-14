@@ -77,16 +77,17 @@ class BuddyStatusLogicTest {
     }
 
     @Test
-    fun `only sends changes including cat theme updates and never a plain not-filled report`() {
+    fun `sends any changed report including initial and new-day NOT_FILLED while skipping duplicates`() {
         val notFilled = BuddyStatusPayload("2026-12-09", FriendStatus.NOT_FILLED, 4, "default_cat")
         val filled = BuddyStatusPayload("2026-12-09", FriendStatus.FILLED, 5, "default_cat")
 
-        // A plain "not filled yet" is silence unless the cat theme changed.
-        assertFalse(BuddyStatusLogic.shouldPush(notFilled, null))
-        assertFalse(BuddyStatusLogic.shouldPush(notFilled, filled.copy(date = "2026-12-08")))
-        assertTrue(BuddyStatusLogic.shouldPush(notFilled.copy(themeId = "moci"), filled.copy(date = "2026-12-08")))
-        // First real report of the day, and a change within the day.
-        assertTrue(BuddyStatusLogic.shouldPush(filled, null))
+        // First report of a new day (even NOT_FILLED) is sent so groups show "Belum absen" instead of "Belum ada kabar".
+        assertTrue(BuddyStatusLogic.shouldPush(notFilled, null))
+        assertTrue(BuddyStatusLogic.shouldPush(notFilled, filled.copy(date = "2026-12-08")))
+        assertFalse(BuddyStatusLogic.shouldPush(notFilled, notFilled))
+        assertTrue(BuddyStatusLogic.shouldPush(notFilled.copy(themeId = "moci"), notFilled))
+        // Status transitions and theme changes within the day are sent once.
+        assertTrue(BuddyStatusLogic.shouldPush(filled, notFilled))
         assertTrue(BuddyStatusLogic.shouldPush(filled, filled.copy(status = FriendStatus.REVISION)))
         assertTrue(BuddyStatusLogic.shouldPush(filled.copy(themeId = "chlowie"), filled))
         // Identical report is skipped.
