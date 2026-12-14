@@ -198,4 +198,45 @@ class FriendsViewModelTest {
         assertFalse(viewModel.uiState.value.isWorkDay)
         assertEquals("Asia/Makassar", viewModel.uiState.value.zoneId.id)
     }
+
+    @Test
+    fun `refreshIfDue respects cooldown and syncOwnAttendance updates own status before refreshing groups`() = runTest(dispatcher) {
+        var nowMillis = 500_000L
+        val snapshot = DashboardSnapshot(
+            profile = ParticipantProfile(
+                id = "1",
+                fullName = "P",
+                startDate = "2026-11-16",
+                endDate = "2027-05-15",
+                participantStatus = "ACTIVE",
+                provinceCode = "31",
+            ),
+            hasCheckedInToday = true,
+        )
+        val monevRepo = FakeMonevRepository(initialSnapshot = snapshot)
+        val buddy = ScriptedBuddyRepository(
+            BuddyState(profile = BuddyProfile("ABCD2345", "Rizki")),
+        )
+        val viewModel = FriendsViewModel(buddy, monevRepo, clockMillis = { nowMillis })
+        runCurrent()
+        assertEquals(listOf("refresh"), buddy.calls)
+        assertFalse(viewModel.uiState.value.isRefreshing)
+        assertFalse(viewModel.uiState.value.isWorking)
+
+        // Opening Tracking Grup within 15s skips duplicate sync.
+        nowMillis += 4_000L
+        viewModel.refreshIfDue()
+        runCurrent()
+        assertEquals(listOf("refresh"), buddy.calls)
+        assertNull(monevRepo.lastForceRefreshArg)
+
+        // Returning after cooldown triggers both stale own attendance sync and group refresh.
+        nowMillis += FriendsViewModel.DEFAULT_AUTO_REFRESH_INTERVAL_MILLIS
+        viewModel.refreshIfDue()
+        runCurrent()
+        assertEquals(listOf("refresh", "refresh"), buddy.calls)
+        assertEquals(false, monevRepo.lastForceRefreshArg)
+        assertFalse(viewModel.uiState.value.isRefreshing)
+        assertFalse(viewModel.uiState.value.isWorking)
+    }
 }

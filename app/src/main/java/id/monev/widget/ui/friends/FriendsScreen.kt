@@ -12,6 +12,7 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -52,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,6 +74,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.monev.widget.R
 import id.monev.widget.domain.repository.BuddyGroup
@@ -125,6 +129,14 @@ fun FriendsScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    LaunchedEffect(Unit) {
+        viewModel.refreshIfDue()
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshIfDue()
+    }
+
     LaunchedEffect(uiState.message) {
         val message = uiState.message
         if (!message.isNullOrBlank()) {
@@ -138,7 +150,7 @@ fun FriendsScreen(
         snackbarHostState = snackbarHostState,
         actions = FriendsActions(
             onNavigateBack = onNavigateBack,
-            onRefresh = viewModel::refresh,
+            onRefresh = { viewModel.refresh(syncOwnAttendance = true) },
             onEnable = viewModel::enable,
             onCreateGroup = viewModel::createGroup,
             onJoinGroup = viewModel::joinGroup,
@@ -190,8 +202,9 @@ internal fun FriendsContent(
                 },
                 actions = {
                     if (uiState.buddy.isEnabled) {
-                        IconButton(onClick = actions.onRefresh, enabled = !uiState.isWorking) {
-                            if (uiState.isWorking) {
+                        val busy = uiState.isWorking || uiState.isRefreshing
+                        IconButton(onClick = actions.onRefresh, enabled = !busy) {
+                            if (busy) {
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                             } else {
                                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.friends_refresh))
@@ -202,13 +215,19 @@ internal fun FriendsContent(
             )
         },
     ) { innerPadding ->
-        LazyColumn(
+        FriendsScrollContainer(
+            enablePullToRefresh = profile != null,
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = actions.onRefresh,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = MonevSpacing.Lg, vertical = MonevSpacing.Md),
-            verticalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = MonevSpacing.Lg, vertical = MonevSpacing.Md),
+                verticalArrangement = Arrangement.spacedBy(MonevSpacing.Md),
+            ) {
             if (profile == null) {
                 item(key = "consent_hero") { ConsentHero(themeId = themeId, animate = animate) }
                 item(key = "consent_form") {
@@ -265,6 +284,7 @@ internal fun FriendsContent(
                     LeaveSection(enabled = !uiState.isWorking, onLeave = { confirmDisable = true })
                 }
             }
+        }
         }
     }
 
@@ -886,6 +906,29 @@ private fun LeaveSection(enabled: Boolean, onLeave: () -> Unit) {
             modifier = Modifier.heightIn(min = MonevSpacing.TouchTarget),
         ) {
             Text(stringResource(R.string.friends_leave_action))
+        }
+    }
+}
+
+@Composable
+private fun FriendsScrollContainer(
+    enablePullToRefresh: Boolean,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    if (enablePullToRefresh) {
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = modifier,
+        ) {
+            content()
+        }
+    } else {
+        Box(modifier = modifier) {
+            content()
         }
     }
 }

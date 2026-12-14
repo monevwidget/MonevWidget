@@ -294,7 +294,7 @@ class MonevRepositoryImpl(
     )
 
     companion object {
-        const val DEFAULT_CACHE_FRESHNESS_MILLIS = 5 * 60 * 1000L
+        const val DEFAULT_CACHE_FRESHNESS_MILLIS = 60 * 1000L
         private const val DEFAULT_FALLBACK_RANGE_DAYS = 30L
         private val INACTIVE_ERROR_CODES = listOf(
             "PARTICIPANT_INACTIVE",

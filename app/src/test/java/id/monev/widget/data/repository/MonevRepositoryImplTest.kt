@@ -225,6 +225,49 @@ class MonevRepositoryImplTest {
         assertNotNull(repository.getCachedSnapshot())
     }
 
+    @Test
+    fun `default freshness serves cache within one minute and refetches after expiration`() = runTest {
+        assertEquals(60_000L, MonevRepositoryImpl.DEFAULT_CACHE_FRESHNESS_MILLIS)
+        repository.saveAuthSession(createValidJwt(), "cookie=1", "Agent/1")
+        val homeCalls = AtomicInteger(0)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                return when {
+                    path == "/api/v1/users/me" -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":{"id":"p-cache","name":"Dina","internship_start_date":"2026-12-01","internship_end_date":"2026-12-31","participant_status":{"active_internship":true}}}""",
+                    )
+                    path == "/api/v1/users/me/home" -> {
+                        val call = homeCalls.incrementAndGet()
+                        MockResponse().setResponseCode(200).setBody(
+                            """{"data":{"date":"2026-12-08","has_attendance":${call > 1},"is_holiday":false,"is_scheduled_off_day":false}}""",
+                        )
+                    }
+                    path.startsWith("/api/v1/holidays") ||
+                        path.startsWith("/api/v1/attendances") ||
+                        path.startsWith("/api/v1/daily-logs") ->
+                        MockResponse().setResponseCode(200).setBody("""{"data":[],"page":1,"page_size":100}""")
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+
+        val initial = repository.refreshSnapshot(forceRefresh = false).getOrThrow()
+        assertFalse(initial.isFromCache)
+        assertFalse(initial.hasCheckedInToday)
+
+        nowMillis += 30_000L
+        val cached = repository.refreshSnapshot(forceRefresh = false).getOrThrow()
+        assertTrue(cached.isFromCache)
+        assertEquals(1, homeCalls.get())
+
+        nowMillis += 31_000L
+        val refreshed = repository.refreshSnapshot(forceRefresh = false).getOrThrow()
+        assertFalse(refreshed.isFromCache)
+        assertTrue(refreshed.hasCheckedInToday)
+        assertEquals(2, homeCalls.get())
+    }
+
     private fun createValidJwt(): String {
         val exp = (nowMillis / 1000L) + 3600L
         val header = Base64.getUrlEncoder().withoutPadding().encodeToString("""{"alg":"HS256"}""".toByteArray())

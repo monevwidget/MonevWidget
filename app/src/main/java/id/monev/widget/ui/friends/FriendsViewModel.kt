@@ -8,6 +8,7 @@ import id.monev.widget.domain.repository.BuddyState
 import id.monev.widget.domain.repository.MonevRepository
 import id.monev.widget.domain.usecase.MonevStatsCalculator
 import java.time.ZoneId
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 data class FriendsUiState(
     val buddy: BuddyState = BuddyState(),
     val isWorking: Boolean = false,
+    val isRefreshing: Boolean = false,
     val message: String? = null,
     /** False on a holiday or scheduled off day, when nudging a member would only be noise. */
     val isWorkDay: Boolean = true,
@@ -28,10 +30,12 @@ data class FriendsUiState(
 class FriendsViewModel(
     private val buddyRepository: BuddyRepository,
     private val monevRepository: MonevRepository,
+    private val clockMillis: () -> Long = { System.currentTimeMillis() },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FriendsUiState(buddy = BuddyState()))
     val uiState: StateFlow<FriendsUiState> = _uiState.asStateFlow()
+    private var lastRefreshAttemptMillis: Long = 0L
 
     init {
         viewModelScope.launch {
@@ -55,11 +59,54 @@ class FriendsViewModel(
         }
     }
 
-    fun refresh() {
-        launchUnitWork { buddyRepository.refresh().map { } }
+    /**
+     * Refreshes group member statuses; when [syncOwnAttendance] is true, also syncs stale own
+     * Monev attendance first so friends see our up-to-date status immediately.
+     */
+    fun refresh(syncOwnAttendance: Boolean = false) {
+        viewModelScope.launch {
+            if (_uiState.value.isRefreshing || _uiState.value.isWorking) return@launch
+            val state = buddyRepository.getState()
+            if (!state.isEnabled && !_uiState.value.buddy.isEnabled) return@launch
+            lastRefreshAttemptMillis = clockMillis()
+            _uiState.update { it.copy(isRefreshing = true, message = null) }
+            if (syncOwnAttendance && runCatching { monevRepository.hasValidSession() }.getOrDefault(false)) {
+                try {
+                    monevRepository.refreshSnapshot(forceRefresh = false)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    // Own attendance sync is best-effort here; group refresh should still run.
+                }
+            }
+            val latestSnapshot = runCatching { monevRepository.getCachedSnapshot() }.getOrNull()
+            if (latestSnapshot != null) {
+                _uiState.update {
+                    it.copy(
+                        isWorkDay = !latestSnapshot.isTodayHoliday,
+                        zoneId = MonevStatsCalculator.resolveZoneId(latestSnapshot.profile.provinceCode),
+                    )
+                }
+            }
+            buddyRepository.refresh()
+                .onSuccess { _uiState.update { it.copy(isRefreshing = false) } }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isRefreshing = false, message = friendlyMessage(error)) }
+                }
+        }
+    }
+
+    /** Auto-refreshes when returning to Tracking Grup after [maxAgeMillis]. */
+    fun refreshIfDue(maxAgeMillis: Long = DEFAULT_AUTO_REFRESH_INTERVAL_MILLIS) {
+        val state = _uiState.value
+        if (state.isRefreshing || state.isWorking || !state.buddy.isEnabled) return
+        val elapsed = clockMillis() - lastRefreshAttemptMillis
+        if (elapsed in 0 until maxAgeMillis) return
+        refresh(syncOwnAttendance = true)
     }
 
     fun enable(nickname: String) {
+        lastRefreshAttemptMillis = clockMillis()
         launchUnitWork(successMessage = "Tracking Grup aktif.") {
             buddyRepository.enable(nickname).map { }
         }
@@ -125,6 +172,8 @@ class FriendsViewModel(
     }
 
     companion object {
+        const val DEFAULT_AUTO_REFRESH_INTERVAL_MILLIS = 15_000L
+
         fun friendlyMessage(error: Throwable): String {
             val api = error as? BuddyApiException
                 ?: return error.message?.takeIf { it.isNotBlank() } ?: "Terjadi kesalahan."
