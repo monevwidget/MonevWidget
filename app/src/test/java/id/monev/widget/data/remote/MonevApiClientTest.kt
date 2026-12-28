@@ -100,6 +100,8 @@ class MonevApiClientTest {
         assertEquals("POST", refreshReq.method)
         assertEquals("/api/v1/auth/refresh", refreshReq.path)
         assertNull(refreshReq.getHeader("Authorization"))
+        assertEquals("https://monev.maganghub.kemnaker.go.id", refreshReq.getHeader("Origin"))
+        assertEquals("https://monev.maganghub.kemnaker.go.id/", refreshReq.getHeader("Referer"))
         assertEquals("refresh_cookie=xyz; cf_clearance=abc", refreshReq.getHeader("Cookie"))
         assertEquals("MonevWebView/1.0", refreshReq.getHeader("User-Agent"))
 
@@ -314,11 +316,319 @@ class MonevApiClientTest {
         assertEquals("88", holidays[0].attachmentFileId)
     }
 
-    private fun createClient(): MonevApiClient = MonevApiClient(
+    @Test
+    fun `persists rotated Set-Cookie headers from refresh and API responses while preserving userHash`() = runTest {
+        val expiringJwt = createJwt(expEpochSeconds = nowEpochSeconds + 10)
+        val freshJwt = createJwt(expEpochSeconds = nowEpochSeconds + 3600)
+        sessionStore.saveSession(
+            accessToken = expiringJwt,
+            cookieHeader = "refresh_token=old_rt; cf_clearance=cf1; obsolete=gone",
+            userAgent = "Agent/1",
+        )
+        sessionStore.saveUserHash("hash-123")
+
+        val cookieSync = FakeCookieSync()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .addHeader("Set-Cookie", "refresh_token=new_rt; Path=/; HttpOnly; Secure")
+                .addHeader("Set-Cookie", "obsolete=; Max-Age=0; Path=/")
+                .setBody("""{"access_token":"$freshJwt"}"""),
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .addHeader("Set-Cookie", "acw_tc=acw_new; Path=/")
+                .setBody("""{"data":{"id":"u-1","name":"Budi"}}"""),
+        )
+
+        val client = createClient(cookieSync = cookieSync)
+        val me = client.getMe()
+
+        assertEquals("Budi", me.name)
+        assertEquals(freshJwt, sessionStore.getSession()?.accessToken)
+        assertEquals("hash-123", sessionStore.getSession()?.userHash)
+        assertEquals(
+            "refresh_token=new_rt; cf_clearance=cf1; acw_tc=acw_new",
+            sessionStore.getSession()?.cookieHeader,
+        )
+        assertEquals(2, cookieSync.writes.size)
+        assertTrue(cookieSync.writes[0].first.endsWith("/api/v1/auth/refresh"))
+        assertTrue(cookieSync.writes[1].first.endsWith("/api/v1/users/me"))
+    }
+
+    @Test
+    fun `applies Set-Cookie deletions for expired Expires attribute`() {
+        val updated = SessionCookieHelper.applySetCookies(
+            currentCookieHeader = "a=1; b=2; c=3",
+            setCookieHeaders = listOf(
+                "b=deleted; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/",
+                "c=updated=val; Path=/",
+                "d=4; Path=/",
+            ),
+            nowEpochSeconds = nowEpochSeconds,
+        )
+        assertEquals("a=1; c=updated=val; d=4", updated)
+    }
+
+    @Test
+    fun `retries refresh with browser cookies when stored cookie fails with 401`() = runTest {
+        val staleJwt = createJwt(expEpochSeconds = nowEpochSeconds + 600)
+        val freshJwt = createJwt(expEpochSeconds = nowEpochSeconds + 3600)
+        sessionStore.saveSession(staleJwt, "refresh_token=stale_rt; cf_clearance=cf1", "Agent/1")
+
+        val cookieSync = FakeCookieSync(browserCookies = "refresh_token=browser_rt; cf_clearance=cf2")
+        val refreshCookieHeaders = mutableListOf<String?>()
+
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                return when (request.path) {
+                    "/api/v1/auth/refresh" -> {
+                        val cookie = request.getHeader("Cookie")
+                        refreshCookieHeaders.add(cookie)
+                        if (cookie?.contains("refresh_token=browser_rt") == true) {
+                            MockResponse()
+                                .setResponseCode(200)
+                                .addHeader("Set-Cookie", "refresh_token=rotated_rt; Path=/")
+                                .setBody("""{"access_token":"$freshJwt"}""")
+                        } else {
+                            MockResponse().setResponseCode(401).setBody("""{"code":401}""")
+                        }
+                    }
+
+                    "/api/v1/users/me" -> {
+                        if (request.getHeader("Authorization") == "Bearer $freshJwt") {
+                            MockResponse().setResponseCode(200).setBody("""{"data":{"id":"u-1","name":"Siti"}}""")
+                        } else {
+                            MockResponse().setResponseCode(401).setBody("""{"code":401}""")
+                        }
+                    }
+
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+
+        val client = createClient(cookieSync = cookieSync)
+        val me = client.getMe()
+
+        assertEquals("Siti", me.name)
+        assertEquals(2, refreshCookieHeaders.size)
+        assertTrue(refreshCookieHeaders[0]?.contains("refresh_token=stale_rt") == true)
+        assertTrue(refreshCookieHeaders[1]?.contains("refresh_token=browser_rt") == true)
+        assertEquals("refresh_token=rotated_rt; cf_clearance=cf2", sessionStore.getSession()?.cookieHeader)
+    }
+
+    @Test
+    fun `recovers via silent WebView refresher when POST auth refresh returns 401`() = runTest {
+        val staleJwt = createJwt(expEpochSeconds = nowEpochSeconds + 600)
+        val webViewJwt = createJwt(expEpochSeconds = nowEpochSeconds + 3600)
+        sessionStore.saveSession(staleJwt, "refresh_token=old", "OldAgent/1")
+        sessionStore.saveUserHash("keep-me")
+
+        val refresher = FakeSilentRefresher(
+            SilentRefreshResult.Refreshed(
+                accessToken = webViewJwt,
+                cookieHeader = "refresh_token=from_wv; cf_clearance=cf_wv",
+                userAgent = "WebViewAgent/2",
+            ),
+        )
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                return when (request.path) {
+                    "/api/v1/auth/refresh" -> MockResponse().setResponseCode(401).setBody("""{"code":401}""")
+                    "/api/v1/users/me" -> {
+                        if (request.getHeader("Authorization") == "Bearer $webViewJwt" &&
+                            request.getHeader("Cookie")?.contains("cf_clearance=cf_wv") == true
+                        ) {
+                            MockResponse().setResponseCode(200).setBody("""{"data":{"id":"u-1","name":"Dina"}}""")
+                        } else {
+                            MockResponse().setResponseCode(401).setBody("""{"code":401}""")
+                        }
+                    }
+
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+
+        val client = createClient(silentRefresher = refresher)
+        val me = client.getMe()
+
+        assertEquals("Dina", me.name)
+        assertEquals(1, refresher.calls)
+        assertEquals(webViewJwt, sessionStore.getSession()?.accessToken)
+        assertEquals("refresh_token=from_wv; cf_clearance=cf_wv", sessionStore.getSession()?.cookieHeader)
+        assertEquals("WebViewAgent/2", sessionStore.getSession()?.userAgent)
+        assertEquals("keep-me", sessionStore.getSession()?.userHash)
+    }
+
+    @Test
+    fun `clears session when silent WebView refresher requires interactive login`() = runTest {
+        val staleJwt = createJwt(expEpochSeconds = nowEpochSeconds + 600)
+        sessionStore.saveSession(staleJwt, "refresh_token=old", "Agent/1")
+        val refresher = FakeSilentRefresher(SilentRefreshResult.InteractiveLoginRequired)
+
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"code":401}"""))
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"code":401}"""))
+
+        val client = createClient(silentRefresher = refresher)
+        try {
+            client.getMe()
+            fail("Expected SessionExpiredException")
+        } catch (_: MonevException.SessionExpiredException) {
+            // expected
+        }
+
+        assertEquals(1, refresher.calls)
+        assertNull(sessionStore.getSession())
+    }
+
+    @Test
+    fun `preserves session and cools down when silent WebView refresher is unavailable`() = runTest {
+        val staleJwt = createJwt(expEpochSeconds = nowEpochSeconds + 600)
+        sessionStore.saveSession(staleJwt, "refresh_token=old", "Agent/1")
+        val refresher = FakeSilentRefresher(SilentRefreshResult.Unavailable("timeout"))
+
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"code":401}"""))
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"code":401}"""))
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"code":401}"""))
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"code":401}"""))
+
+        val client = createClient(silentRefresher = refresher)
+        try {
+            client.getMe()
+            fail("Expected SessionExpiredException")
+        } catch (_: MonevException.SessionExpiredException) {
+            // expected
+        }
+        assertEquals(staleJwt, sessionStore.getSession()?.accessToken)
+        assertEquals(1, refresher.calls)
+
+        // Within cooldown window: should not launch another hidden WebView.
+        nowEpochSeconds += 10
+        try {
+            client.getMe()
+            fail("Expected SessionExpiredException")
+        } catch (_: MonevException.SessionExpiredException) {
+            // expected
+        }
+        assertEquals(1, refresher.calls)
+        assertEquals(staleJwt, sessionStore.getSession()?.accessToken)
+    }
+
+    @Test
+    fun `preserves session when POST auth refresh returns 403`() = runTest {
+        val expiringJwt = createJwt(expEpochSeconds = nowEpochSeconds + 10)
+        sessionStore.saveSession(expiringJwt, "cf_clearance=expired", "Agent/1")
+        server.enqueue(MockResponse().setResponseCode(403).setBody("""{"message":"WAF blocked"}"""))
+
+        val client = createClient()
+        try {
+            client.getMe()
+            fail("Expected ApiException(403)")
+        } catch (e: MonevException.ApiException) {
+            assertEquals(403, e.statusCode)
+        }
+        assertEquals(expiringJwt, sessionStore.getSession()?.accessToken)
+    }
+
+    @Test
+    fun `recovers via silent WebView refresher on HTML Cloudflare 403 challenge`() = runTest {
+        val validJwt = createJwt(expEpochSeconds = nowEpochSeconds + 600)
+        val newJwt = createJwt(expEpochSeconds = nowEpochSeconds + 3600)
+        sessionStore.saveSession(validJwt, "cf_clearance=expired", "Agent/1")
+
+        val refresher = FakeSilentRefresher(
+            SilentRefreshResult.Refreshed(
+                accessToken = newJwt,
+                cookieHeader = "cf_clearance=fresh",
+                userAgent = "Agent/1",
+            ),
+        )
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                return if (request.getHeader("Cookie")?.contains("cf_clearance=fresh") == true) {
+                    MockResponse().setResponseCode(200).setBody("""{"data":{"id":"u-1","name":"Raka"}}""")
+                } else {
+                    MockResponse().setResponseCode(403).setBody("<!DOCTYPE html><html><title>Just a moment...</title></html>")
+                }
+            }
+        }
+
+        val client = createClient(silentRefresher = refresher)
+        assertEquals("Raka", client.getMe().name)
+        assertEquals(1, refresher.calls)
+    }
+
+    @Test
+    fun `does not launch silent WebView refresher on JSON API 403 error`() = runTest {
+        val validJwt = createJwt(expEpochSeconds = nowEpochSeconds + 600)
+        sessionStore.saveSession(validJwt, "cf_clearance=ok", "Agent/1")
+        val refresher = FakeSilentRefresher(
+            SilentRefreshResult.Refreshed(validJwt, "cf_clearance=other", "Agent/1"),
+        )
+        server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error_code":"FORBIDDEN","message":"Denied"}"""))
+
+        val client = createClient(silentRefresher = refresher)
+        try {
+            client.getMe()
+            fail("Expected ApiException(403)")
+        } catch (e: MonevException.ApiException) {
+            assertEquals(403, e.statusCode)
+        }
+        assertEquals(0, refresher.calls)
+        assertEquals(validJwt, sessionStore.getSession()?.accessToken)
+    }
+
+    @Test
+    fun `falls back to silent WebView refresher when refresh endpoint returns a still-rejected token`() = runTest {
+        val oldJwt = createJwt(expEpochSeconds = nowEpochSeconds + 600)
+        val badRefreshedJwt = createJwt(expEpochSeconds = nowEpochSeconds + 1200)
+        val goodWebViewJwt = createJwt(expEpochSeconds = nowEpochSeconds + 3600)
+        sessionStore.saveSession(oldJwt, "refresh_token=old", "Agent/1")
+
+        val refresher = FakeSilentRefresher(
+            SilentRefreshResult.Refreshed(
+                accessToken = goodWebViewJwt,
+                cookieHeader = "refresh_token=good",
+                userAgent = "Agent/1",
+            ),
+        )
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                return when (request.path) {
+                    "/api/v1/auth/refresh" -> MockResponse().setResponseCode(200).setBody("""{"access_token":"$badRefreshedJwt"}""")
+                    "/api/v1/users/me" -> {
+                        if (request.getHeader("Authorization") == "Bearer $goodWebViewJwt") {
+                            MockResponse().setResponseCode(200).setBody("""{"data":{"id":"u-1","name":"Eka"}}""")
+                        } else {
+                            MockResponse().setResponseCode(401).setBody("""{"code":401}""")
+                        }
+                    }
+
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+
+        val client = createClient(silentRefresher = refresher)
+        assertEquals("Eka", client.getMe().name)
+        assertEquals(1, refresher.calls)
+        assertEquals(goodWebViewJwt, sessionStore.getSession()?.accessToken)
+    }
+
+    private fun createClient(
+        cookieSync: SessionCookieSync = NoOpSessionCookieSync,
+        silentRefresher: SilentSessionRefresher = NoOpSilentSessionRefresher,
+    ): MonevApiClient = MonevApiClient(
         sessionStore = sessionStore,
         okHttpClient = OkHttpClient(),
         baseUrl = server.url("/api/v1").toString(),
         epochSecondsProvider = { nowEpochSeconds },
+        frontendBaseUrl = "https://monev.maganghub.kemnaker.go.id",
+        cookieSync = cookieSync,
+        silentSessionRefresher = silentRefresher,
     )
 
     private fun createJwt(expEpochSeconds: Long): String {
@@ -340,6 +650,18 @@ class MonevApiClientTest {
             session = session?.copy(accessToken = accessToken)
         }
 
+        override fun updateSessionTokens(
+            accessToken: String?,
+            cookieHeader: String?,
+            userAgent: String?,
+        ) {
+            session = session?.copy(
+                accessToken = accessToken ?: session!!.accessToken,
+                cookieHeader = cookieHeader ?: session!!.cookieHeader,
+                userAgent = userAgent ?: session!!.userAgent,
+            )
+        }
+
         override fun getSession(): AuthSession? = session
 
         override fun saveUserHash(userHash: String) {
@@ -350,6 +672,29 @@ class MonevApiClientTest {
 
         override fun clear() {
             session = null
+        }
+    }
+
+    private class FakeCookieSync(
+        private val browserCookies: String = "",
+    ) : SessionCookieSync {
+        val writes = mutableListOf<Pair<String, List<String>>>()
+
+        override fun readBrowserCookies(vararg urls: String): String = browserCookies
+
+        override fun writeSetCookies(url: String, setCookies: List<String>) {
+            writes.add(url to setCookies)
+        }
+    }
+
+    private class FakeSilentRefresher(
+        private val result: SilentRefreshResult,
+    ) : SilentSessionRefresher {
+        var calls = 0
+
+        override suspend fun refreshSession(failedToken: String): SilentRefreshResult {
+            calls++
+            return result
         }
     }
 }

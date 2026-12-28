@@ -27,8 +27,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 /**
  * HTTP client for the Monev MagangHub Kemnaker REST API.
  *
- * Handles WAF cookie + User-Agent forwarding, proactive JWT expiry checks (`exp <= now + 60`),
- * single-flight synchronized `POST /auth/refresh` (without `Authorization` header), and 401 retry-once.
+ * Handles WAF cookie + User-Agent forwarding, `Set-Cookie` rotation persistence,
+ * proactive JWT expiry checks (`exp <= now + 60`), single-flight synchronized
+ * `POST /auth/refresh` (without `Authorization` header), optional WebView SSO
+ * silent re-auth fallback, and 401 retry-once.
  */
 class MonevApiClient(
     private val sessionStore: SessionStore,
@@ -37,6 +39,8 @@ class MonevApiClient(
     private val json: Json = DEFAULT_JSON,
     private val epochSecondsProvider: () -> Long = { System.currentTimeMillis() / 1000L },
     frontendBaseUrl: String = DEFAULT_FRONTEND_URL,
+    private val cookieSync: SessionCookieSync = NoOpSessionCookieSync,
+    private val silentSessionRefresher: SilentSessionRefresher = NoOpSilentSessionRefresher,
 ) {
     private val normalizedFrontendUrl: String = frontendBaseUrl.trimEnd('/')
 
@@ -47,7 +51,17 @@ class MonevApiClient(
      */
     private val writeClient: OkHttpClient by lazy { okHttpClient.newBuilder().retryOnConnectionFailure(false).build() }
     private val normalizedBaseUrl: String = baseUrl.trimEnd('/')
+    private val apiOriginUrl: String by lazy {
+        val parsed = normalizedBaseUrl.toHttpUrl()
+        val defaultPort = if (parsed.isHttps) 443 else 80
+        if (parsed.port == defaultPort) {
+            "${parsed.scheme}://${parsed.host}"
+        } else {
+            "${parsed.scheme}://${parsed.host}:${parsed.port}"
+        }
+    }
     private val refreshMutex = Mutex()
+    private var lastSilentUnavailableEpochSeconds: Long? = null
 
     suspend fun getMe(): UserProfileDto {
         val url = endpointUrl("users", "me")
@@ -255,8 +269,11 @@ class MonevApiClient(
         val httpClient = if (jsonBody == null) okHttpClient else writeClient
 
         var activeToken = initialSession.accessToken
+        var triedSilentWebView = false
         if (isJwtExpiringSoon(activeToken)) {
-            activeToken = refreshAccessToken(failedToken = activeToken)
+            val proactive = refreshAccessToken(failedToken = activeToken)
+            activeToken = proactive.accessToken
+            triedSilentWebView = proactive.usedSilentWebView
         }
 
         val currentSession = sessionStore.getSession() ?: initialSession
@@ -264,14 +281,49 @@ class MonevApiClient(
             buildRequest(url, activeToken, currentSession, jsonBody, extraHeaders),
             NETWORK_ERROR_MESSAGE,
         )
-        if (firstResponse.code == 401) {
-            val refreshedToken = refreshAccessToken(failedToken = activeToken)
+        persistResponseCookies(url, firstResponse.setCookies)
+
+        if (firstResponse.code == 401 || (!triedSilentWebView && isWafChallenge403(firstResponse))) {
+            val refreshOutcome = if (firstResponse.code == 401) {
+                refreshAccessToken(failedToken = activeToken, allowSilentWebView = !triedSilentWebView)
+            } else {
+                refreshAccessToken(
+                    failedToken = activeToken,
+                    forceSilentWebView = true,
+                    allowSilentWebView = true,
+                    fallbackResponse = firstResponse,
+                )
+            }
+            triedSilentWebView = triedSilentWebView || refreshOutcome.usedSilentWebView
             val refreshedSession = sessionStore.getSession() ?: currentSession
             val retryResponse = httpClient.executeSuspended(
-                buildRequest(url, refreshedToken, refreshedSession, jsonBody, extraHeaders),
+                buildRequest(url, refreshOutcome.accessToken, refreshedSession, jsonBody, extraHeaders),
                 NETWORK_ERROR_MESSAGE,
             )
+            persistResponseCookies(url, retryResponse.setCookies)
+
             if (retryResponse.code == 401) {
+                if (!triedSilentWebView) {
+                    val silentOutcome = refreshAccessToken(
+                        failedToken = refreshOutcome.accessToken,
+                        forceSilentWebView = true,
+                        allowSilentWebView = true,
+                    )
+                    val finalSession = sessionStore.getSession() ?: refreshedSession
+                    val finalResponse = httpClient.executeSuspended(
+                        buildRequest(url, silentOutcome.accessToken, finalSession, jsonBody, extraHeaders),
+                        NETWORK_ERROR_MESSAGE,
+                    )
+                    persistResponseCookies(url, finalResponse.setCookies)
+                    if (finalResponse.code == 401) {
+                        sessionStore.clear()
+                        throw MonevException.SessionExpiredException()
+                    }
+                    if (!finalResponse.isSuccessful) {
+                        throw parseApiException(finalResponse.code, finalResponse.body, finalResponse.requestId)
+                    }
+                    return finalResponse.body
+                }
                 sessionStore.clear()
                 throw MonevException.SessionExpiredException()
             }
@@ -287,48 +339,257 @@ class MonevApiClient(
         return firstResponse.body
     }
 
-    private suspend fun refreshAccessToken(failedToken: String): String = refreshMutex.withLock {
+    private data class RefreshOutcome(
+        val accessToken: String,
+        val usedSilentWebView: Boolean,
+    )
+
+    private suspend fun refreshAccessToken(
+        failedToken: String,
+        forceSilentWebView: Boolean = false,
+        allowSilentWebView: Boolean = true,
+        fallbackResponse: RawHttpResponse? = null,
+    ): RefreshOutcome = refreshMutex.withLock {
         val currentSession = sessionStore.getSession()
             ?: throw MonevException.SessionExpiredException()
 
-        if (currentSession.accessToken != failedToken && !isJwtExpiringSoon(currentSession.accessToken)) {
-            return@withLock currentSession.accessToken
+        if (!forceSilentWebView &&
+            currentSession.accessToken != failedToken &&
+            !isJwtExpiringSoon(currentSession.accessToken)
+        ) {
+            return@withLock RefreshOutcome(currentSession.accessToken, usedSilentWebView = false)
         }
 
-        val requestBuilder = Request.Builder()
-            .url(endpointUrl("auth", "refresh"))
-            .post(ByteArray(0).toRequestBody(null))
-            .header("Accept", "application/json")
-        if (currentSession.cookieHeader.isNotBlank()) {
-            requestBuilder.header("Cookie", currentSession.cookieHeader)
-        }
-        if (currentSession.userAgent.isNotBlank()) {
-            requestBuilder.header("User-Agent", currentSession.userAgent)
+        if (forceSilentWebView) {
+            return@withLock trySilentRefreshOrThrow(
+                currentSession = currentSession,
+                failedToken = failedToken,
+                fallbackResponse = fallbackResponse,
+            )
         }
 
-        val response = okHttpClient.executeSuspended(requestBuilder.build(), NETWORK_ERROR_MESSAGE)
-        when (response.code) {
-            in 200..299 -> {
-                val parsed = runCatching {
-                    json.decodeFromString(RefreshTokenResponse.serializer(), response.body)
-                }.getOrNull()
-                val newToken = parsed?.accessToken?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: parsed?.data?.accessToken?.trim()?.takeIf { it.isNotEmpty() }
-                if (newToken == null) {
-                    sessionStore.clear()
-                    throw MonevException.SessionExpiredException()
+        val refreshUrl = endpointUrl("auth", "refresh")
+        val browserCookies = readBrowserCookies(refreshUrl)
+        // Prefer the encrypted store first so a rotated cookie saved by OkHttp isn't clobbered by a stale browser copy.
+        val initialCookieHeader = SessionCookieHelper.mergeCookieStrings(browserCookies, currentSession.cookieHeader)
+
+        val firstRefreshResponse = executeRefreshPost(refreshUrl, initialCookieHeader, currentSession.userAgent)
+        val mergedAfterFirst = SessionCookieHelper.applySetCookies(
+            initialCookieHeader,
+            firstRefreshResponse.setCookies,
+            epochSecondsProvider(),
+        )
+        if (firstRefreshResponse.setCookies.isNotEmpty()) {
+            cookieSync.writeSetCookies(refreshUrl.toString(), firstRefreshResponse.setCookies)
+        }
+
+        if (firstRefreshResponse.code in 200..299) {
+            val newToken = parseRefreshedAccessToken(firstRefreshResponse.body)
+            if (newToken != null) {
+                lastSilentUnavailableEpochSeconds = null
+                sessionStore.updateSessionTokens(
+                    accessToken = newToken,
+                    cookieHeader = mergedAfterFirst,
+                )
+                return@withLock RefreshOutcome(newToken, usedSilentWebView = false)
+            }
+            if (allowSilentWebView) {
+                return@withLock trySilentRefreshOrThrow(
+                    currentSession = currentSession.copy(cookieHeader = mergedAfterFirst),
+                    failedToken = failedToken,
+                    fallbackResponse = null,
+                )
+            }
+            sessionStore.clear()
+            throw MonevException.SessionExpiredException()
+        }
+
+        if (firstRefreshResponse.code == 401 || firstRefreshResponse.code == 403) {
+            // If WebView's CookieManager has newer/different cookies (e.g. refreshed SSO/WAF cookie), retry once with those winning.
+            var lastResponse = firstRefreshResponse
+            var latestCookies = mergedAfterFirst
+            val browserOverlayCookies = SessionCookieHelper.mergeCookieStrings(currentSession.cookieHeader, browserCookies)
+            if (browserCookies.isNotBlank() && browserOverlayCookies != initialCookieHeader) {
+                val retryRefreshResponse = executeRefreshPost(refreshUrl, browserOverlayCookies, currentSession.userAgent)
+                val mergedAfterRetry = SessionCookieHelper.applySetCookies(
+                    browserOverlayCookies,
+                    retryRefreshResponse.setCookies,
+                    epochSecondsProvider(),
+                )
+                if (retryRefreshResponse.setCookies.isNotEmpty()) {
+                    cookieSync.writeSetCookies(refreshUrl.toString(), retryRefreshResponse.setCookies)
                 }
-                sessionStore.updateAccessToken(newToken)
-                newToken
+                if (retryRefreshResponse.code in 200..299) {
+                    val newToken = parseRefreshedAccessToken(retryRefreshResponse.body)
+                    if (newToken != null) {
+                        lastSilentUnavailableEpochSeconds = null
+                        sessionStore.updateSessionTokens(
+                            accessToken = newToken,
+                            cookieHeader = mergedAfterRetry,
+                        )
+                        return@withLock RefreshOutcome(newToken, usedSilentWebView = false)
+                    }
+                    lastResponse = retryRefreshResponse
+                    latestCookies = mergedAfterRetry
+                } else if (retryRefreshResponse.code == 401 || retryRefreshResponse.code == 403) {
+                    lastResponse = retryRefreshResponse
+                    latestCookies = mergedAfterRetry
+                } else {
+                    throw parseApiException(
+                        retryRefreshResponse.code,
+                        retryRefreshResponse.body,
+                        retryRefreshResponse.requestId,
+                    )
+                }
             }
 
-            401, 403 -> {
+            if (latestCookies != currentSession.cookieHeader && latestCookies.isNotBlank()) {
+                sessionStore.updateSessionTokens(cookieHeader = latestCookies)
+            }
+
+            if (allowSilentWebView) {
+                val fallback = if (lastResponse.code in 200..299) null else lastResponse
+                return@withLock trySilentRefreshOrThrow(
+                    currentSession = currentSession.copy(cookieHeader = latestCookies),
+                    failedToken = failedToken,
+                    fallbackResponse = fallback,
+                )
+            }
+            if (lastResponse.code == 403) {
+                throw parseApiException(lastResponse.code, lastResponse.body, lastResponse.requestId)
+            }
+            sessionStore.clear()
+            throw MonevException.SessionExpiredException()
+        }
+
+        throw parseApiException(
+            firstRefreshResponse.code,
+            firstRefreshResponse.body,
+            firstRefreshResponse.requestId,
+        )
+    }
+
+    private suspend fun executeRefreshPost(
+        refreshUrl: HttpUrl,
+        cookieHeader: String,
+        userAgent: String,
+    ): RawHttpResponse {
+        val requestBuilder = Request.Builder()
+            .url(refreshUrl)
+            .post(ByteArray(0).toRequestBody(null))
+            .header("Accept", "application/json")
+            .header("Origin", normalizedFrontendUrl)
+            .header("Referer", "$normalizedFrontendUrl/")
+        if (cookieHeader.isNotBlank()) {
+            requestBuilder.header("Cookie", cookieHeader)
+        }
+        if (userAgent.isNotBlank()) {
+            requestBuilder.header("User-Agent", userAgent)
+        }
+        return okHttpClient.executeSuspended(requestBuilder.build(), NETWORK_ERROR_MESSAGE)
+    }
+
+    private suspend fun trySilentRefreshOrThrow(
+        currentSession: AuthSession,
+        failedToken: String,
+        fallbackResponse: RawHttpResponse?,
+    ): RefreshOutcome {
+        val nowSeconds = epochSecondsProvider()
+        val lastUnavailable = lastSilentUnavailableEpochSeconds
+        if (lastUnavailable != null && (nowSeconds - lastUnavailable) in 0 until SILENT_REFRESH_COOLDOWN_SECONDS) {
+            throwForUnavailableRefresh(fallbackResponse)
+        }
+
+        return when (val result = silentSessionRefresher.refreshSession(failedToken)) {
+            is SilentRefreshResult.Refreshed -> {
+                lastSilentUnavailableEpochSeconds = null
+                val mergedCookies = SessionCookieHelper.mergeCookieStrings(
+                    currentSession.cookieHeader,
+                    result.cookieHeader,
+                )
+                val effectiveUserAgent = result.userAgent.ifBlank { currentSession.userAgent }
+                sessionStore.updateSessionTokens(
+                    accessToken = result.accessToken,
+                    cookieHeader = mergedCookies,
+                    userAgent = effectiveUserAgent,
+                )
+                RefreshOutcome(result.accessToken, usedSilentWebView = true)
+            }
+
+            SilentRefreshResult.InteractiveLoginRequired -> {
+                lastSilentUnavailableEpochSeconds = null
                 sessionStore.clear()
                 throw MonevException.SessionExpiredException()
             }
 
-            else -> throw parseApiException(response.code, response.body, response.requestId)
+            SilentRefreshResult.NotConfigured -> {
+                if (fallbackResponse?.code == 403) {
+                    throw parseApiException(
+                        fallbackResponse.code,
+                        fallbackResponse.body,
+                        fallbackResponse.requestId,
+                    )
+                }
+                sessionStore.clear()
+                throw MonevException.SessionExpiredException()
+            }
+
+            is SilentRefreshResult.Unavailable -> {
+                lastSilentUnavailableEpochSeconds = nowSeconds
+                throwForUnavailableRefresh(fallbackResponse)
+            }
         }
+    }
+
+    private fun throwForUnavailableRefresh(fallbackResponse: RawHttpResponse?): Nothing {
+        if (fallbackResponse?.code == 403) {
+            throw parseApiException(
+                fallbackResponse.code,
+                fallbackResponse.body,
+                fallbackResponse.requestId,
+            )
+        }
+        throw MonevException.SessionExpiredException()
+    }
+
+    private fun parseRefreshedAccessToken(body: String): String? {
+        val parsed = runCatching {
+            json.decodeFromString(RefreshTokenResponse.serializer(), body)
+        }.getOrNull()
+        return parsed?.accessToken?.trim()?.takeIf { it.isNotEmpty() }
+            ?: parsed?.data?.accessToken?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun readBrowserCookies(refreshUrl: HttpUrl): String {
+        return cookieSync.readBrowserCookies(
+            normalizedFrontendUrl,
+            apiOriginUrl,
+            refreshUrl.toString(),
+        )
+    }
+
+    private fun persistResponseCookies(url: HttpUrl, setCookies: List<String>) {
+        if (setCookies.isEmpty()) return
+        cookieSync.writeSetCookies(url.toString(), setCookies)
+        val currentSession = sessionStore.getSession() ?: return
+        val updatedCookies = SessionCookieHelper.applySetCookies(
+            currentSession.cookieHeader,
+            setCookies,
+            epochSecondsProvider(),
+        )
+        if (updatedCookies != currentSession.cookieHeader) {
+            sessionStore.updateSessionTokens(cookieHeader = updatedCookies)
+        }
+    }
+
+    private fun isWafChallenge403(response: RawHttpResponse): Boolean {
+        if (response.code != 403) return false
+        val lowered = response.body.trimStart().lowercase()
+        return lowered.startsWith("<!doctype html") ||
+            lowered.startsWith("<html") ||
+            lowered.contains("just a moment") ||
+            lowered.contains("cf-chl") ||
+            lowered.contains("attention required")
     }
 
     private fun buildRequest(
@@ -397,6 +658,7 @@ class MonevApiClient(
         const val DEFAULT_FRONTEND_URL = "https://monev.maganghub.kemnaker.go.id"
         private val JSON_MEDIA_TYPE = "application/json".toMediaType()
         const val JWT_EXPIRY_BUFFER_SECONDS = 60L
+        const val SILENT_REFRESH_COOLDOWN_SECONDS = 30L
         const val DEFAULT_ATTENDANCE_LIMIT = 500
         const val DEFAULT_DAILY_LOG_LIMIT = 100
         const val DEFAULT_HOLIDAY_LIMIT = 100

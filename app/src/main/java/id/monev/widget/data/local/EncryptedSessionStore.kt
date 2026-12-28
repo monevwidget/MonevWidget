@@ -23,6 +23,20 @@ interface SessionStore {
 
     fun updateAccessToken(accessToken: String)
 
+    /**
+     * Updates session token/cookie/user-agent fields without clearing [AuthSession.userHash].
+     * Passing `null` leaves the corresponding field unchanged.
+     */
+    fun updateSessionTokens(
+        accessToken: String? = null,
+        cookieHeader: String? = null,
+        userAgent: String? = null,
+    ) {
+        if (accessToken != null) {
+            updateAccessToken(accessToken)
+        }
+    }
+
     fun getSession(): AuthSession?
 
     fun saveUserHash(userHash: String)
@@ -62,6 +76,32 @@ class EncryptedSessionStore(
             prefs.edit()
                 .putString(KEY_ACCESS_TOKEN, accessToken.trim())
                 .commit()
+        }
+    }
+
+    override fun updateSessionTokens(
+        accessToken: String?,
+        cookieHeader: String?,
+        userAgent: String?,
+    ) {
+        synchronized(lock) {
+            val editor = prefs.edit()
+            var changed = false
+            if (accessToken != null) {
+                editor.putString(KEY_ACCESS_TOKEN, accessToken.trim())
+                changed = true
+            }
+            if (cookieHeader != null) {
+                editor.putString(KEY_COOKIE_HEADER, cookieHeader.trim())
+                changed = true
+            }
+            if (userAgent != null) {
+                editor.putString(KEY_USER_AGENT, userAgent.trim())
+                changed = true
+            }
+            if (changed) {
+                editor.commit()
+            }
         }
     }
 

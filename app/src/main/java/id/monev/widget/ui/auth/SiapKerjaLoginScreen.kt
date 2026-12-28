@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import id.monev.widget.data.remote.SessionCookieHelper
 import id.monev.widget.domain.repository.MonevException
 import id.monev.widget.domain.repository.MonevRepository
 import id.monev.widget.domain.scheduler.ReminderScheduler
@@ -62,9 +63,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import java.net.URI
 
-private const val MONEV_APP_URL = "https://monev.maganghub.kemnaker.go.id"
-private const val MONEV_API_ORIGIN = "https://monev-api.maganghub.kemnaker.go.id"
+private const val MONEV_APP_URL = SessionCookieHelper.MONEV_APP_URL
+private const val MONEV_API_ORIGIN = SessionCookieHelper.MONEV_API_ORIGIN
+private const val MONEV_REFRESH_URL = SessionCookieHelper.MONEV_REFRESH_URL
 private const val MONEV_HOST = "monev.maganghub.kemnaker.go.id"
+private const val KEMNAKER_ACCOUNT_HOST = "account.kemnaker.go.id"
 private const val JS_READ_ACCESS_TOKEN = "window.sessionStorage.getItem('monev_access_token')"
 
 /** Pure-Kotlin WebView extraction helpers for SIAPkerja session capture. */
@@ -76,6 +79,24 @@ internal object WebViewSessionParser {
             val host = uri.host?.lowercase() ?: return false
             val path = uri.path.orEmpty()
             host == MONEV_HOST && (path == "/dashboard" || path.startsWith("/dashboard/"))
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** True when Kemnaker's SSO has landed on the interactive credential form (meaning SSO cookies expired). */
+    fun isInteractiveLoginUrl(url: String?): Boolean {
+        val raw = url?.trim() ?: return false
+        return try {
+            val uri = URI(raw)
+            val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
+            val path = uri.path.orEmpty().lowercase()
+            host == KEMNAKER_ACCOUNT_HOST && (
+                path == "/login" ||
+                    path.startsWith("/login/") ||
+                    path == "/auth/login" ||
+                    path.startsWith("/auth/login/")
+                )
         } catch (_: Exception) {
             false
         }
@@ -128,24 +149,8 @@ internal object WebViewSessionParser {
         }
     }
 
-    fun mergeCookieStrings(vararg cookieHeaders: String?): String {
-        val merged = LinkedHashMap<String, String>()
-        cookieHeaders.forEach { header ->
-            if (header.isNullOrBlank()) return@forEach
-            header.split(';').forEach { segment ->
-                val trimmed = segment.trim()
-                val eqIndex = trimmed.indexOf('=')
-                if (eqIndex > 0) {
-                    val name = trimmed.substring(0, eqIndex).trim()
-                    val value = trimmed.substring(eqIndex + 1).trim()
-                    if (name.isNotEmpty()) {
-                        merged[name] = value
-                    }
-                }
-            }
-        }
-        return merged.entries.joinToString("; ") { (k, v) -> "$k=$v" }
-    }
+    fun mergeCookieStrings(vararg cookieHeaders: String?): String =
+        SessionCookieHelper.mergeCookieStrings(*cookieHeaders)
 }
 
 /**
@@ -187,6 +192,7 @@ fun SiapKerjaLoginScreen(
             val mergedCookies = WebViewSessionParser.mergeCookieStrings(
                 cookieManager.getCookie(MONEV_APP_URL),
                 cookieManager.getCookie(MONEV_API_ORIGIN),
+                cookieManager.getCookie(MONEV_REFRESH_URL),
             )
             val userAgent = activeView.settings.userAgentString.orEmpty()
 

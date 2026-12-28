@@ -62,4 +62,16 @@ class WebViewSessionParserTest {
         assertNull(WebViewSessionParser.upgradeKemnakerCleartextUrl("http://account.kemnaker.go.id@evil.example/auth"))
         assertNull(WebViewSessionParser.upgradeKemnakerCleartextUrl(null))
     }
+
+    @Test
+    fun `isInteractiveLoginUrl matches kemnaker login form pages only`() {
+        assertTrue(WebViewSessionParser.isInteractiveLoginUrl("https://account.kemnaker.go.id/auth/login"))
+        assertTrue(WebViewSessionParser.isInteractiveLoginUrl("https://account.kemnaker.go.id/auth/login?next=abc"))
+        assertTrue(WebViewSessionParser.isInteractiveLoginUrl("https://account.kemnaker.go.id/login"))
+
+        assertFalse(WebViewSessionParser.isInteractiveLoginUrl("https://account.kemnaker.go.id/auth?client_id=123"))
+        assertFalse(WebViewSessionParser.isInteractiveLoginUrl("https://monev.maganghub.kemnaker.go.id/dashboard"))
+        assertFalse(WebViewSessionParser.isInteractiveLoginUrl("https://evil.example/auth/login"))
+        assertFalse(WebViewSessionParser.isInteractiveLoginUrl(null))
+    }
 }

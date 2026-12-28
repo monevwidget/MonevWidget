@@ -23,8 +23,8 @@ android {
         targetSdk = 35
         // First public release is 0.1.0. versionCode keeps counting up from the earlier 1.0.x builds (4), because
         // Android refuses to install a lower code over a higher one.
-        versionCode = 12
-        versionName = "0.2.2"
+        versionCode = 13
+        versionName = "0.2.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

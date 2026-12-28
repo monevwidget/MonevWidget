@@ -16,6 +16,7 @@ internal data class RawHttpResponse(
     val isSuccessful: Boolean,
     val body: String,
     val requestId: String? = null,
+    val setCookies: List<String> = emptyList(),
 )
 
 internal suspend fun OkHttpClient.executeSuspended(
@@ -46,6 +47,7 @@ internal suspend fun OkHttpClient.executeSuspended(
                                 isSuccessful = res.isSuccessful,
                                 body = res.body?.string().orEmpty(),
                                 requestId = res.header("x-request-id"),
+                                setCookies = res.headers("Set-Cookie"),
                             )
                         }
                         if (continuation.isActive) {
