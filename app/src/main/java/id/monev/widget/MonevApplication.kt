@@ -13,9 +13,11 @@ import id.monev.widget.data.local.OfflineSnapshotStore
 import id.monev.widget.data.local.SharedPrefsAlarmHeartbeatStore
 import id.monev.widget.data.local.SharedPrefsReadinessStore
 import id.monev.widget.data.local.SessionStore
+import id.monev.widget.data.remote.AndroidWebViewCookieSync
 import id.monev.widget.data.remote.BuddyApiClient
 import id.monev.widget.data.remote.DonationApiClient
 import id.monev.widget.data.remote.MonevApiClient
+import id.monev.widget.data.remote.SilentWebViewSessionRefresher
 import id.monev.widget.data.update.ApkDownloader
 import id.monev.widget.data.update.ApkInstaller
 import id.monev.widget.data.update.GitHubReleaseSource
@@ -77,6 +79,8 @@ class MonevApplication : Application() {
         MonevApiClient(
             sessionStore = sessionStore,
             okHttpClient = okHttpClient,
+            cookieSync = AndroidWebViewCookieSync(),
+            silentSessionRefresher = SilentWebViewSessionRefresher(this),
         )
     }
 
